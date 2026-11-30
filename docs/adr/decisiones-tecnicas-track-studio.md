@@ -622,9 +622,9 @@ Documentación formal de las reglas de autorización que ya implican D4.2 (API R
 | `version_reviews` | Decidir: aprobar o pedir cambios (`TS-92`; `TS-87`) | ❌ (403) | ❌ hoy; ✅ con acceso vigente desde HU-21, artista no `inactivo`, solo sobre la versión `en_revision` |
 | `version_reviews` | Ver el estado y las decisiones | ✅ | ❌ hoy; ✅ con acceso vigente desde HU-21 |
 | `version_reviews` | Editar o borrar una decisión | ❌ | ❌ |
-| `comments` | Crear | ✅ desde HU-17 | ❌ hoy; ✅ con acceso vigente desde HU-21 |
-| `comments` | Ver (listar por versión) | ✅ desde HU-18 | ❌ hoy; ✅ con acceso vigente desde HU-21 |
-| `comments` | Borrar | ✅ solo los suyos, desde HU-19 | ❌ hoy; ✅ solo los suyos, con acceso vigente desde HU-21 |
+| `comments` | Crear | ✅ desde HU-17 | ✅ con acceso vigente (HU-21, `TS-99`) |
+| `comments` | Ver (listar por versión) | ✅ desde HU-18 | ✅ con acceso vigente (HU-21, `TS-99`) |
+| `comments` | Borrar | ✅ solo los suyos, desde HU-19 | ✅ solo los suyos, con acceso vigente (HU-21, `TS-99`); sin acceso, 403 también sobre los propios |
 | `comments` | Editar | ❌ | ❌ |
 | Endpoint de humo (`/api/v1/me`) | Ver | ✅ | ✅ |
 
