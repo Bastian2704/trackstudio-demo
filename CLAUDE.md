@@ -86,7 +86,17 @@ Monorepo, dos carpetas hermanas: `backend/` (Laravel) y `frontend/` (React + TS 
 
 ---
 
-## 5. Qué NO hacer todavía (alcance vigente de Sprint 5)
+## 5. Qué NO hacer todavía (alcance vigente de Sprint 6)
+
+> **Actualizado el 2026-11-30 (Sprint 6, `docs/backlog/sprints/sprint-06.md`, `TS-100`):**
+>
+> - Se levanta el veto de `studio_sessions` **solo para `TS-33` y `TS-34`** (HU-22, HU-23), según `docs/erd/modelo-completo.md` §3.8.
+> - Acceso del artista: `TS-32` (HU-21 parte A) está en `Listo` y la parte B (comentarios) es `TS-99`. La regla «Hasta que HU-21 esté Done, solo actúa el productor» queda sustituida: el artista con acceso vigente lee producciones, canciones y versiones desde `TS-32`, y comenta desde `TS-99`, solo en las filas de `comments` de D8.1. No se reabren HU-17..HU-19.
+> - Entran en S6 `TS-92` (arrastrada del S5), `TS-93`, `TS-94` y `TS-95`, según la nota del 2026-11-16, con la regla de corte de `sprint-06.md`. Fidelidad visual: `TS-73`..`TS-76`.
+> - Producción: el despliegue del 2026-12-02 (`TS-38`) es un **ensayo de infraestructura** para activar `TS-98`. El incremento solo se libera en producción en el gate R3 (2026-12-11). La infraestructura sigue siendo del equipo (§0.6).
+> - Siguen fuera: resumen con IA, varios productores, aislamiento por productor, `TS-81` y `TS-82`. ADR 8.5 y 11.5 siguen ABIERTOS.
+>
+> Las notas siguientes se leen con esta.
 
 > **Actualizado el 2026-11-18 (`TS-32`, decisión del equipo):** se levanta el veto del menú «⋮» **solo para las tarjetas de `/producciones`**, con dos acciones especificadas (editar y eliminar, HU-08). Los motivos están en `docs/specs/frontend/HU-21.md` §3.2-§3.3. Siguen fuera el «⋮» de Artistas, el buscador, las métricas, la portada y el avance del prototipo. La viñeta de fidelidad visual de S3, más abajo, se lee con esta nota.
 

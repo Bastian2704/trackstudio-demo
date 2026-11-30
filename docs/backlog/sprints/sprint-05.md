@@ -1,6 +1,6 @@
 # Sprint 5 - Comentarios, acceso del artista y base del ciclo de revisión
 
-**Estado:** planificado el 2026-11-16 al cerrar `TS Sprint 4` y **replanificado el mismo día** con la ampliación de alcance ([`ampliacion-alcance-2026-11.md`](../ampliacion-alcance-2026-11.md), aprobada por el equipo), repartida de forma equitativa entre S5 y S6. `TS Sprint 5` es el id 73. Jira manda sobre estado, checklist y criterios de aceptación.
+**Estado:** cerrado el 2026-11-30 con 25/28 SP (ver «Resultado del cierre»). Planificado el 2026-11-16 al cerrar `TS Sprint 4` y **replanificado el mismo día** con la ampliación de alcance ([`ampliacion-alcance-2026-11.md`](../ampliacion-alcance-2026-11.md), aprobada por el equipo), repartida de forma equitativa entre S5 y S6. `TS Sprint 5` es el id 73. Jira manda sobre estado, checklist y criterios de aceptación.
 **Ventana:** 2026-11-16 a 2026-11-29 (Jira cierra el 2026-11-30). **Release:** R2 - Beta con artista (el gate R2 sigue en S6).
 **Selección funcional:** HU-17..HU-21 (`TS-28`..`TS-32`, 18 SP) y la ampliación `TS-90`, `TS-91` y `TS-92` (10 SP): **28 SP**. `TS-96` y `TS-89` (varios productores) se descartaron el 2026-11-23 (decisión del equipo). **Reserva transversal:** 2 SP equivalentes para `TS-35`..`TS-37`, sin contar los SP dos veces.
 **Tasks:** `TS-87` (ERD y ADR), `TS-88` (diseño en Figma), `TS-73` y `TS-74` (UI Figma), `TS-44` (producción, equipo), `TS-86` (Sprint Planning S5) y el arrastre del S4.
@@ -204,6 +204,12 @@ Estos pendientes pasan **sin sumar SP** y se cierran en la primera mitad:
 - `TS-73` y `TS-74` integradas; marcos del A/B y del dashboard aprobados para S6.
 - `TS-44` preparada (gate «Fin de S5» del roadmap).
 - TS-35..TS-37 tienen la evidencia del S5.
+
+### Resultado del cierre (2026-11-30)
+
+`TS Sprint 5` (id 73) se cerró en Jira el 2026-11-30 con **25 de 28 SP**: TS-28..TS-32, TS-90 y TS-91 en `Listo`, más las Tasks TS-44, TS-86, TS-87 y TS-88. `TS-32` cuenta sus 3 SP con la parte A, por decisión del equipo. La parte B (comentarios del artista) pasó a `TS-99`. Sin esos 3 SP, la velocidad del S5 es de unos 22 SP.
+
+Pasan al S6: `TS-92` (3 SP, sin empezar), `TS-99` (HU-21 parte B), `TS-73`, `TS-74` y TS-35..TS-37 (las casillas `.s4` y `.s5`). Detalle en [`sprint-06.md`](sprint-06.md).
 
 ## Definition of Done del sprint
 

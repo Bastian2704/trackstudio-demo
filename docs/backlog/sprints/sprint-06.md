@@ -11,13 +11,13 @@
 | Jira | SP | Motivo |
 | --- | --: | --- |
 | `TS-92` Flujo de revisión | 3 | Sin empezar: esperaba a la parte B de HU-21. |
-| `TS-99` HU-21 parte B (nueva, Task) | — | `TS-32` quedó en `Listo` con la parte A; `CommentPolicy` sigue solo con el productor (decisión del equipo del 2026-11-30). |
+| `TS-99` HU-21 parte B (nueva, Story) | — | `TS-32` quedó en `Listo` con la parte A; `CommentPolicy` sigue solo con el productor (decisión del equipo del 2026-11-30). |
 | `TS-73`, `TS-74` UI Figma | — | Sin empezar. |
 | `TS-35`..`TS-37` HU-24..HU-26 | (8) | Estaba previsto que cierren en S6; faltan las casillas `.s4` y `.s5`. |
 
 ## Capacidad y riesgo de alcance
 
-La velocidad real fue de 16 SP (S4) y 25 SP (S5). 38 SP en 10 días está por encima de lo que el equipo ha cerrado. Decisión del equipo del 2026-11-30: entran todas, con **corte el lunes 2026-12-07** y el orden de recorte ya acordado en el S5:
+La velocidad real fue de 16 SP (S4) y 25 SP (S5). La cifra del S5 cuenta los 3 SP de `TS-32` (HU-21) aunque la parte B pasó a `TS-99`, por decisión del equipo. Sin ellos, contando solo lo completo como pide el roadmap, la velocidad del S5 es de unos 22 SP. 38 SP en 10 días está por encima de lo que el equipo ha cerrado. Decisión del equipo del 2026-11-30: entran todas, con **corte el lunes 2026-12-07** y el orden de recorte ya acordado en el S5:
 
 1. Si `TS-92` no está Done el 2026-12-07 → `TS-94` (correos) sale al backlog.
 2. Si `TS-93` no está en Green el 2026-12-09 → `TS-95` (dashboard) sale también.
@@ -54,7 +54,7 @@ Cada historia sigue el ciclo de la metodología: spec → rojo (agente) → Gree
 | --- | --- | --- | --- |
 | Lun 30 | `TS-99` spec backend + rojo; Green backend | — | Revisar y mergear PR #73 (`TS-44`). Decidir PR #53..#55. |
 | Mar 1 | `TS-99` spec frontend + rojo + Green + C3. `TS-92` spec backend (`version_reviews`, ERD §3.9) | — | — |
-| Mié 2 | `TS-92` rojo + Green backend + C3 | HU-22 spec backend (`studio_sessions`, ERD §3.8) + rojo | Primer despliegue a producción (`TS-38`) |
+| Mié 2 | `TS-92` rojo + Green backend + C3 | HU-22 spec backend (`studio_sessions`, ERD §3.8) + rojo | Ensayo de despliegue a producción (`TS-38`): solo comprueba la infraestructura y permite activar `TS-98`. El incremento no se libera hasta el gate R3. |
 | Jue 3 | `TS-92` spec frontend (marco de `TS-88`) + rojo + Green | HU-22 Green backend + C3 | `TS-98` uptime tras el despliegue |
 | Vie 4 | `TS-92` C3 frontend → **Done**. `TS-93` spec (curvas con las series de `TS-91`) | HU-22 spec frontend + rojo + Green | `TS-35`..`TS-37`: casillas `.s4` y `.s5` |
 
@@ -86,7 +86,7 @@ El 12-14 de diciembre queda como margen hasta el cierre de Jira; no se planifica
 | La velocidad no da para 38 SP | `TS-92` sin Done el 7 dic | Sale `TS-94`; si `TS-93` no está en Green el 9, sale `TS-95`. |
 | Producción llega tarde | PR #73 sin merge el 1 dic | El equipo lo escala; sin producción no hay gate R3. |
 | Varias ramas tocan `VersionPlayer` | `TS-99`, `TS-93` y `TS-73` a la vez | Integrar en ese orden; no trabajar en paralelo sobre el mismo archivo. |
-| El gate R2 se movió del 7 al 10 dic | — | Aceptado: el roadmap lo fijaba el 7; el ensayo integral cubre R2 y R3 en dos días seguidos. |
+| El gate R2 se movió del 7 al 10 dic | — | Aceptado y llevado al roadmap (hito «Cierre R2»); el ensayo integral cubre R2 y R3 en dos días seguidos. |
 | La tesis no tiene ticket abierto | TS-46..TS-48 en `Listo` | El equipo confirma si hay que reabrirlas para el cierre. |
 
 ## Sincronización con Jira ejecutada
