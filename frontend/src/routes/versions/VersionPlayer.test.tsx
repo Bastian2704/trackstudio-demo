@@ -394,11 +394,39 @@ describe('VersionPlayer — comentarios (HU-17 a HU-19)', () => {
     ])
   })
 
-  it.each([
-    ['artista', ['artista']],
-    ['sin rol', null],
-  ])('solo el productor comenta y ve los comentarios (%s)', async (_caso, roles) => {
-    comoRol(roles)
+  // HU-21 parte B (TS-99, spec frontend HU-21 §6, #19).
+  it('el artista comenta en la posición del audio', async () => {
+    const user = userEvent.setup()
+    comoRol(['artista'])
+    simularReproduccion()
+    const peticiones = simularReproduccionYComentarios()
+    renderReproductor()
+
+    const elemento = await audioConUrl(1)
+    fireEvent.loadedMetadata(elemento)
+    elemento.currentTime = 83.5
+    fireEvent.timeUpdate(elemento)
+
+    expect(listado()).toBeTruthy()
+    expect(barra()).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Comentar en 1:23' }))
+    await user.type(campoEn('1:23'), 'Sube la voz')
+    await user.click(guardar())
+
+    expect(await screen.findByText('Comentario guardado en 1:23.')).toBeTruthy()
+    expect(peticiones.filter((p) => p.method === 'POST')).toEqual([
+      {
+        method: 'POST',
+        url: URL_COMENTARIOS,
+        body: { body: 'Sube la voz', timestamp_ms: 83500 },
+      },
+    ])
+  })
+
+  // #20: el caso `artista` del it.each anterior dejó de ser cierto con TS-99.
+  it('una cuenta sin rol no comenta ni ve los comentarios', async () => {
+    comoRol(null)
     simularReproduccion()
     const peticiones = simularReproduccionYComentarios()
     renderReproductor()
