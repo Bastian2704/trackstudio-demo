@@ -794,6 +794,21 @@ function versionParaComentar(array $atributos = []): Version
     ], $atributos));
 }
 
+/**
+ * Versión verificada dentro de una producción a la que el artista del token
+ * tiene acceso (HU-21 §7.4, `TS-99`). Las FK van a mano (trampa de v40).
+ *
+ * @param  array<string, mixed>  $acceso
+ * @param  array<string, mixed>  $atributos
+ */
+function versionConAcceso(array $acceso = [], array $atributos = []): Version
+{
+    $production = artistaConAcceso(acceso: $acceso);
+    $song = Song::factory()->create(['production_id' => $production->id]);
+
+    return versionParaComentar(array_merge(['song_id' => $song->id], $atributos));
+}
+
 function urlDeComentarios(string $versionId): string
 {
     return "/api/v1/versions/{$versionId}/comments";

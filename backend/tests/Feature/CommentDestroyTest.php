@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Models\Comment;
-use App\Models\Song;
 use App\Models\User;
 use App\Models\Version;
 use App\Services\ProductionService;
@@ -82,14 +81,6 @@ it('rechaza sin identidad o sin rol productor', function (Closure $preparar, ?st
 })->with([
     'sin token' => [fn (): Comment => comentarioDelToken(), null, 401, 'UNAUTHENTICATED'],
     'artista sin acceso' => [fn (): Comment => comentarioDelToken(), 'artista', 403, 'FORBIDDEN'],
-    'artista con acceso vigente' => [function (): Comment {
-        $production = artistaConAcceso();
-        $song = Song::factory()->create(['production_id' => $production->id]);
-
-        return comentarioDelToken([
-            'version_id' => versionParaComentar(['song_id' => $song->id])->id,
-        ]);
-    }, 'artista', 403, 'FORBIDDEN'],
     'rol desconocido' => [fn (): Comment => comentarioDelToken(), 'desconocido', 403, 'FORBIDDEN'],
 ]);
 
