@@ -37,8 +37,7 @@ La correspondencia dentro de cada rango es consecutiva: HU-01 = `TS-12`, HU-02 =
 | `TS-59` | Task                         | Carrera entre la consulta de `/me` y el interceptor de `Authorization`           | Por hacer; sin sprint                |
 | `TS-60` | Task de `TS-1`               | Replanificar el roadmap a seis sprints sin reducir alcance                       | Listo; `TS Sprint 1`                 |
 | `TS-62` | Task                         | Reunión con el docente guía                                                      | Por hacer; `TS Sprint 2`             |
-| `TS-63` | Task de `TS-1`, bloquea `TS-44` | DNS de producción (`@`, `www`, `api`); sale de dividir `TS-41`                | Hecho en local 2026-11-25; mover en Jira |
-| `TS-98` | Task de `TS-1`, bloqueada por `TS-38`, relacionada con `TS-44` | Monitores de UptimeRobot de producción (sale del criterio 3 de `TS-44`, D9.5) | Por hacer, `TS Sprint 6` (2026-11-25) |
+| `TS-63` | Task de `TS-1`, bloquea `TS-44` | DNS de producción (`@`, `www`, `api`); sale de dividir `TS-41`                | Hecho 2026-11-25; falta health (HU-27) |
 | `TS-67` | Epic (`ts-epic-ui`)          | Fidelidad visual con Figma                                                       | Por hacer (2026-10-15)               |
 | `TS-68`..`TS-76` | Tasks de `TS-67` (`ts-39`..`ts-47`) | Base y shell, luego un módulo por Task; mapa consecutivo (ts-39 = TS-68 … ts-47 = TS-76) | TS-68..TS-70 en `TS Sprint 3`; el resto, `target-s4`..`s6` |
 | `TS-80` | Story de `TS-2` (candidata)  | Mi perfil: ver mis datos (productor y artista); sustituye la pantalla técnica de `/me` | Por hacer; sin sprint, no Ready (2026-10-28) |
@@ -57,6 +56,7 @@ La correspondencia dentro de cada rango es consecutiva: HU-01 = `TS-12`, HU-02 =
 | `TS-94` | Story de `TS-6` (ampliación) | Correos del flujo de revisión                                                    | Por hacer; `TS Sprint 6`, 3 SP (2026-11-16) |
 | `TS-95` | Story de `TS-4` (ampliación) | Dashboard del proceso: entregas, atrasos y rondas de revisión                    | Por hacer; `TS Sprint 6`, 5 SP (2026-11-16) |
 | `TS-96` | Story de `TS-2` (ampliación) | Varios productores: autoría visible en artistas y versiones                      | Descartada (2026-11-23, decisión del equipo); fuera de sprint |
+| `TS-98` | Task de `TS-1`, bloqueada por `TS-38`, relacionada con `TS-44` | Monitores de UptimeRobot de producción (sale del criterio 3 de `TS-44`, D9.5) | Por hacer, `TS Sprint 6` (2026-11-25) |
 
 ## Claves históricas
 

@@ -1,4 +1,4 @@
-# Handoff v51 — Track Studio
+# Handoff v52 — Track Studio
 
 **Fecha:** 2026-11-25 · **Sprint:** 5 · **Capa(s):** global (infraestructura)
 **Foco de la sesión:** configurar producción (`TS-44`) y su DNS (`TS-63`), guiando al equipo paso a paso.
