@@ -17,7 +17,7 @@ El alcance proviene de `Documentacion.md`: RF-01 a RF-07, RNF-01 a RNF-07 y las 
 - Capacidad: dos desarrolladores × 80 horas por sprint = 160 horas nominales. Specs, tests, revisión, integración, correcciones, documentación e infraestructura del equipo consumen esa misma capacidad. No se contabilizan horas de agentes ni se asume un multiplicador.
 - Capacidad objetivo restante desde S2: 76 SP en cinco sprints, promedio de 15,2 SP por sprint. La referencia nominal es S1, planificado con 16 SP.
 - Ciclo SDD/TDD híbrido: el agente escribe spec y tests en rojo y audita; el equipo escribe el código de aplicación y hace todo lo de git.
-- Cada sprint cierra con un incremento demostrable en staging (merge a `develop`). Solo R3 se despliega a producción.
+- Cada sprint cierra con un incremento demostrable en staging (merge a `develop`). Solo R3 se despliega a producción. Antes de R3 caben ensayos de despliegue que solo comprueban la infraestructura (el del 2026-12-02, `TS-38`, para activar `TS-98`); no liberan el incremento ni dependen del gate R2.
 
 ## Hitos de avance
 
@@ -25,7 +25,7 @@ El alcance proviene de `Documentacion.md`: RF-01 a RF-07, RNF-01 a RNF-07 y las 
 | ---------------------- | -----: | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Cierre R1              |      8 | 2026-11-13   | HU-01..HU-16 terminadas: 55/92 SP (≈ 60 %), más evidencia transversal acumulada.                                                                                |
 | Preparación de entrega |     10 | 2026-11-27   | HU-01..HU-19 terminadas: 68/92 SP; infraestructura productiva preparada y 8 SP de HU-24..HU-26 trabajados incrementalmente, todavía sujetos a aceptación final. |
-| Cierre R2              |     12 | 2026-12-07   | Beta con artista y sesiones validada en staging; HU-20..HU-23 completadas. Es un gate interno de S6.                                                            |
+| Cierre R2              |     12 | 2026-12-10   | Beta con artista y sesiones validada en staging; HU-20..HU-23 completadas. Es un gate interno de S6.                                                            |
 | Cierre R3              |     12 | 2026-12-11   | 92/92 SP, producción, documentación y aceptación con el productor.                                                                                              |
 
 El avance parcial de HU-24..HU-26 no se reporta como SP Done hasta que sus criterios completos estén aceptados. Se reporta aparte como capacidad consumida y evidencia acumulada para no distorsionar Jira.
@@ -170,3 +170,4 @@ Release y sprint son atributos de planificación, no padres. Jira es la fuente d
 5. S4 cerrado en Jira el 2026-11-16 con TS-25, TS-26, TS-27 y TS-85 en `Listo` (13 SP de la baseline + 3 SP de alcance nuevo). **R1 cerrado:** 55/92 SP de la baseline.
 6. `TS Sprint 5` (2026-11-16 a 2026-11-29) planificado el 2026-11-16 y replanificado el mismo día con la ampliación de alcance ([`ampliacion-alcance-2026-11.md`](ampliacion-alcance-2026-11.md)): HU-17..HU-21 (TS-28..TS-32, 18 SP) y TS-90, TS-91, TS-92 y TS-96 (11 SP), 29 SP en total, más TS-73, TS-74, TS-87, TS-88, TS-89 y TS-44. El 2026-11-23 se descartan TS-96 y TS-89: 28 SP. Plan en [`sprints/sprint-05.md`](sprints/sprint-05.md).
 7. `TS Sprint 6` (id 74, 2026-11-30 a 2026-12-11), creado el 2026-11-16: HU-22, HU-23, HU-27 y HU-28 (11 SP), TS-93, TS-94 y TS-95 (16 SP), cierre de HU-24..HU-26 (8 SP), TS-75 y TS-76. El alcance principal y Figma quedan listos el 2026-12-11.
+8. S5 cerrado en Jira el 2026-11-30 con **25 de 28 SP**: TS-28..TS-32, TS-90 y TS-91 en `Listo` (TS-32 cuenta sus 3 SP con la parte A; sin ellos, unos 22 SP). Pasan al S6 `TS-92` (3 SP), la parte B de HU-21 como `TS-99`, `TS-73`, `TS-74` y TS-35..TS-37. `TS Sprint 6` arranca con 38 SP y regla de corte el 2026-12-07; el gate R2 pasa al 2026-12-10. Plan en [`sprints/sprint-06.md`](sprints/sprint-06.md).
