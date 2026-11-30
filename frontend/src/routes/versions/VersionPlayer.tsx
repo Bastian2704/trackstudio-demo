@@ -34,8 +34,7 @@ export default function VersionPlayer({ version }: { version: Version }) {
   // Posición para la barra y el botón, redondeada al segundo (spec HU-18 §3.2).
   const [positionMs, setPositionMs] = useState(0)
 
-  // HU-17/HU-18: solo el productor comenta y ve los comentarios; la parte B de HU-21 sumará al artista.
-  const canComment = useHasRole('productor')
+  const canComment = useHasRole('productor', 'artista')
   const audioRef = useRef<HTMLAudioElement>(null)
 
   /** Va a `ms` y reproduce, aunque el usuario hubiera pausado. */
