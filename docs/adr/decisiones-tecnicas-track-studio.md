@@ -618,6 +618,7 @@ Documentación formal de las reglas de autorización que ya implican D4.2 (API R
 | `versions` | Subir (firmar la subida) | ✅ | ❌ |
 | `versions` | Ver historial | ✅ desde HU-14 | ✅ con acceso vigente (HU-21) |
 | `versions` | Reproducir | ✅ desde HU-15/HU-16 | ✅ con acceso vigente (HU-21) |
+| `versions` | Ver las series del análisis (`TS-93`) | ✅ | ✅ con acceso vigente (`TS-93`) |
 | `versions` | Borrar (cascada de HU-12) | ✅ | ❌ |
 | `version_reviews` | Decidir: aprobar o pedir cambios (`TS-92`; `TS-87`) | ❌ (403) | ✅ con acceso vigente (`TS-92`), artista no `inactivo`, solo sobre la versión `en_revision` |
 | `version_reviews` | Ver el estado y las decisiones | ✅ (`TS-92`) | ✅ con acceso vigente (`TS-92`) |

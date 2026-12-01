@@ -45,6 +45,26 @@ function analisisConSeriesDistintas(): array
     ]);
 }
 
+/**
+ * Compara las cuatro series sin depender del orden de las claves del objeto:
+ * `jsonb` las reordena al guardar y el orden de un objeto JSON no es contrato.
+ * Dentro de cada lista, el orden y el tipo sí cuentan (`===`).
+ *
+ * @param  array<string, mixed>|null  $recibidas
+ * @param  array<string, mixed>  $esperadas
+ */
+function mismasSeries(?array $recibidas, array $esperadas): bool
+{
+    if ($recibidas === null) {
+        return false;
+    }
+
+    ksort($recibidas);
+    ksort($esperadas);
+
+    return $recibidas === $esperadas;
+}
+
 it('el productor lee las series de una versión con análisis', function () {
     $analisis = analisisConSeriesDistintas();
     $version = versionParaComentar(['analysis' => $analisis]);
@@ -55,8 +75,8 @@ it('el productor lee las series de una versión con análisis', function () {
     expect(array_keys($response->json()))->toBe(['data'])
         ->and(array_keys($response->json('data')))->toEqualCanonicalizing(CAMPOS_DE_SERIES)
         ->and($response->json('data.version_id'))->toBe($version->id)
-        ->and($response->json('data.duration_ms'))->toBe(DURACION_PARA_COMENTAR)
-        ->and($response->json('data.series'))->toBe($analisis['series']);
+        ->and($response->json('data.duration_ms'))->toBe(DURACION_PARA_COMENTAR);
+    expect(mismasSeries($response->json('data.series'), $analisis['series']))->toBeTrue();
 });
 
 it('el artista con acceso vigente lee las series', function () {
@@ -67,7 +87,7 @@ it('el artista con acceso vigente lee las series', function () {
     $response = $this->getJson(urlDeSeries($version->id))->assertOk();
 
     expect($response->json('data.version_id'))->toBe($version->id)
-        ->and($response->json('data.series'))->toBe($analisis['series']);
+        ->and(mismasSeries($response->json('data.series'), $analisis['series']))->toBeTrue();
 });
 
 it('devuelve series nulas si la versión no tiene análisis', function () {

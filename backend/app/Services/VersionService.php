@@ -29,7 +29,8 @@ final class VersionService
     public function __construct(
         private AudioStorageContract $storage,
         private HashVerifierContract $verifier
-    ) {}
+    ) {
+    }
 
     /**
      * @param  array{content_type: string, size_bytes: int, label?: ?string, description?: ?string, change_category?: ?string}  $datos
@@ -101,7 +102,7 @@ final class VersionService
     }
 
     /**
-     * Confirma la subida y la verifica contra S3 (HU-14 §3.4, D7.4).
+     * Confirma la subida y la verifica contra S3.
      *
      * Los pasos a `fallida` se guardan dentro de la transacción y su error se
      * lanza después del commit: un throw dentro de la closure los revertiría.
@@ -182,7 +183,7 @@ final class VersionService
 
     /**
      * Historial: solo verificadas, de la más reciente a la más antigua. Antes
-     * pasa a `fallida` las pendientes caducadas de la canción (HU-14 §3.6-§3.7).
+     * pasa a `fallida` las pendientes caducadas de la canción.
      *
      * @return LengthAwarePaginator<int, Version>
      */
@@ -190,7 +191,6 @@ final class VersionService
     {
         $song->production()->firstOrFail();
 
-        // ponytail: abandono perezoso; una canción que nadie abre deja sus pendientes caducadas en la BD. Job programado sobre la misma constante si hace falta.
         Version::query()
             ->where('song_id', $song->getKey())
             ->where('upload_status', UploadStatus::Pendiente->value)
@@ -206,7 +206,7 @@ final class VersionService
     }
 
     /**
-     * El artista aprueba o pide cambios sobre la versión en revisión (TS-92)
+     * El artista aprueba o pide cambios sobre la versión en revisión
      * La ronda se comprueba con la canción bloqueada, el mismo bloqueo
      * de la subida, y el único de `version_id` es la última barrera.
      *
@@ -242,7 +242,7 @@ final class VersionService
     }
 
     /**
-     * URL firmada de lectura de una versión verificada (HU-16 §3.3).
+     * URL firmada de lectura de una versión verificada.
      *
      * @return array{url: string, expires_at: CarbonImmutable}
      */
@@ -251,6 +251,20 @@ final class VersionService
         abort_unless($version->upload_status === UploadStatus::Verificada, 404);
 
         return $this->storage->presignDownload($version->s3_key);
+    }
+
+    /**
+     * Series por segundo del análisis de una versión verificada.
+     * Solo las pide la comparación A/B: el historial las omite por peso.
+     * Una versión sin análisis devuelve null; la petición sigue siendo válida.
+     *
+     * @return array<string, list<float|null>>|null
+     */
+    public function analysisSeries(Version $version): ?array
+    {
+        abort_unless($version->upload_status === UploadStatus::Verificada, 404);
+
+        return $version->analysis['series'] ?? null;
     }
 
     /**

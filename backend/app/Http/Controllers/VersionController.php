@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ConfirmVersionRequest;
 use App\Http\Requests\StoreVersionRequest;
 use App\Http\Resources\VersionResource;
+use App\Http\Resources\VersionSeriesResource;
 use App\Models\Song;
 use App\Models\Version;
 use App\Services\VersionService;
@@ -42,6 +43,11 @@ final class VersionController extends Controller
                 'expires_at' => $playback['expires_at']->toIso8601String(),
             ],
         ])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function series(Version $version): VersionSeriesResource
+    {
+        return new VersionSeriesResource($version, $this->versions->analysisSeries($version));
     }
 
     public function store(
