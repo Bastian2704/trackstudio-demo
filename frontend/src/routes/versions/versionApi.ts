@@ -8,6 +8,7 @@ import type {
   VersionPage,
   PlaybackUrl,
   ReviewDecision,
+  VersionSeries,
 } from './versionSchema'
 
 export async function createVersion(
@@ -90,6 +91,25 @@ export async function fetchVersions(songId: string, page: number): Promise<Versi
   })
 
   return res.data
+}
+
+// ponytail: una petición por página; si una canción acumula muchas versiones, conviene una lista sin paginar en el backend.
+export async function fetchAllVersions(songId: string): Promise<Version[]> {
+  const first = await fetchVersions(songId, 1)
+  const versions = [...first.data]
+
+  for (let page = 2; page <= first.meta.last_page; page++) {
+    versions.push(...(await fetchVersions(songId, page)).data)
+  }
+
+  return versions
+}
+
+/** Las series se leen por clave: el orden de las claves del objeto no está garantizado. */
+export async function fetchVersionSeries(versionId: string): Promise<VersionSeries> {
+  const res = await api.get<{ data: VersionSeries }>(`/api/v1/versions/${versionId}/series`)
+
+  return res.data.data
 }
 
 export async function fetchPlaybackUrl(versionId: string): Promise<PlaybackUrl> {

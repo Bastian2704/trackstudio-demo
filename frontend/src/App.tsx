@@ -20,6 +20,7 @@ import ProductionDetailPage from './routes/productions/ProductionDetailPage.tsx'
 import ProductionEditPage from './routes/productions/ProductionEditPage.tsx'
 import ProductionListPage from './routes/productions/ProductionListPage.tsx'
 import SongDetailPage from './routes/songs/SongDetailPage.tsx'
+import VersionComparePage from './routes/versions/VersionComparePage.tsx'
 import SongCreatePage from './routes/songs/SongCreatePage.tsx'
 import SongEditPage from './routes/songs/SongEditPage.tsx'
 import InvitationPage from './routes/invitations/InvitationPage.tsx'
@@ -74,6 +75,7 @@ function App() {
             <Route path="/producciones" element={<ProductionListPage />} />
             <Route path="/producciones/:id" element={<ProductionDetailPage />} />
             <Route path="/canciones/:id" element={<SongDetailPage />} />
+            <Route path="/canciones/:id/comparar" element={<VersionComparePage />} />
           </Route>
           <Route element={<RequireRole allowed={['productor']} />}>
             <Route path="/productor" element={<ProducerOnly />} />

@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import ErrorAlert from '@/components/ErrorAlert'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { useHasRole } from '@/hooks/useRole'
 import { formatDateTime } from '@/lib/dates'
 
@@ -48,7 +49,7 @@ export default function VersionHistory({ songId }: { songId: string }) {
     body = (
       <>
         <ol className="space-y-3">
-          {data.map((v) => (
+          {data.map((v, index) => (
             <li key={v.id} className="border-b pb-3">
               <p className="font-medium">
                 {versionTitle(v)}
@@ -80,12 +81,24 @@ export default function VersionHistory({ songId }: { songId: string }) {
               {isArtist && v.review_status === 'en_revision' && (
                 <ReviewActions version={v} onNotice={setNotice} />
               )}
-              <Button
-                aria-label={`Reproducir ${versionTitle(v)}`}
-                onClick={() => setSelected((prev) => ({ version: v, n: (prev?.n ?? 0) + 1 }))}
-              >
-                Reproducir
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  aria-label={`Reproducir ${versionTitle(v)}`}
+                  onClick={() => setSelected((prev) => ({ version: v, n: (prev?.n ?? 0) + 1 }))}
+                >
+                  Reproducir
+                </Button>
+                {/* La más antigua de la canción no tiene una anterior con la que compararse. */}
+                {!(meta.current_page === meta.last_page && index === data.length - 1) && (
+                  <Link
+                    to={`/canciones/${songId}/comparar?b=${v.id}`}
+                    aria-label={`Comparar ${versionTitle(v)}`}
+                    className={buttonVariants({ variant: 'outline' })}
+                  >
+                    Comparar
+                  </Link>
+                )}
+              </div>
             </li>
           ))}
         </ol>

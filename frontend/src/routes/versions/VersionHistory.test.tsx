@@ -272,8 +272,16 @@ describe('VersionHistory', () => {
       const user = renderHistorial()
 
       const v2 = await screen.findByRole('button', { name: 'Reproducir v2' })
-      // Los dos botones «Reproducir» son lo único enfocable de la pantalla.
+      // Orden de tabulación: «Reproducir» y «Comparar» de v3 y «Reproducir v2» (la más
+      // antigua no tiene «Comparar»).
       await user.tab()
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Reproducir Master final' }),
+      )
+      await user.tab()
+      expect(document.activeElement).toBe(
+        screen.getByRole('link', { name: 'Comparar Master final' }),
+      )
       await user.tab()
       expect(document.activeElement).toBe(v2)
 
