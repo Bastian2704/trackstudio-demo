@@ -930,3 +930,17 @@ function decidirVersion(Version $version, string $decision = 'aprobada', ?string
 
     return $id;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-93 (docs/specs/backend/TS-93.md §4)
+|--------------------------------------------------------------------------
+*/
+
+/** Claves exactas de `VersionSeriesResource` (spec §3.3). */
+const CAMPOS_DE_SERIES = ['version_id', 'duration_ms', 'series'];
+
+function urlDeSeries(string $versionId): string
+{
+    return "/api/v1/versions/{$versionId}/series";
+}
