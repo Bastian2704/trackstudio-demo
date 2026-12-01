@@ -29,8 +29,7 @@ final class VersionService
     public function __construct(
         private AudioStorageContract $storage,
         private HashVerifierContract $verifier
-    ) {
-    }
+    ) {}
 
     /**
      * @param  array{content_type: string, size_bytes: int, label?: ?string, description?: ?string, change_category?: ?string}  $datos
