@@ -275,6 +275,7 @@ describe('VersionComparePage', () => {
 
     await screen.findByText('Qué cambió en v3')
     expect(screen.queryByRole('button', { name: 'Aprobar v3' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Decisión sobre v3' })).toBeNull()
   })
 
   it('el enlace de vuelta lleva a la página de la canción de cada rol', async () => {
