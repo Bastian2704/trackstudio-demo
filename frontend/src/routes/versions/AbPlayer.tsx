@@ -23,7 +23,8 @@ let mounts = 0
 
 function playbackQuery(version: Version, mount: number) {
   return {
-    queryKey: ['versions', version.id, 'playback-url', mount],
+    // 'ab' la separa de la del reproductor del historial, que lleva su propio contador.
+    queryKey: ['versions', version.id, 'playback-url', 'ab', mount],
     queryFn: () => fetchPlaybackUrl(version.id),
     staleTime: Infinity,
     gcTime: 0,
