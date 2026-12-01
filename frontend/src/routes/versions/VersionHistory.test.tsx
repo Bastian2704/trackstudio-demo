@@ -720,7 +720,7 @@ describe('VersionHistory — revisión (TS-92)', () => {
     await user.click(enviar)
 
     await waitFor(() => expect((enviar as HTMLButtonElement).disabled).toBe(true))
-    expect(screen.getByRole('button', { name: 'Cancelar' }).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveProperty('disabled', true)
     fireEvent.click(enviar)
     expect(posts(peticiones)).toHaveLength(1)
   })

@@ -7,6 +7,7 @@ import type {
   Version,
   VersionPage,
   PlaybackUrl,
+  ReviewDecision,
 } from './versionSchema'
 
 export async function createVersion(
@@ -95,4 +96,12 @@ export async function fetchPlaybackUrl(versionId: string): Promise<PlaybackUrl> 
   const res = await api.get<{ data: PlaybackUrl }>(`/api/v1/versions/${versionId}/playback-url`)
 
   return res.data.data
+}
+
+/** TS-92: el artista decide. La respuesta no se usa: el historial se vuelve a pedir. */
+export async function reviewVersion(
+  versionId: string,
+  input: { decision: ReviewDecision; body?: string },
+): Promise<void> {
+  await api.post(`/api/v1/versions/${versionId}/review`, input)
 }

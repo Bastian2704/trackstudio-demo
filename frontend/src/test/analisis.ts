@@ -82,6 +82,8 @@ export function versionConAnalisis(cambios: Partial<Version> = {}): Version {
     updated_at: '2026-11-23T08:42:00+00:00',
     analysis: analisisGuardado(),
     technical_check: chequeo(),
+    review_status: 'en_revision',
+    review: null,
     ...cambios,
   }
 }
