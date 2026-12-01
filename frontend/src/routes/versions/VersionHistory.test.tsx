@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { useAuth0 } from '@auth0/auth0-react'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import VersionHistory from '@/routes/versions/VersionHistory'
 import { pagina, problema, restaurarApi, simularApi, type RespuestaSimulada } from '@/test/api'
 import { chequeo } from '@/test/analisis'
+import { contextoAuth0 } from '@/test/auth0'
 import { reproduccionSimulada, simularReproduccion, urlFirmada } from '@/test/audio'
 
 /*
@@ -18,12 +20,30 @@ import { reproduccionSimulada, simularReproduccion, urlFirmada } from '@/test/au
  * §3.8. El servidor ya devuelve solo `verificada`, de la más reciente a la más
  * antigua: el cliente pinta en ese orden, sin reordenar ni filtrar (§3.7).
  */
+/*
+ * TS-92: el claim de rol se lee al importar useRole, así que vi.hoisted lo fija
+ * antes de los imports. Por defecto no hay usuario: nadie ve las acciones de
+ * revisión y los tests previos no cambian.
+ */
+const ROLE_CLAIM = vi.hoisted(() => {
+  const claim = 'https://trackstudio.test/roles'
+  vi.stubEnv('VITE_AUTH0_ROLE_CLAIM', claim)
+  return claim
+})
+
+vi.mock('@auth0/auth0-react', () => ({ useAuth0: vi.fn(() => ({})) }))
+
+afterAll(() => {
+  vi.unstubAllEnvs()
+})
+
 const SONG_ID = '9d3d7b63-2a3c-4d4e-9f5a-6b7c8d9e0f1a'
 const URL_HISTORIAL = `/api/v1/songs/${SONG_ID}/versions`
 
 afterEach(() => {
   cleanup()
   restaurarApi()
+  vi.mocked(useAuth0).mockReturnValue(contextoAuth0({}))
 })
 
 /** `VersionResource` verificada (backend §3.8), con `created_at` distinto de `verified_at`. */
@@ -44,6 +64,8 @@ function version(n: number, cambios: Record<string, unknown> = {}) {
     updated_at: '2026-11-03T14:05:02+00:00',
     analysis: null,
     technical_check: null,
+    review_status: 'en_revision',
+    review: null,
     ...cambios,
   }
 }
@@ -352,5 +374,354 @@ describe('VersionHistory — chequeo técnico (TS-91)', () => {
     expect(await item('v3')).toContain('2 advertencias')
     expect(await item('v2')).toContain('Chequeo sin advertencias')
     expect(await item('v1')).toContain('Sin análisis')
+  })
+})
+
+/*
+ * TS-92 — ts-amp-revision.06, spec frontend TS-92 §4 tests 3 a 17.
+ * Contrato: spec backend TS-92 §3.4-§3.7. La versión en revisión es v4.
+ */
+describe('VersionHistory — revisión (TS-92)', () => {
+  const URL_REVISION = `/api/v1/versions/${version(4).id}/review`
+  const CREADA = '2026-11-30T15:00:00+00:00'
+  const GUARDADA = { status: 201, data: { data: { id: 'r1', decision: 'aprobada' } } }
+
+  /** v4 en revisión, v3 superada, v2 con cambios pedidos y v1 aprobada con nota (solo por API). */
+  const RONDA = () => [
+    version(4),
+    version(3, { review_status: 'superada' }),
+    version(2, {
+      review_status: 'cambios_pedidos',
+      review: { decision: 'cambios_pedidos', body: 'La voz sigue tapada.', created_at: CREADA },
+    }),
+    version(1, {
+      review_status: 'aprobada',
+      review: { decision: 'aprobada', body: 'Nota por API.', created_at: CREADA },
+    }),
+  ]
+
+  function comoRol(roles: string[]) {
+    vi.mocked(useAuth0).mockReturnValue(contextoAuth0({ user: { [ROLE_CLAIM]: roles } }))
+  }
+
+  /** El historial cambia tras el primer POST: así se ve si se volvió a pedir. */
+  function simularRevision(
+    respuestaPost: () => RespuestaSimulada | Promise<RespuestaSimulada>,
+    despues = [
+      version(4, {
+        review_status: 'aprobada',
+        review: { decision: 'aprobada', body: null, created_at: CREADA },
+      }),
+    ],
+  ) {
+    let posts = 0
+    return simularApi((p) => {
+      if (p.method === 'POST') {
+        posts += 1
+        return respuestaPost()
+      }
+      return pagina(posts > 0 ? despues : [version(4)])
+    })
+  }
+
+  const posts = (peticiones: { method: string }[]) => peticiones.filter((p) => p.method === 'POST')
+  const gets = (peticiones: { method: string }[]) => peticiones.filter((p) => p.method === 'GET')
+  const encabezado = () => screen.getByRole('heading', { name: 'Historial de versiones' })
+  const tarjeta = async (titulo: string) =>
+    (await screen.findByText(titulo)).closest('li') as HTMLElement
+
+  async function abrirAprobacion(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Aprobar v4' }))
+    return screen.findByRole('alertdialog', { name: '¿Aprobar v4?' })
+  }
+
+  async function abrirCambios(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button', { name: 'Pedir cambios en v4' }))
+    return screen.findByRole('form', { name: 'Pedir cambios' })
+  }
+
+  const campo = () => screen.getByRole('textbox', { name: '¿Qué hay que cambiar?' })
+
+  it('muestra el estado de revisión de cada versión', async () => {
+    simularApi(() => pagina(RONDA()))
+    renderHistorial()
+
+    const items = await screen.findAllByRole('listitem')
+    const textos = items.map((li) => normalizar(li.textContent))
+
+    expect(within(items[0]).getByText('En revisión')).toBeTruthy()
+    expect(within(items[1]).getByText('Superada')).toBeTruthy()
+    expect(within(items[2]).getByText('Cambios pedidos')).toBeTruthy()
+    expect(within(items[3]).getByText('Aprobada')).toBeTruthy()
+
+    // Solo la de cambios pedidos lleva cita, sin nombre (decisión del equipo).
+    expect(textos[2]).toContain('Cambios pedidos: «La voz sigue tapada.»')
+    for (const i of [0, 1, 3]) expect(textos[i]).not.toContain('«')
+    expect(textos[3]).not.toContain('Nota por API.')
+  })
+
+  it('el productor no ve acciones de revisión', async () => {
+    comoRol(['productor'])
+    simularApi(() => pagina(RONDA()))
+    renderHistorial()
+
+    await screen.findAllByRole('listitem')
+    expect(screen.queryByRole('button', { name: /Aprobar|Pedir cambios/ })).toBeNull()
+  })
+
+  it('el artista solo decide sobre la versión en revisión', async () => {
+    comoRol(['artista'])
+    simularApi(() => pagina(RONDA()))
+    renderHistorial()
+
+    await screen.findAllByRole('listitem')
+    expect(screen.getAllByRole('button', { name: /^Aprobar/ })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Aprobar v4' })).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Pedir cambios/ })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Pedir cambios en v4' })).toBeTruthy()
+  })
+
+  it('aprobar pide confirmación y envía la decisión', async () => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(() => GUARDADA)
+    const user = renderHistorial()
+
+    const dialogo = await abrirAprobacion(user)
+    expect(posts(peticiones)).toHaveLength(0)
+    expect(normalizar(dialogo.textContent)).toContain('La decisión es definitiva.')
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Aprobar' }))
+
+    // Por `api`: el adaptador simulado solo ve las peticiones del cliente único (test 17).
+    await waitFor(() => expect(posts(peticiones)).toHaveLength(1))
+    expect(posts(peticiones)[0]).toEqual({
+      method: 'POST',
+      url: URL_REVISION,
+      body: { decision: 'aprobada' },
+    })
+  })
+
+  it.each(['botón', 'Escape'])('cancelar la aprobación no envía nada (%s)', async (via) => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(() => GUARDADA)
+    const user = renderHistorial()
+
+    const dialogo = await abrirAprobacion(user)
+    if (via === 'botón') await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+    else await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(posts(peticiones)).toHaveLength(0)
+  })
+
+  it('tras decidir, avisa y vuelve a pedir el historial', async () => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(() => GUARDADA)
+    const user = renderHistorial()
+
+    await user.click(within(await abrirAprobacion(user)).getByRole('button', { name: 'Aprobar' }))
+
+    expect((await screen.findByRole('status')).textContent).toBe('Decisión guardada: aprobaste v4.')
+    await waitFor(() => expect(gets(peticiones)).toHaveLength(2))
+    await waitFor(() =>
+      expect(
+        within(screen.getByText('v4').closest('li') as HTMLElement).queryByText('Aprobada'),
+      ).toBeTruthy(),
+    )
+    expect(screen.queryByRole('button', { name: /Aprobar|Pedir cambios/ })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(encabezado()))
+  })
+
+  it('pedir cambios abre el formulario dentro de la tarjeta', async () => {
+    comoRol(['artista'])
+    simularRevision(() => GUARDADA)
+    const user = renderHistorial()
+
+    const form = await abrirCambios(user)
+
+    expect((await tarjeta('v4')).contains(form)).toBe(true)
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Aprobar v4' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pedir cambios en v4' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(campo()))
+    expect(within(form).getByText('0 / 2000')).toBeTruthy()
+
+    await user.type(campo(), 'Más voz 🎵')
+    expect(within(form).getByText('9 / 2000')).toBeTruthy()
+  })
+
+  it('pedir cambios envía el texto recortado', async () => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(() => GUARDADA)
+    const user = renderHistorial()
+
+    await abrirCambios(user)
+    await user.type(campo(), '  Baja las guitarras.  ')
+    await user.click(screen.getByRole('button', { name: 'Enviar cambios' }))
+
+    await waitFor(() => expect(posts(peticiones)).toHaveLength(1))
+    expect(posts(peticiones)[0]).toEqual({
+      method: 'POST',
+      url: URL_REVISION,
+      body: { decision: 'cambios_pedidos', body: 'Baja las guitarras.' },
+    })
+    expect((await screen.findByRole('status')).textContent).toBe(
+      'Decisión guardada: pediste cambios en v4.',
+    )
+  })
+
+  it.each([
+    ['vacío', ''],
+    ['solo espacios', '   '],
+  ])('no envía un cambio vacío (%s)', async (_caso, texto) => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(() => GUARDADA)
+    const user = renderHistorial()
+
+    await abrirCambios(user)
+    if (texto) await user.type(campo(), texto)
+    await user.click(screen.getByRole('button', { name: 'Enviar cambios' }))
+
+    expect(await screen.findByText('Escribe qué hay que cambiar.')).toBeTruthy()
+    expect(campo().getAttribute('aria-invalid')).toBe('true')
+    expect(posts(peticiones)).toHaveLength(0)
+  })
+
+  it('cancelar descarta el texto y devuelve el foco', async () => {
+    comoRol(['artista'])
+    simularRevision(() => GUARDADA)
+    const user = renderHistorial()
+
+    await abrirCambios(user)
+    await user.type(campo(), 'Algo')
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('form', { name: 'Pedir cambios' })).toBeNull()
+    const abrir = screen.getByRole('button', { name: 'Pedir cambios en v4' })
+    await waitFor(() => expect(document.activeElement).toBe(abrir))
+
+    await abrirCambios(user)
+    expect((campo() as HTMLTextAreaElement).value).toBe('')
+  })
+
+  it('pinta el 422 del texto en su campo', async () => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(() =>
+      problema(422, 'VALIDATION_ERROR', { errors: { body: ['Mensaje del servidor.'] } }),
+    )
+    const user = renderHistorial()
+
+    await abrirCambios(user)
+    await user.type(campo(), 'Baja las guitarras.')
+    await user.click(screen.getByRole('button', { name: 'Enviar cambios' }))
+
+    expect(await screen.findByText('Mensaje del servidor.')).toBeTruthy()
+    expect(screen.getByRole('form', { name: 'Pedir cambios' })).toBeTruthy()
+    expect(gets(peticiones)).toHaveLength(1)
+  })
+
+  it.each([
+    [
+      '422 errors.version',
+      () =>
+        problema(422, 'VALIDATION_ERROR', {
+          errors: { version: ['Mensaje de ronda del servidor.'] },
+        }),
+      'Mensaje de ronda del servidor.',
+    ],
+    ['404', () => problema(404, 'RESOURCE_NOT_FOUND'), 'Esta versión ya no está disponible.'],
+  ])('una ronda cerrada avisa y refresca (%s)', async (_caso, respuesta, texto) => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(respuesta, [
+      version(5),
+      version(4, { review_status: 'superada' }),
+    ])
+    const user = renderHistorial()
+
+    await user.click(within(await abrirAprobacion(user)).getByRole('button', { name: 'Aprobar' }))
+
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(texto))
+    await waitFor(() => expect(gets(peticiones)).toHaveLength(2))
+    await waitFor(() =>
+      expect(
+        within(screen.getByText('v4').closest('li') as HTMLElement).queryByText('Superada'),
+      ).toBeTruthy(),
+    )
+    expect(screen.queryByRole('button', { name: 'Aprobar v4' })).toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(encabezado()))
+  })
+
+  it.each([
+    ['500', () => problema(500, 'INTERNAL_ERROR')],
+    ['red', (): RespuestaSimulada => 'error de red'],
+    [
+      '422 de otro campo',
+      () => problema(422, 'VALIDATION_ERROR', { errors: { decision: ['Mal.'] } }),
+    ],
+    ['404 con otro code', () => problema(404, 'ROUTE_NOT_FOUND')],
+  ])('un error cualquiera deja reintentar (%s)', async (_caso, respuesta) => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(respuesta)
+    const user = renderHistorial()
+
+    await user.click(within(await abrirAprobacion(user)).getByRole('button', { name: 'Aprobar' }))
+
+    const v4 = await tarjeta('v4')
+    await waitFor(() =>
+      expect(within(v4).getByRole('alert').textContent).toContain(
+        'No se pudo guardar tu decisión. Inténtalo de nuevo.',
+      ),
+    )
+    expect(screen.queryByText('Esta versión ya no está disponible.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Aprobar v4' })).toBeTruthy()
+    expect(gets(peticiones)).toHaveLength(1)
+  })
+
+  it('un error en el formulario conserva el texto', async () => {
+    comoRol(['artista'])
+    simularRevision(() => problema(500, 'INTERNAL_ERROR'))
+    const user = renderHistorial()
+
+    await abrirCambios(user)
+    await user.type(campo(), 'Baja las guitarras.')
+    await user.click(screen.getByRole('button', { name: 'Enviar cambios' }))
+
+    const v4 = await tarjeta('v4')
+    await waitFor(() =>
+      expect(within(v4).getByRole('alert').textContent).toContain(
+        'No se pudo guardar tu decisión. Inténtalo de nuevo.',
+      ),
+    )
+    expect((campo() as HTMLTextAreaElement).value).toBe('Baja las guitarras.')
+  })
+
+  it('bloquea los botones mientras envía (aprobar)', async () => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(() => new Promise<RespuestaSimulada>(() => {}))
+    const user = renderHistorial()
+
+    const dialogo = await abrirAprobacion(user)
+    const aprobar = within(dialogo).getByRole('button', { name: 'Aprobar' })
+    await user.click(aprobar)
+
+    await waitFor(() => expect((aprobar as HTMLButtonElement).disabled).toBe(true))
+    fireEvent.click(aprobar)
+    expect(posts(peticiones)).toHaveLength(1)
+  })
+
+  it('bloquea los botones mientras envía (pedir cambios)', async () => {
+    comoRol(['artista'])
+    const peticiones = simularRevision(() => new Promise<RespuestaSimulada>(() => {}))
+    const user = renderHistorial()
+
+    await abrirCambios(user)
+    await user.type(campo(), 'Baja las guitarras.')
+    const enviar = screen.getByRole('button', { name: 'Enviar cambios' })
+    await user.click(enviar)
+
+    await waitFor(() => expect((enviar as HTMLButtonElement).disabled).toBe(true))
+    expect(screen.getByRole('button', { name: 'Cancelar' }).disabled).toBe(true)
+    fireEvent.click(enviar)
+    expect(posts(peticiones)).toHaveLength(1)
   })
 })
