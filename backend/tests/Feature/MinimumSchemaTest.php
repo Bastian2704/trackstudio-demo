@@ -6,6 +6,7 @@ use App\Models\Artist;
 use App\Models\Production;
 use App\Models\Song;
 use App\Models\User;
+use App\Models\Version;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -642,3 +643,122 @@ it('acepta un análisis nulo o un objeto JSON', function (?string $analisis) {
     'nulo' => [null],
     'objeto vacío' => ['{}'],
 ]);
+
+/*
+|--------------------------------------------------------------------------
+| TS-92 — version_reviews (modelo-completo.md §3.9)
+|--------------------------------------------------------------------------
+|
+| Spec: docs/specs/backend/TS-92.md §3.1 y §4 (#1–#3). Solo SQL: las clases
+| nuevas nacen en el Green y no deben tumbar los casos anteriores.
+|
+*/
+
+/**
+ * Fila mínima válida de `version_reviews`, sobre una versión verificada nueva.
+ *
+ * @param  array<string, mixed>  $cambios
+ * @return array<string, mixed>
+ */
+function filaDeRevision(array $cambios = []): array
+{
+    return array_merge([
+        'id' => (string) Str::uuid(),
+        'version_id' => Version::factory()->verificada()->create()->id,
+        'decided_by' => User::factory()->create()->id,
+        'decision' => 'aprobada',
+        'body' => null,
+        'created_at' => now(),
+    ], $cambios);
+}
+
+it('crea version_reviews con el contrato exacto aprobado', function () {
+    expect(Schema::hasTable('version_reviews'))->toBeTrue('Falta la migración de version_reviews.');
+
+    expect(columnasPostgresql('version_reviews'))->toBe([
+        ['column_name' => 'id', 'data_type' => 'uuid', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'version_id', 'data_type' => 'uuid', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'decided_by', 'data_type' => 'uuid', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'decision', 'data_type' => 'character varying', 'is_nullable' => 'NO', 'character_maximum_length' => 20],
+        ['column_name' => 'body', 'data_type' => 'text', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'created_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+    ]);
+});
+
+it('protege relaciones, único, checks e índices de version_reviews', function () {
+    expect(Schema::hasTable('version_reviews'))->toBeTrue('Falta la migración de version_reviews.');
+
+    expect(restriccionesPostgresql('version_reviews', 'p'))->toBe(['PRIMARY KEY (id)'])
+        ->and(clavesForaneasPostgresql('version_reviews'))->toBe([
+            ['column_name' => 'decided_by', 'foreign_table' => 'users', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+            ['column_name' => 'version_id', 'foreign_table' => 'versions', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+        ]);
+
+    $checks = collect(restriccionesPostgresql('version_reviews', 'c'));
+    $check = fn (string $condicion): ?string => $checks->first(fn (string $definicion): bool => str_contains($definicion, $condicion));
+
+    expect($checks)->toHaveCount(2)
+        ->and($check("'aprobada'"))->toBeString()->toContain("'cambios_pedidos'")
+        ->and($check('btrim(body)'))->toBeString()->toContain('body IS NOT NULL');
+
+    $indices = collect(DB::select(
+        <<<'SQL'
+            SELECT indexname, indexdef
+            FROM pg_indexes
+            WHERE schemaname = current_schema()
+              AND tablename = 'version_reviews'
+        SQL,
+    ))->pluck('indexdef', 'indexname');
+
+    // Total, no parcial: una decisión por versión, sin excepciones (ERD §3.9).
+    expect($indices)->toHaveKey('version_reviews_version_id_unique')
+        ->and($indices['version_reviews_version_id_unique'])
+        ->toContain('CREATE UNIQUE INDEX')
+        ->toContain('(version_id)')
+        ->not->toContain('WHERE')
+        ->and($indices)->toHaveKey('version_reviews_decided_by_index')
+        ->and($indices['version_reviews_decided_by_index'])->toContain('(decided_by)');
+});
+
+it('rechaza decisiones inválidas en version_reviews', function (array $cambios, string $error) {
+    expect(fn () => DB::transaction(fn () => DB::table('version_reviews')->insert(filaDeRevision($cambios))))
+        ->toThrow(QueryException::class, $error);
+
+    expect(DB::table('version_reviews')->count())->toBe(0);
+})->with([
+    // El caso nulo exige el IS NOT NULL explícito: length(btrim(NULL)) da NULL.
+    'cambios con texto nulo' => [['decision' => 'cambios_pedidos', 'body' => null], 'check constraint'],
+    'cambios con texto vacío' => [['decision' => 'cambios_pedidos', 'body' => ''], 'check constraint'],
+    'cambios con texto en blanco' => [['decision' => 'cambios_pedidos', 'body' => '   '], 'check constraint'],
+    'decisión fuera del catálogo' => [['decision' => 'rechazada'], 'check constraint'],
+]);
+
+it('acepta aprobar sin texto y pedir cambios con texto', function () {
+    DB::table('version_reviews')->insert(filaDeRevision());
+    DB::table('version_reviews')->insert(filaDeRevision(['decision' => 'cambios_pedidos', 'body' => 'Más bajo.']));
+
+    expect(DB::table('version_reviews')->count())->toBe(2);
+});
+
+it('rechaza una segunda decisión sobre la misma versión', function () {
+    $primera = filaDeRevision();
+    DB::table('version_reviews')->insert($primera);
+
+    expect(fn () => DB::transaction(fn () => DB::table('version_reviews')->insert(filaDeRevision([
+        'version_id' => $primera['version_id'],
+        'decision' => 'cambios_pedidos',
+        'body' => 'Mejor no.',
+    ]))))->toThrow(UniqueConstraintViolationException::class);
+
+    expect(DB::table('version_reviews')->count())->toBe(1);
+});
+
+it('impide borrar físicamente una versión con decisión', function () {
+    $fila = filaDeRevision();
+    DB::table('version_reviews')->insert($fila);
+
+    expect(fn () => DB::transaction(fn () => DB::table('versions')->where('id', $fila['version_id'])->delete()))
+        ->toThrow(QueryException::class, 'foreign key');
+
+    expect(DB::table('versions')->where('id', $fila['version_id'])->exists())->toBeTrue();
+});

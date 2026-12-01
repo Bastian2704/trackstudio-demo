@@ -6,6 +6,7 @@ use App\Models\Song;
 use App\Models\Version;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -152,4 +153,116 @@ it('devuelve la categoría del cambio en el historial', function () {
         ->assertJsonPath('data.1.change_category', null);
 
     expect(array_keys($response->json('data.0')))->toEqualCanonicalizing(CAMPOS_DE_VERSION);
+});
+
+/*
+|--------------------------------------------------------------------------
+| TS-92 — Estado de revisión en el historial
+|--------------------------------------------------------------------------
+|
+| Spec: docs/specs/backend/TS-92.md §3.3, §3.6 y §4 (#12, #13).
+|
+*/
+
+// TS-92 §4 (#12).
+it('muestra el estado de revisión de cada versión', function (string $rol) {
+    $v1 = versionConAcceso(atributos: ['version_number' => 1]);
+    $song = $v1->song;
+    $v2 = Version::factory()->for($song)->verificada()->create(['version_number' => 2]);
+    Version::factory()->for($song)->verificada()->create(['version_number' => 3]);
+    Version::factory()->for($song)->verificada()->create(['version_number' => 4]);
+    // Una subida a medias más nueva no supera a la v4 (spec §7.6).
+    Version::factory()->for($song)->create(['version_number' => 5]);
+    // Ni una verificada borrada ni una verificada de otra canción la superan.
+    Version::factory()->for($song)->verificada()->create(['version_number' => 6])->delete();
+    Version::factory()->verificada()->create(['version_number' => 9]);
+    decidirVersion($v1, 'aprobada');
+    decidirVersion($v2, 'cambios_pedidos', 'La voz se pierde en el segundo coro.');
+    impersonarToken(claimsDeToken($rol));
+
+    $response = $this->getJson("/api/v1/songs/{$song->id}/versions")->assertOk();
+
+    $decidida = fn (string $decision, ?string $body): array => [
+        'decision' => $decision,
+        'body' => $body,
+        'created_at' => '2026-11-17T15:20:00+00:00',
+    ];
+
+    expect(array_column($response->json('data'), 'version_number'))->toBe([4, 3, 2, 1])
+        ->and(array_column($response->json('data'), 'review_status'))
+        ->toBe(['en_revision', 'superada', 'cambios_pedidos', 'aprobada'])
+        ->and(array_column($response->json('data'), 'review'))->toBe([
+            null,
+            null,
+            $decidida('cambios_pedidos', 'La voz se pierde en el segundo coro.'),
+            $decidida('aprobada', null),
+        ]);
+})->with(['productor', 'artista']);
+
+// TS-92 §4 (#13).
+it('una versión nueva sobre una canción aprobada abre otra ronda en el historial', function () {
+    $song = Song::factory()->create();
+    $v1 = Version::factory()->for($song)->verificada()->create(['version_number' => 1]);
+    decidirVersion($v1, 'aprobada');
+    Version::factory()->for($song)->verificada()->create(['version_number' => 2]);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->getJson("/api/v1/songs/{$song->id}/versions")
+        ->assertOk()
+        ->assertJsonPath('data.0.review_status', 'en_revision')
+        ->assertJsonPath('data.0.review', null)
+        ->assertJsonPath('data.1.review_status', 'aprobada')
+        ->assertJsonPath('data.1.review.decision', 'aprobada');
+});
+
+// TS-92 §3.6 y §4 (#13): sin N+1.
+it('el historial no hace una consulta por versión', function () {
+    $contar = function (int $versiones): int {
+        $song = Song::factory()->create();
+
+        foreach (range(1, $versiones) as $numero) {
+            $version = Version::factory()->for($song)->verificada()->create(['version_number' => $numero]);
+
+            // Mitad con decisión y mitad sin ella: las dos ramas de reviewStatus().
+            if ($numero % 2 === 1) {
+                decidirVersion($version, 'cambios_pedidos', 'Otra vuelta.');
+            }
+        }
+
+        $consultas = 0;
+        DB::listen(function () use (&$consultas): void {
+            $consultas++;
+        });
+
+        test()->getJson("/api/v1/songs/{$song->id}/versions")->assertOk();
+
+        return $consultas;
+    };
+
+    impersonarToken(claimsDeToken('productor'));
+
+    // Cada llamada cuenta con su propia variable: el listener de la primera
+    // sigue vivo, pero suma a la suya.
+    expect($contar(6))->toBe($contar(2));
+});
+
+// TS-92 la última versión se calcula para la canción, no para la página.
+it('marca superadas todas las versiones de la segunda página', function () {
+    $song = Song::factory()->create();
+
+    foreach (range(1, 16) as $numero) {
+        Version::factory()->for($song)->verificada()->create(['version_number' => $numero]);
+    }
+
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->getJson("/api/v1/songs/{$song->id}/versions")
+        ->assertOk()
+        ->assertJsonPath('data.0.review_status', 'en_revision')
+        ->assertJsonPath('data.1.review_status', 'superada');
+
+    $this->getJson("/api/v1/songs/{$song->id}/versions?page=2")
+        ->assertOk()
+        ->assertJsonPath('data.0.version_number', 1)
+        ->assertJsonPath('data.0.review_status', 'superada');
 });

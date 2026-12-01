@@ -19,6 +19,8 @@ final class VersionResource extends JsonResource
     public function toArray(Request $request): array
     {
         $analysis = $this->resource->analysis;
+        $reviewStatus = $this->resource->reviewStatus();
+        $review = $reviewStatus === null ? null : $this->resource->review;
 
         return [
             'id' => $this->resource->id,
@@ -40,6 +42,10 @@ final class VersionResource extends JsonResource
                 'checks' => TechnicalCheck::evaluate($this->resource),
                 'thresholds' => TechnicalCheck::THRESHOLDS,
             ],
+            'review_status' => $reviewStatus,
+            'review' => $review === null
+                ? null
+                : Arr::except((new VersionReviewResource($review))->resolve($request), ['id', 'version_id']),
         ];
     }
 }

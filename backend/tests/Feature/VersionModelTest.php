@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\AudioContentType;
 use App\Enums\ChangeCategory;
+use App\Enums\ReviewDecision;
 use App\Enums\UploadStatus;
 use App\Models\Song;
+use App\Models\User;
 use App\Models\Version;
+use App\Models\VersionReview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -53,4 +56,28 @@ it('castea la categoría del cambio', function () {
 
     expect($conMotivo->refresh()->change_category)->toBe(ChangeCategory::Mezcla)
         ->and($sinMotivo->refresh()->change_category)->toBeNull();
+});
+
+// TS-92 §4 (#4).
+it('castea la decisión y relaciona la revisión', function () {
+    expect(class_exists(ReviewDecision::class))->toBeTrue('Falta el enum ReviewDecision.')
+        ->and(class_exists(VersionReview::class))->toBeTrue('Falta el modelo VersionReview.');
+
+    $version = Version::factory()->verificada()->create();
+    $sinDecision = Version::factory()->verificada()->create(['song_id' => $version->song_id, 'version_number' => 2]);
+    $decider = User::factory()->create();
+
+    // Sin UPDATED_AT = null, Eloquent intentaría escribir updated_at y la base lo rechaza.
+    $review = VersionReview::query()->create([
+        'version_id' => $version->id,
+        'decided_by' => $decider->id,
+        'decision' => 'cambios_pedidos',
+        'body' => 'Más bajo.',
+    ]);
+
+    expect($version->refresh()->review?->is($review))->toBeTrue()
+        ->and($version->review?->decision)->toBe(ReviewDecision::CambiosPedidos)
+        ->and($review->version->is($version))->toBeTrue()
+        ->and($review->decider->is($decider))->toBeTrue()
+        ->and($sinDecision->refresh()->review)->toBeNull();
 });

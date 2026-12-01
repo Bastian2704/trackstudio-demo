@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 export const MAX_SIZE_BYTES = 524288000
 
 /** TS-91: 20 min = 1200 tramos de 1 s (spec backend TS-91 §3.2). */
@@ -24,6 +26,39 @@ export function changeCategoryLabel(category: ChangeCategory): string {
   return CHANGE_CATEGORIES.find((c) => c.value === category)?.label ?? category
 }
 
+/** TS-92: estado de revisión derivado (spec backend TS-92 §3.6). */
+export const REVIEW_STATUSES = [
+  { value: 'en_revision', label: 'En revisión' },
+  { value: 'superada', label: 'Superada' },
+  { value: 'aprobada', label: 'Aprobada' },
+  { value: 'cambios_pedidos', label: 'Cambios pedidos' },
+] as const
+
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number]['value']
+export type ReviewDecision = 'aprobada' | 'cambios_pedidos'
+
+export function reviewStatusLabel(status: ReviewStatus): string {
+  return REVIEW_STATUSES.find((s) => s.value === status)?.label ?? status
+}
+
+export interface VersionReview {
+  decision: ReviewDecision
+  body: string | null
+  created_at: string
+}
+
+/** TS-92: el texto de «Pedir cambios» (spec frontend TS-92 §3.4). */
+export const reviewChangesSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Escribe qué hay que cambiar.')
+    .refine((s) => [...s].length <= 2000, 'El texto no puede superar los 2000 caracteres.'),
+})
+
+export type ReviewChangesValues = z.input<typeof reviewChangesSchema>
+export type ReviewChangesInput = z.output<typeof reviewChangesSchema>
+
 export interface Version {
   id: string
   song_id: string
@@ -40,6 +75,8 @@ export interface Version {
   updated_at: string
   analysis: VersionAnalysis | null
   technical_check: TechnicalCheckResult | null
+  review_status: ReviewStatus | null
+  review: VersionReview | null
 }
 
 export type CheckState = 'ok' | 'warning' | 'not_applicable'

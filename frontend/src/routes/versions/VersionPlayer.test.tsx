@@ -68,6 +68,8 @@ const VERSION: Version = {
   updated_at: '2026-11-03T14:05:02+00:00',
   analysis: null,
   technical_check: null,
+  review_status: 'en_revision',
+  review: null,
 }
 const URL_REPRODUCCION = `/api/v1/versions/${VERSION.id}/playback-url`
 

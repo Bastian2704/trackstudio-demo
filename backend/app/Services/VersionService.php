@@ -14,14 +14,18 @@ use App\Exceptions\ApiProblemException;
 use App\Models\Song;
 use App\Models\User;
 use App\Models\Version;
+use App\Models\VersionReview;
 use Auth0\Laravel\Users\StatelessUserContract;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class VersionService
 {
+    private const ALREADY_DECIDED = 'Esta versión ya tiene una decisión.';
+
     public function __construct(
         private AudioStorageContract $storage,
         private HashVerifierContract $verifier
@@ -194,9 +198,47 @@ final class VersionService
             ->update(['upload_status' => UploadStatus::Fallida->value]);
 
         return $song->versions()
+            ->with('review')
+            ->withLatestVerifiedNumber()
             ->where('upload_status', UploadStatus::Verificada->value)
             ->orderByDesc('version_number')
             ->paginate();
+    }
+
+    /**
+     * El artista aprueba o pide cambios sobre la versión en revisión (TS-92)
+     * La ronda se comprueba con la canción bloqueada, el mismo bloqueo
+     * de la subida, y el único de `version_id` es la última barrera.
+     *
+     * @param  array{decision: string, body?: ?string}  $datos
+     */
+    public function reviewVersion(StatelessUserContract $artista, Version $version, array $datos): VersionReview
+    {
+        abort_unless($version->upload_status === UploadStatus::Verificada, 404);
+
+        $usuario = User::firstOrCreate(['auth0_sub' => $artista->getAuthIdentifier()]);
+
+        return DB::transaction(function () use ($version, $datos, $usuario): VersionReview {
+            Song::query()->whereKey($version->song_id)->lockForUpdate()->firstOrFail();
+
+            if ($version->review()->exists()) {
+                throw $this->closedRound(self::ALREADY_DECIDED);
+            }
+
+            if ($version->hasNewerVerified()) {
+                throw $this->closedRound('Esta versión ya no está en revisión: hay una más nueva.');
+            }
+
+            try {
+                return $version->review()->create([
+                    'decided_by' => $usuario->id,
+                    'decision' => $datos['decision'],
+                    'body' => $datos['body'] ?? null,
+                ]);
+            } catch (UniqueConstraintViolationException) {
+                throw $this->closedRound(self::ALREADY_DECIDED);
+            }
+        });
     }
 
     /**
@@ -241,6 +283,11 @@ final class VersionService
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+    }
+
+    private function closedRound(string $mensaje): ValidationException
+    {
+        return ValidationException::withMessages(['version' => $mensaje]);
     }
 
     private function abandonCutoff(): CarbonImmutable
