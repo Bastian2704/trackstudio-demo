@@ -75,6 +75,10 @@ export default function CompareCurves({ a, b, positionMs, onSeek }: CompareCurve
     } else {
       const zones = diffZones(seriesA[key], seriesB[key])
       const label = SERIES_KEYS.find((s) => s.value === key)?.label ?? ''
+      // B se dibuja encima de A: si son iguales, A queda tapada y parece que no cargó.
+      const same =
+        seriesA[key].length === seriesB[key].length &&
+        seriesA[key].every((value, i) => value === seriesB[key][i])
 
       body = (
         <div className="space-y-3">
@@ -91,6 +95,7 @@ export default function CompareCurves({ a, b, positionMs, onSeek }: CompareCurve
             positionMs={positionMs}
           />
           <p className="text-sm">{zonesSummary(zones.length)}</p>
+          {same && <p className="text-sm text-muted-foreground">Las dos curvas coinciden.</p>}
           {zones.length > 0 && (
             <>
               <ul className="flex flex-wrap gap-2">

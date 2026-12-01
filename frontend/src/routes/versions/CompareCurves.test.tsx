@@ -148,6 +148,25 @@ describe('CompareCurves', () => {
     ).toBeTruthy()
   })
 
+  // TS-93 — spec frontend TS-93 §4.5 test 35 (§3.6).
+  it('avisa cuando las dos curvas coinciden', async () => {
+    simularSeries({ [A.id]: seriesPlanas(30), [B.id]: seriesPlanas(30) })
+    renderCurvas()
+
+    expect(await screen.findByText('Las dos curvas coinciden.')).toBeTruthy()
+
+    cleanup()
+    const planas = seriesPlanas(30)
+    simularSeries({
+      [A.id]: planas,
+      [B.id]: { ...planas, loudness: conTramo(planas.loudness, 10, 14, -19) },
+    })
+    renderCurvas()
+
+    expect(await screen.findByText(zonesSummary(0))).toBeTruthy()
+    expect(screen.queryByText('Las dos curvas coinciden.')).toBeNull()
+  })
+
   it('un error de las series permite reintentar', async () => {
     const peticiones = simularSeries({
       [A.id]: seriesPlanas(30),
