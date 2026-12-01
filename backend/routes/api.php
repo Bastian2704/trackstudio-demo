@@ -13,6 +13,7 @@ use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\RbacCheckController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\VersionController;
+use App\Http\Controllers\VersionReviewController;
 use App\Models\Artist;
 use App\Models\Comment;
 use App\Models\Production;
@@ -178,6 +179,13 @@ Route::post('/versions/{version}/confirm', [VersionController::class, 'confirm']
     ->middleware([
         'auth:auth0-api',
         'can:confirm,version',
+    ]);
+
+Route::post('/versions/{version}/review', [VersionReviewController::class, 'store'])
+    ->whereUuid('version')
+    ->middleware([
+        'auth:auth0-api',
+        'can:review,version',
     ]);
 
 Route::get('/versions/{version}/playback-url', [VersionController::class, 'playbackUrl'])

@@ -37,6 +37,14 @@ final class VersionPolicy
             || $this->artistCanRead($user, $version->song->production_id);
     }
 
+    /** Decidir la revisión (TS-92): solo el artista con acceso efectivo. */
+    public function review(
+        StatelessUserContract $user,
+        Version $version
+    ): bool {
+        return $this->artistCanRead($user, $version->song->production_id);
+    }
+
     private function artistCanRead(StatelessUserContract $user, string $productionId): bool
     {
         return $user->getAttribute('role') === Role::Artista

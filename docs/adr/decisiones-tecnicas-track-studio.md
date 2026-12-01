@@ -586,7 +586,7 @@ Mientras no se confirmen, `TS-91` se implementa con estos valores. Cambiarlos de
 
 | # | Punto | Estado | Decisión |
 |---|---|---|---|
-| 8.1 | Matriz RBAC (rol × recurso × acción) | **PARCIAL** | Iniciada con lo ya decidido, ver D8.1 — `songs` cerrada el 2026-10-19 (HU-11), `versions` el 2026-10-20 (HU-13) y `version_reviews` el 2026-11-18 (`TS-87`); `productions` el 2026-11-18 (HU-21) y `comments` el 2026-11-19 (HU-17); faltan filas de `studio_sessions`; el ERD ya está cerrado (2026-10-06) y la sección «Autorización» de cada entidad en `modelo-completo.md` es su insumo |
+| 8.1 | Matriz RBAC (rol × recurso × acción) | **PARCIAL** | Iniciada con lo ya decidido, ver D8.1 — `songs` cerrada el 2026-10-19 (HU-11), `versions` el 2026-10-20 (HU-13) y `version_reviews` el 2026-11-18 (`TS-87`, implementada en `TS-92` el 2026-11-30); `productions` el 2026-11-18 (HU-21) y `comments` el 2026-11-19 (HU-17); faltan filas de `studio_sessions`; el ERD ya está cerrado (2026-10-06) y la sección «Autorización» de cada entidad en `modelo-completo.md` es su insumo |
 | 8.2 | Aclaración bcrypt/argon2id | DECIDIDO | Credenciales residen en Auth0; se documenta, no se implementa (D4.8) |
 | 8.3 | CORS del backend | DECIDIDO | Ver D8.3 |
 | 8.4 | Secretos | DECIDIDO | GitHub Secrets + variables Railway/Vercel; ningún `.env` en el repo |
@@ -619,8 +619,8 @@ Documentación formal de las reglas de autorización que ya implican D4.2 (API R
 | `versions` | Ver historial | ✅ desde HU-14 | ✅ con acceso vigente (HU-21) |
 | `versions` | Reproducir | ✅ desde HU-15/HU-16 | ✅ con acceso vigente (HU-21) |
 | `versions` | Borrar (cascada de HU-12) | ✅ | ❌ |
-| `version_reviews` | Decidir: aprobar o pedir cambios (`TS-92`; `TS-87`) | ❌ (403) | ❌ hoy; ✅ con acceso vigente desde HU-21, artista no `inactivo`, solo sobre la versión `en_revision` |
-| `version_reviews` | Ver el estado y las decisiones | ✅ | ❌ hoy; ✅ con acceso vigente desde HU-21 |
+| `version_reviews` | Decidir: aprobar o pedir cambios (`TS-92`; `TS-87`) | ❌ (403) | ✅ con acceso vigente (`TS-92`), artista no `inactivo`, solo sobre la versión `en_revision` |
+| `version_reviews` | Ver el estado y las decisiones | ✅ (`TS-92`) | ✅ con acceso vigente (`TS-92`) |
 | `version_reviews` | Editar o borrar una decisión | ❌ | ❌ |
 | `comments` | Crear | ✅ desde HU-17 | ✅ con acceso vigente (HU-21, `TS-99`) |
 | `comments` | Ver (listar por versión) | ✅ desde HU-18 | ✅ con acceso vigente (HU-21, `TS-99`) |
