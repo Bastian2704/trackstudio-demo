@@ -24,6 +24,8 @@ use Illuminate\Validation\ValidationException;
 
 final class VersionService
 {
+    private const ALREADY_DECIDED = 'Esta versión ya tiene una decisión.';
+
     public function __construct(
         private AudioStorageContract $storage,
         private HashVerifierContract $verifier
@@ -195,22 +197,12 @@ final class VersionService
             ->where('created_at', '<=', $this->abandonCutoff())
             ->update(['upload_status' => UploadStatus::Fallida->value]);
 
-        $pagina = $song->versions()
+        return $song->versions()
             ->with('review')
+            ->withLatestVerifiedNumber()
             ->where('upload_status', UploadStatus::Verificada->value)
             ->orderByDesc('version_number')
             ->paginate();
-
-        // Una consulta para toda la página, no una por versión (TS-92 §3.6).
-        $ultima = (int) $song->versions()
-            ->where('upload_status', UploadStatus::Verificada->value)
-            ->max('version_number');
-
-        foreach ($pagina->items() as $version) {
-            $version->isLatestVerified = $version->version_number === $ultima;
-        }
-
-        return $pagina;
     }
 
     /**
@@ -230,7 +222,7 @@ final class VersionService
             Song::query()->whereKey($version->song_id)->lockForUpdate()->firstOrFail();
 
             if ($version->review()->exists()) {
-                throw $this->closedRound('Esta versión ya tiene una decisión.');
+                throw $this->closedRound(self::ALREADY_DECIDED);
             }
 
             if ($version->hasNewerVerified()) {
@@ -244,7 +236,7 @@ final class VersionService
                     'body' => $datos['body'] ?? null,
                 ]);
             } catch (UniqueConstraintViolationException) {
-                throw $this->closedRound('Esta versión ya tiene una decisión.');
+                throw $this->closedRound(self::ALREADY_DECIDED);
             }
         });
     }

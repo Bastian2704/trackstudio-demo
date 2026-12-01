@@ -9,6 +9,7 @@ use App\Enums\ChangeCategory;
 use App\Enums\UploadStatus;
 use Database\Factories\VersionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $version_number
@@ -56,12 +58,6 @@ class Version extends Model
 
     /** Una pendiente sin confirmar caduca a los 15 min de la firma (D7.6) más 5 de margen (HU-14 §3.6). */
     public const ABANDON_AFTER_MINUTES = 20;
-
-    /**
-     * Lo fija el historial con una sola consulta para toda la página (TS-92)
-     * Si viene null, reviewStatus() lo consulta.
-     */
-    public ?bool $isLatestVerified = null;
 
     /** @use HasFactory<VersionFactory> */
     use HasFactory;
@@ -119,7 +115,27 @@ class Version extends Model
             return $this->review->decision->value;
         }
 
-        return ($this->isLatestVerified ?? ! $this->hasNewerVerified()) ? 'en_revision' : 'superada';
+        $ultima = $this->getAttribute('latest_verified_number');
+        $esLaUltima = $ultima === null ? ! $this->hasNewerVerified() : $this->version_number === (int) $ultima;
+
+        return $esLaUltima ? 'en_revision' : 'superada';
+    }
+
+    /**
+     * Añade `latest_verified_number`, el mayor número verificado vigente de la
+     * canción, en la misma consulta: el historial no consulta por fila (TS-92 §3.6).
+     *
+     * @param  Builder<Version>  $query
+     */
+    public function scopeWithLatestVerifiedNumber(Builder $query): void
+    {
+        // Alias propio: el scope de SoftDeletes calificaría «versions.deleted_at» con la tabla externa.
+        $query->addSelect(['latest_verified_number' => DB::table('versions as ultimas')
+            ->selectRaw('max(ultimas.version_number)')
+            ->whereColumn('ultimas.song_id', 'versions.song_id')
+            ->where('ultimas.upload_status', UploadStatus::Verificada->value)
+            ->whereNull('ultimas.deleted_at'),
+        ]);
     }
 
     /** Hay otra versión verificada vigente más nueva en la canción. */

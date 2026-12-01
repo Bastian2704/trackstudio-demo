@@ -173,6 +173,9 @@ it('muestra el estado de revisión de cada versión', function (string $rol) {
     Version::factory()->for($song)->verificada()->create(['version_number' => 4]);
     // Una subida a medias más nueva no supera a la v4 (spec §7.6).
     Version::factory()->for($song)->create(['version_number' => 5]);
+    // Ni una verificada borrada ni una verificada de otra canción la superan.
+    Version::factory()->for($song)->verificada()->create(['version_number' => 6])->delete();
+    Version::factory()->verificada()->create(['version_number' => 9]);
     decidirVersion($v1, 'aprobada');
     decidirVersion($v2, 'cambios_pedidos', 'La voz se pierde en el segundo coro.');
     impersonarToken(claimsDeToken($rol));
@@ -220,7 +223,8 @@ it('el historial no hace una consulta por versión', function () {
         foreach (range(1, $versiones) as $numero) {
             $version = Version::factory()->for($song)->verificada()->create(['version_number' => $numero]);
 
-            if ($numero < $versiones) {
+            // Mitad con decisión y mitad sin ella: las dos ramas de reviewStatus().
+            if ($numero % 2 === 1) {
                 decidirVersion($version, 'cambios_pedidos', 'Otra vuelta.');
             }
         }
@@ -240,4 +244,25 @@ it('el historial no hace una consulta por versión', function () {
     // Cada llamada cuenta con su propia variable: el listener de la primera
     // sigue vivo, pero suma a la suya.
     expect($contar(6))->toBe($contar(2));
+});
+
+// TS-92 la última versión se calcula para la canción, no para la página.
+it('marca superadas todas las versiones de la segunda página', function () {
+    $song = Song::factory()->create();
+
+    foreach (range(1, 16) as $numero) {
+        Version::factory()->for($song)->verificada()->create(['version_number' => $numero]);
+    }
+
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->getJson("/api/v1/songs/{$song->id}/versions")
+        ->assertOk()
+        ->assertJsonPath('data.0.review_status', 'en_revision')
+        ->assertJsonPath('data.1.review_status', 'superada');
+
+    $this->getJson("/api/v1/songs/{$song->id}/versions?page=2")
+        ->assertOk()
+        ->assertJsonPath('data.0.version_number', 1)
+        ->assertJsonPath('data.0.review_status', 'superada');
 });
