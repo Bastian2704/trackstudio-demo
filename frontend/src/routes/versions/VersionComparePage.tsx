@@ -31,6 +31,7 @@ export default function VersionComparePage() {
   const [params, setParams] = useSearchParams()
   const selectId = useId()
   const isArtist = useHasRole('artista')
+  const isProducer = useHasRole('productor')
   const [notice, setNotice] = useState<ReviewNotice | null>(null)
   const decisionRef = useRef<HTMLHeadingElement>(null)
 
@@ -161,7 +162,11 @@ export default function VersionComparePage() {
 
   return (
     <main className="mx-auto max-w-4xl space-y-6">
-      <Link to={`/canciones/${id}`} className={BACK_LINK_CLASS}>
+      {/* Cada rol vuelve a su página de la canción: el productor a la de edición, donde sube versiones. */}
+      <Link
+        to={isProducer ? `/canciones/${id}/editar` : `/canciones/${id}`}
+        className={BACK_LINK_CLASS}
+      >
         <ChevronLeft aria-hidden="true" className="size-4" />
         Volver al historial
       </Link>

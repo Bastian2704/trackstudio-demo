@@ -14,7 +14,7 @@ import { simularReproduccion } from '@/test/audio'
 import { idDeVersion, respuestaDeSeries, SONG_ID, versionVerificada } from '@/test/versiones'
 
 /*
- * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.3 tests 13 a 19 (§3.4).
+ * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.3 tests 13 a 19 y 34 (§3.4).
  *
  * Contratos: GET /api/v1/songs/{song} (HU-10), GET …/songs/{song}/versions
  * paginado (backend HU-14 §3.7), playback-url (HU-16), series (backend TS-93
@@ -275,6 +275,27 @@ describe('VersionComparePage', () => {
 
     await screen.findByText('Qué cambió en v3')
     expect(screen.queryByRole('button', { name: 'Aprobar v3' })).toBeNull()
+  })
+
+  it('el enlace de vuelta lleva a la página de la canción de cada rol', async () => {
+    comoRol(['productor'])
+    simularComparacion([[versionVerificada(2), versionVerificada(1)]])
+    renderComparacion('')
+
+    await screen.findByText('Qué cambió en v2')
+    expect(screen.getByRole('link', { name: 'Volver al historial' }).getAttribute('href')).toBe(
+      `/canciones/${SONG_ID}/editar`,
+    )
+
+    cleanup()
+    comoRol(['artista'])
+    simularComparacion([[versionVerificada(2), versionVerificada(1)]])
+    renderComparacion('')
+
+    await screen.findByText('Qué cambió en v2')
+    expect(screen.getByRole('link', { name: 'Volver al historial' }).getAttribute('href')).toBe(
+      `/canciones/${SONG_ID}`,
+    )
   })
 
   it('avisa si no hay dos versiones', async () => {
