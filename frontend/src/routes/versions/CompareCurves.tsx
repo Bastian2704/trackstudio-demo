@@ -12,6 +12,8 @@ import { formatDb, SERIES_KEYS, type SeriesKey, type Version, versionTitle } fro
 interface CompareCurvesProps {
   a: Version
   b: Version
+  /** La que suena: su línea se resalta. */
+  active: 'a' | 'b'
   positionMs: number
   onSeek: (ms: number) => void
 }
@@ -28,7 +30,7 @@ function seriesQuery(version: Version) {
   }
 }
 
-export default function CompareCurves({ a, b, positionMs, onSeek }: CompareCurvesProps) {
+export default function CompareCurves({ a, b, active, positionMs, onSeek }: CompareCurvesProps) {
   const name = useId()
   const [key, setKey] = useState<SeriesKey>('loudness')
   const queryA = useQuery(seriesQuery(a))
@@ -82,16 +84,33 @@ export default function CompareCurves({ a, b, positionMs, onSeek }: CompareCurve
 
       body = (
         <div className="space-y-3">
+          {/* Cada muestra repite el trazo de su elemento en la gráfica. */}
           <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-            <li>{`A · ${versionTitle(a)} (discontinua)`}</li>
-            <li>{`B · ${versionTitle(b)}`}</li>
-            <li>{`Diferencia > ${DIFF_THRESHOLD_DB} dB`}</li>
+            <li className="flex items-center gap-1.5">
+              <svg aria-hidden="true" width={20} height={8}>
+                <line {...LINE_A} x1={0} y1={4} x2={20} y2={4} />
+              </svg>
+              {`A · ${versionTitle(a)} (discontinua)`}
+            </li>
+            <li className="flex items-center gap-1.5">
+              <svg aria-hidden="true" width={20} height={8}>
+                <line {...LINE_B} x1={0} y1={4} x2={20} y2={4} />
+              </svg>
+              {`B · ${versionTitle(b)}`}
+            </li>
+            <li className="flex items-center gap-1.5">
+              <svg aria-hidden="true" width={12} height={12}>
+                <rect width={12} height={12} className={ZONE_CLASS} />
+              </svg>
+              {`Diferencia > ${DIFF_THRESHOLD_DB} dB`}
+            </li>
           </ul>
           <CurvesChart
             label={`Curva de ${label} de A · ${versionTitle(a)} y B · ${versionTitle(b)}. ${zonesSummary(zones.length).replace(/:$/, '')}`}
             seriesA={seriesA[key]}
             seriesB={seriesB[key]}
             zones={zones}
+            active={active}
             positionMs={positionMs}
           />
           <p className="text-sm">{zonesSummary(zones.length)}</p>
@@ -158,6 +177,10 @@ const PLOT_WIDTH = WIDTH - LEFT - 8
 const PLOT_HEIGHT = 160
 const DB_STEP = 6
 
+const LINE_A = { stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: '4 3' }
+const LINE_B = { className: 'stroke-primary', strokeWidth: 2 }
+const ZONE_CLASS = 'fill-yellow-500/20'
+
 /** Un `points` por racha sin silencio: un null corta la línea en vez de unirla a 0. */
 function toPolylines(
   series: (number | null)[],
@@ -185,10 +208,11 @@ interface CurvesChartProps {
   seriesA: (number | null)[]
   seriesB: (number | null)[]
   zones: DiffZone[]
+  active: 'a' | 'b'
   positionMs: number
 }
 
-function CurvesChart({ label, seriesA, seriesB, zones, positionMs }: CurvesChartProps) {
+function CurvesChart({ label, seriesA, seriesB, zones, active, positionMs }: CurvesChartProps) {
   const seconds = Math.max(seriesA.length, seriesB.length, 1)
   const values = [...seriesA, ...seriesB].filter((v): v is number => v !== null)
   const top = values.length > 0 ? Math.ceil(Math.max(...values) / DB_STEP) * DB_STEP : 0
@@ -220,7 +244,7 @@ function CurvesChart({ label, seriesA, seriesB, zones, positionMs }: CurvesChart
           y={TOP}
           width={((zone.endMs - zone.startMs) / 1000 / seconds) * PLOT_WIDTH}
           height={PLOT_HEIGHT}
-          className="fill-yellow-500/20"
+          className={ZONE_CLASS}
         />
       ))}
       {dbTicks.map((db) => (
@@ -241,27 +265,19 @@ function CurvesChart({ label, seriesA, seriesB, zones, positionMs }: CurvesChart
           {formatTimestamp(s * 1000)}
         </text>
       ))}
-      {toPolylines(seriesA, x, y).map((points) => (
-        <polyline
-          key={points}
-          data-testid="curve-a"
-          points={points}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={1.5}
-          strokeDasharray="4 3"
-        />
-      ))}
-      {toPolylines(seriesB, x, y).map((points) => (
-        <polyline
-          key={points}
-          data-testid="curve-b"
-          points={points}
-          fill="none"
-          className="stroke-primary"
-          strokeWidth={2}
-        />
-      ))}
+      {/* La activa va al final para quedar encima; la otra se atenúa. */}
+      {(active === 'a' ? (['b', 'a'] as const) : (['a', 'b'] as const)).map((side) =>
+        toPolylines(side === 'a' ? seriesA : seriesB, x, y).map((points) => (
+          <polyline
+            key={`${side}-${points}`}
+            data-testid={`curve-${side}`}
+            points={points}
+            fill="none"
+            opacity={side === active ? undefined : 0.4}
+            {...(side === 'a' ? LINE_A : LINE_B)}
+          />
+        )),
+      )}
       <line
         x1={x(positionMs / 1000)}
         x2={x(positionMs / 1000)}

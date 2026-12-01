@@ -57,7 +57,7 @@ function renderCurvas(onSeek = vi.fn()) {
 
   render(
     <QueryClientProvider client={queryClient}>
-      <CompareCurves a={A} b={B} positionMs={0} onSeek={onSeek} />
+      <CompareCurves a={A} b={B} active="b" positionMs={0} onSeek={onSeek} />
     </QueryClientProvider>,
   )
 
@@ -146,6 +146,24 @@ describe('CompareCurves', () => {
         'Ninguna de las dos versiones tiene análisis: no hay curvas que comparar',
       ),
     ).toBeTruthy()
+  })
+
+  // TS-93 — spec frontend TS-93 §4.5 test 36 (§3.6).
+  it('la leyenda muestra el trazo de cada línea', async () => {
+    simularSeries({ [A.id]: seriesPlanas(30), [B.id]: seriesConTramo() })
+    renderCurvas()
+
+    const entrada = async (texto: string) =>
+      (await screen.findByText(texto)).closest('li') as HTMLLIElement
+
+    const lineaA = (await entrada('A · v1 (discontinua)')).querySelector('svg line')
+    const lineaB = (await entrada('B · v2')).querySelector('svg line')
+    expect(lineaA?.getAttribute('stroke-dasharray')).toBe('4 3')
+    expect(lineaB).not.toBeNull()
+    expect(lineaB?.getAttribute('stroke-dasharray')).toBeNull()
+    expect(
+      (await entrada(`Diferencia > ${DIFF_THRESHOLD_DB} dB`)).querySelector('svg rect'),
+    ).not.toBeNull()
   })
 
   // TS-93 — spec frontend TS-93 §4.5 test 35 (§3.6).

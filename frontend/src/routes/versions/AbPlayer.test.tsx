@@ -4,13 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import AbPlayer from '@/routes/versions/AbPlayer'
-import type { Version } from '@/routes/versions/versionSchema'
+import type { Version, VersionSeries } from '@/routes/versions/versionSchema'
 import { problema, restaurarApi, simularApi, type RespuestaSimulada } from '@/test/api'
 import { simularReproduccion } from '@/test/audio'
-import { respuestaDeSeries, versionVerificada } from '@/test/versiones'
+import { respuestaDeSeries, seriesPlanas, versionVerificada } from '@/test/versiones'
 
 /*
- * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.4 tests 20 a 27 (§3.5).
+ * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.4 tests 20 a 27 y 37 (§3.5).
  *
  * Contratos: GET /api/v1/versions/{version}/playback-url (backend HU-16 §3.5)
  * para cada versión y GET …/series (backend TS-93 §3.3), que aquí responde sin
@@ -32,14 +32,17 @@ afterEach(() => {
 
 /**
  * Cada versión responde con su URL n-ésima (1, 2, 3…), salvo lo que el caso
- * sobrescriba. Las series vuelven sin análisis.
+ * sobrescriba. Las series vuelven sin análisis salvo que el caso pase `series`.
  */
-function simularAb(propias: Partial<Record<string, (n: number) => RespuestaSimulada>> = {}) {
+function simularAb(
+  propias: Partial<Record<string, (n: number) => RespuestaSimulada>> = {},
+  series: VersionSeries['series'] = null,
+) {
   const cuenta: Record<string, number> = {}
 
   return simularApi(({ url }) => {
     const version = [A, B].find((v) => url.includes(v.id)) as Version
-    if (url.endsWith('/series')) return respuestaDeSeries(version, null)
+    if (url.endsWith('/series')) return respuestaDeSeries(version, series)
 
     cuenta[version.id] = (cuenta[version.id] ?? 0) + 1
     const n = cuenta[version.id]
@@ -240,6 +243,29 @@ describe('AbPlayer', () => {
     await user.click(screen.getByRole('button', { name: 'Reproducir' }))
 
     expect(play.mock.contexts).toEqual([audioB])
+  })
+
+  // TS-93 — spec frontend TS-93 §4.4 test 37 (§3.5, §3.6).
+  it('la curva de la versión activa se resalta', async () => {
+    simularReproduccion()
+    simularAb({}, seriesPlanas(30))
+    const user = renderAb()
+    await audiosCargados()
+    await screen.findAllByTestId('curve-a')
+
+    const opacidad = (id: string) => screen.getByTestId(id).getAttribute('opacity')
+    const ultimaLinea = () =>
+      [...document.querySelectorAll('svg[role="img"] polyline')].at(-1)?.getAttribute('data-testid')
+
+    expect(opacidad('curve-a')).toBe('0.4')
+    expect(opacidad('curve-b')).toBeNull()
+    expect(ultimaLinea()).toBe('curve-b')
+
+    await user.keyboard('a')
+
+    expect(opacidad('curve-a')).toBeNull()
+    expect(opacidad('curve-b')).toBe('0.4')
+    expect(ultimaLinea()).toBe('curve-a')
   })
 
   it('la barra de posición mueve la versión activa', async () => {

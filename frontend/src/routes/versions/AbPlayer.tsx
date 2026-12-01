@@ -248,7 +248,7 @@ export default function AbPlayer({ a, b }: { a: Version; b: Version }) {
         <div key={side}>{renderAudio(side)}</div>
       ))}
 
-      <CompareCurves a={a} b={b} positionMs={positionMs} onSeek={seekTo} />
+      <CompareCurves a={a} b={b} active={active} positionMs={positionMs} onSeek={seekTo} />
     </section>
   )
 }
