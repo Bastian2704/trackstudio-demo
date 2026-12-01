@@ -407,8 +407,8 @@ function datosDeEdicionDeCancion(array $cambios = []): array
 */
 
 /** Claves exactas de `VersionResource` (spec §3.7). */
-/** Ampliadas en HU-14 §3.8: label, description, duration_ms y verified_at. */
-const CAMPOS_DE_VERSION = ['id', 'song_id', 'version_number', 'label', 'description', 'change_category', 'content_type', 'size_bytes', 'duration_ms', 'upload_status', 'verified_at', 'created_at', 'updated_at', 'analysis', 'technical_check'];
+/** Ampliadas en HU-14 §3.8: label, description, duration_ms y verified_at; en TS-92 §3.6: review_status y review. */
+const CAMPOS_DE_VERSION = ['id', 'song_id', 'version_number', 'label', 'description', 'change_category', 'content_type', 'size_bytes', 'duration_ms', 'upload_status', 'verified_at', 'created_at', 'updated_at', 'analysis', 'technical_check', 'review_status', 'review'];
 
 /**
  * Cuerpo válido de la firma: un WAV de ~46 MB. El archivo no viaja (D7.1).
@@ -884,4 +884,49 @@ function datosDeAnalisis(int $durationMs = 213450, array $cambios = []): array
     }
 
     return $analisis;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-92 (docs/specs/backend/TS-92.md §4)
+|--------------------------------------------------------------------------
+*/
+
+/** Claves exactas de `VersionReviewResource` (spec §3.5). */
+const CAMPOS_DE_REVISION = ['id', 'version_id', 'decision', 'body', 'created_at'];
+
+function urlDeRevision(string $versionId): string
+{
+    return "/api/v1/versions/{$versionId}/review";
+}
+
+/**
+ * Cuerpo válido de una decisión: aprobar sin texto.
+ *
+ * @param  array<string, mixed>  $cambios
+ * @return array<string, mixed>
+ */
+function datosDeRevision(array $cambios = []): array
+{
+    return array_merge(['decision' => 'aprobada'], $cambios);
+}
+
+/**
+ * Inserta una decisión con SQL, sin el modelo `VersionReview`, para que los
+ * tests que la preparan no dependan de clases que nacen en el Green.
+ */
+function decidirVersion(Version $version, string $decision = 'aprobada', ?string $body = null): string
+{
+    $id = (string) Str::uuid();
+
+    DB::table('version_reviews')->insert([
+        'id' => $id,
+        'version_id' => $version->id,
+        'decided_by' => User::factory()->create()->id,
+        'decision' => $decision,
+        'body' => $body,
+        'created_at' => now(),
+    ]);
+
+    return $id;
 }

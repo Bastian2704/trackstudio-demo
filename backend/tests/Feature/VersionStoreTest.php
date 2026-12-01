@@ -509,3 +509,16 @@ it('comprueba el motivo con la canción bloqueada', function () {
         ->and($comprobacion)->not->toBeNull()
         ->and($comprobacion)->toBeGreaterThan($bloqueo);
 });
+
+// TS-92 §3.6 y §4 (#16): una versión pendiente no tiene estado de revisión.
+it('la firma devuelve la versión sin estado de revisión', function () {
+    falsearAlmacenamientoDeAudio();
+    $song = Song::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    $response = $this->postJson("/api/v1/songs/{$song->id}/versions", datosDeVersion())->assertCreated();
+
+    expect($response->json('data'))->toHaveKey('review_status')->toHaveKey('review')
+        ->and($response->json('data.review_status'))->toBeNull()
+        ->and($response->json('data.review'))->toBeNull();
+});

@@ -343,3 +343,15 @@ it('no cambia el motivo al confirmar', function () {
     expect($version->getRawOriginal('change_category'))->toBe('mezcla')
         ->and($version->description)->toBe('Subí la voz en el estribillo.');
 });
+
+// TS-92 §3.6 y §4 (#16): al verificarse, la versión entra en revisión.
+it('la confirmación deja la versión en revisión', function () {
+    $version = versionPendiente();
+    falsearVerificadorDeHash(['etag' => ETAG_DE_PRUEBA, 'size_bytes' => 48211200]);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson("/api/v1/versions/{$version->id}/confirm", datosDeConfirmacion())
+        ->assertOk()
+        ->assertJsonPath('data.review_status', 'en_revision')
+        ->assertJsonPath('data.review', null);
+});
