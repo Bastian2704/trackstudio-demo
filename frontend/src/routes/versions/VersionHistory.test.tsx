@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useAuth0 } from '@auth0/auth0-react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 
 import VersionHistory from '@/routes/versions/VersionHistory'
@@ -15,6 +16,8 @@ import { reproduccionSimulada, simularReproduccion, urlFirmada } from '@/test/au
  * TS-26 (HU-15) — ts-15.06, spec frontend HU-15 §4 tests 1 a 4 y 13 (al final).
  * TS-91 — ts-amp-analisis.06, spec frontend TS-91 §4.5 test 28 (insignia del
  * chequeo en cada versión, al final).
+ * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.2 tests 11 y 12 (enlace
+ * «Comparar», al final). El render va dentro de MemoryRouter por ese <Link>.
  *
  * Contrato de GET /api/v1/songs/{song}/versions: spec backend HU-14 §3.7 y
  * §3.8. El servidor ya devuelve solo `verificada`, de la más reciente a la más
@@ -77,7 +80,9 @@ function renderHistorial() {
 
   render(
     <QueryClientProvider client={queryClient}>
-      <VersionHistory songId={SONG_ID} />
+      <MemoryRouter>
+        <VersionHistory songId={SONG_ID} />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 
@@ -770,5 +775,39 @@ describe('VersionHistory — revisión (TS-92)', () => {
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveProperty('disabled', true)
     fireEvent.click(enviar)
     expect(posts(peticiones)).toHaveLength(1)
+  })
+})
+
+describe('VersionHistory — comparar (TS-93)', () => {
+  const enlaces = () => screen.queryAllByRole('link', { name: /^Comparar/ })
+
+  it('ofrece Comparar en cada versión salvo la más antigua', async () => {
+    simularApi(() => pagina([version(3), version(2), version(1)]))
+    renderHistorial()
+
+    await screen.findAllByRole('listitem')
+    expect(enlaces()).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'Comparar v3' }).getAttribute('href')).toBe(
+      `/canciones/${SONG_ID}/comparar?b=${version(3).id}`,
+    )
+    expect(screen.queryByRole('link', { name: 'Comparar v1' })).toBeNull()
+
+    // La última de una página que no es la última sí tiene otra más antigua.
+    cleanup()
+    const primera = Array.from({ length: 15 }, (_, i) => version(16 - i))
+    simularApi(() => pagina(primera, { last_page: 2, from: 1, to: 15, total: 16 }))
+    renderHistorial()
+
+    await screen.findAllByRole('listitem')
+    expect(enlaces()).toHaveLength(15)
+    expect(screen.getByRole('link', { name: 'Comparar v2' })).toBeTruthy()
+  })
+
+  it('sin una segunda versión no hay Comparar', async () => {
+    simularApi(() => pagina([version(1)]))
+    renderHistorial()
+
+    await screen.findAllByRole('listitem')
+    expect(enlaces()).toHaveLength(0)
   })
 })
