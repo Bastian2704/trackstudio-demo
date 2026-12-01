@@ -695,6 +695,53 @@ describe('VersionHistory — revisión (TS-92)', () => {
     expect((campo() as HTMLTextAreaElement).value).toBe('Baja las guitarras.')
   })
 
+  it('el aviso se borra al cambiar de página', async () => {
+    comoRol(['artista'])
+    let decidida = false
+    simularApi((p) => {
+      if (p.method === 'POST') {
+        decidida = true
+        return GUARDADA
+      }
+      const lista = decidida ? [version(4, { review_status: 'aprobada' })] : [version(4)]
+      return pagina(lista, { last_page: 2, to: 1, total: 2 })
+    })
+    const user = renderHistorial()
+
+    await user.click(within(await abrirAprobacion(user)).getByRole('button', { name: 'Aprobar' }))
+    expect(await screen.findByRole('status')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  })
+
+  it('el aviso se borra al empezar otra decisión', async () => {
+    comoRol(['artista'])
+    // v4 ya no está en revisión; tras el refresco, v5 sí, y su aprobación queda pendiente.
+    let posts = 0
+    simularApi((p) => {
+      if (p.method === 'POST') {
+        posts += 1
+        return posts === 1
+          ? problema(422, 'VALIDATION_ERROR', { errors: { version: ['Ronda cerrada.'] } })
+          : new Promise<RespuestaSimulada>(() => {})
+      }
+      return pagina(
+        posts > 0 ? [version(5), version(4, { review_status: 'superada' })] : [version(4)],
+      )
+    })
+    const user = renderHistorial()
+
+    await user.click(within(await abrirAprobacion(user)).getByRole('button', { name: 'Aprobar' }))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Ronda cerrada.'))
+
+    await user.click(await screen.findByRole('button', { name: 'Aprobar v5' }))
+    const dialogo = await screen.findByRole('alertdialog', { name: '¿Aprobar v5?' })
+    await user.click(within(dialogo).getByRole('button', { name: 'Aprobar' }))
+
+    await waitFor(() => expect(screen.queryByText('Ronda cerrada.')).toBeNull())
+  })
+
   it('bloquea los botones mientras envía (aprobar)', async () => {
     comoRol(['artista'])
     const peticiones = simularRevision(() => new Promise<RespuestaSimulada>(() => {}))
