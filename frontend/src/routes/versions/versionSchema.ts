@@ -95,8 +95,26 @@ export interface VersionAnalysis {
   silences: Silence[]
 }
 
+export const SERIES_KEYS = [
+  { value: 'loudness', label: 'Volumen' },
+  { value: 'low', label: 'Graves' },
+  { value: 'mid', label: 'Medios' },
+  { value: 'high', label: 'Agudos' },
+] as const
+
+export type SeriesKey = (typeof SERIES_KEYS)[number]['value']
+
+/** Un valor por segundo; null en los segundos de silencio. */
+export type SeriesValues = Record<SeriesKey, (number | null)[]>
+
 export interface AnalysisPayload extends VersionAnalysis {
-  series: Record<'loudness' | 'low' | 'mid' | 'high', (number | null)[]>
+  series: SeriesValues
+}
+
+export interface VersionSeries {
+  version_id: string
+  duration_ms: number | null
+  series: SeriesValues | null
 }
 
 export interface TechnicalCheckResult {

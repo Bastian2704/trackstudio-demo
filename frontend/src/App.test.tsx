@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import App from '@/App'
-import { attachErrorInterceptor } from '@/lib/api'
+import { attachAuthInterceptor, attachErrorInterceptor } from '@/lib/api'
 import { restaurarApi, simularApi } from '@/test/api'
 import { contextoAuth0 } from '@/test/auth0'
 
@@ -288,6 +288,23 @@ describe('App', () => {
     renderApp(contextoConRol(rol), '/artistas')
 
     expect(await screen.findByRole('heading', { name: encabezado })).toBeTruthy()
+  })
+
+  /*
+   * TS-93 — corrección de la prueba manual (spec frontend TS-93 §6): navegar no
+   * vuelve a montar los interceptores. Si se desmontan, las peticiones de la
+   * página nueva salen sin token en ese hueco y vuelven con 401.
+   */
+  it('navegar no vuelve a montar los interceptores', async () => {
+    simularApi(() => paginaVacia())
+    renderApp(contextoConRol('productor'), '/artistas')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('link', { name: 'Producciones' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Producciones' })).toBeTruthy()
+    expect(attachAuthInterceptor).toHaveBeenCalledTimes(1)
+    expect(attachErrorInterceptor).toHaveBeenCalledTimes(1)
   })
 
   /*

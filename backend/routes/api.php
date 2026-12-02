@@ -195,6 +195,14 @@ Route::get('/versions/{version}/playback-url', [VersionController::class, 'playb
         'can:play,version',
     ]);
 
+// Quien puede escuchar la versión puede ver sus curvas: misma Policy que la reproducción.
+Route::get('/versions/{version}/series', [VersionController::class, 'series'])
+    ->whereUuid('version')
+    ->middleware([
+        'auth:auth0-api',
+        'can:play,version',
+    ]);
+
 Route::get('/versions/{version}/comments', [CommentController::class, 'index'])
     ->whereUuid('version')
     ->middleware([

@@ -1,6 +1,6 @@
 import { useAuth0 } from '@auth0/auth0-react'
 import { api, attachAuthInterceptor, attachErrorInterceptor } from '@/lib/api'
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import AppShell from './components/AppShell'
 import AuthCard from './components/AuthCard.tsx'
@@ -20,6 +20,7 @@ import ProductionDetailPage from './routes/productions/ProductionDetailPage.tsx'
 import ProductionEditPage from './routes/productions/ProductionEditPage.tsx'
 import ProductionListPage from './routes/productions/ProductionListPage.tsx'
 import SongDetailPage from './routes/songs/SongDetailPage.tsx'
+import VersionComparePage from './routes/versions/VersionComparePage.tsx'
 import SongCreatePage from './routes/songs/SongCreatePage.tsx'
 import SongEditPage from './routes/songs/SongEditPage.tsx'
 import InvitationPage from './routes/invitations/InvitationPage.tsx'
@@ -27,21 +28,24 @@ import InvitationPage from './routes/invitations/InvitationPage.tsx'
 function App() {
   const { isLoading, error, getAccessTokenSilently, loginWithRedirect } = useAuth0()
   const navigate = useNavigate()
+  // navigate cambia en cada navegación: si fuera dependencia del efecto, los interceptores se
+  // quitarían y volverían a poner, y las peticiones de la página nueva saldrían sin token.
+  const onForbidden = useEffectEvent(() => {
+    void navigate('/403', { replace: true })
+  })
 
   useEffect(() => {
     const authId = attachAuthInterceptor(getAccessTokenSilently)
     const errorId = attachErrorInterceptor({
       onUnauthenticated: () => void loginWithRedirect(),
-      onForbidden: () => {
-        void navigate('/403', { replace: true })
-      },
+      onForbidden: () => onForbidden(),
     })
 
     return () => {
       api.interceptors.request.eject(authId)
       api.interceptors.response.eject(errorId)
     }
-  }, [getAccessTokenSilently, loginWithRedirect, navigate])
+  }, [getAccessTokenSilently, loginWithRedirect])
 
   if (isLoading) {
     return <div className="grid min-h-dvh place-items-center text-muted-foreground">Cargando…</div>
@@ -74,6 +78,7 @@ function App() {
             <Route path="/producciones" element={<ProductionListPage />} />
             <Route path="/producciones/:id" element={<ProductionDetailPage />} />
             <Route path="/canciones/:id" element={<SongDetailPage />} />
+            <Route path="/canciones/:id/comparar" element={<VersionComparePage />} />
           </Route>
           <Route element={<RequireRole allowed={['productor']} />}>
             <Route path="/productor" element={<ProducerOnly />} />

@@ -254,6 +254,20 @@ final class VersionService
     }
 
     /**
+     * Series por segundo del análisis de una versión verificada.
+     * Solo las pide la comparación A/B: el historial las omite por peso.
+     * Una versión sin análisis devuelve null; la petición sigue siendo válida.
+     *
+     * @return array<string, list<float|null>>|null
+     */
+    public function analysisSeries(Version $version): ?array
+    {
+        abort_unless($version->upload_status === UploadStatus::Verificada, 404);
+
+        return $version->analysis['series'] ?? null;
+    }
+
+    /**
      * Si la canción ya tiene una versión verificada vigente, la nueva exige
      * categoría y texto del motivo.
      *
