@@ -10,6 +10,7 @@ import { FORMAT_LABELS } from '../productions/productionSchema'
 import { STATUS_LABELS as SONG_STATUS_LABELS } from '../songs/songSchema'
 import { versionTitle } from '../versions/versionSchema'
 import { fetchDashboard, type DashboardSummary } from './dashboardApi'
+import ProcessSection from './ProcessSection'
 
 const NUMBER = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 })
 const MB = 1024 ** 2
@@ -85,6 +86,8 @@ function Summary({ data }: { data: DashboardSummary }) {
           ]}
         />
       </div>
+
+      <ProcessSection process={data.process} />
 
       <section aria-label="Actividad reciente" className={cn(PANEL_CLASS, 'space-y-4 p-6')}>
         <h2 className="text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase">

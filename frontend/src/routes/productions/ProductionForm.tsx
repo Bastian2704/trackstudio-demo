@@ -47,8 +47,8 @@ export default function ProductionForm({
   const [generalError, setGeneralError] = useState<string | null>(null)
   const withArtist = artists !== undefined
   const fields = withArtist
-    ? (['artist_id', 'name', 'format'] as const)
-    : (['name', 'format'] as const)
+    ? (['artist_id', 'name', 'format', 'due_date'] as const)
+    : (['name', 'format', 'due_date'] as const)
   const selectable = (artists ?? []).filter((artist) => artist.status !== 'inactivo')
   const {
     control,
@@ -58,7 +58,7 @@ export default function ProductionForm({
     formState: { errors, isSubmitting },
   } = useForm<FormValues, unknown, FormInput>({
     resolver: zodResolver(withArtist ? productionCreateSchema : productionInputSchema),
-    defaultValues: { name: '', format: '', artist_id: '' },
+    defaultValues: { name: '', format: '', due_date: '', artist_id: '' },
     values,
   })
 
@@ -156,6 +156,33 @@ export default function ProductionForm({
           ))}
         </select>
         {errors.format && <p className="text-sm text-destructive">{errors.format.message}</p>}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="production-due-date" className={LABEL_CLASS}>
+          Fecha de entrega (opcional)
+        </Label>
+        <Input
+          id="production-due-date"
+          type="date"
+          className={INPUT_CLASS}
+          aria-invalid={errors.due_date ? true : undefined}
+          aria-describedby={
+            errors.due_date
+              ? 'production-due-date-help production-due-date-error'
+              : 'production-due-date-help'
+          }
+          {...register('due_date')}
+        />
+        <p id="production-due-date-help" className="text-xs text-muted-foreground">
+          Si la fecha pasa y no todas las canciones están aprobadas, la producción aparece como
+          atrasada en el dashboard. Déjala vacía si no hay fecha.
+        </p>
+        {errors.due_date && (
+          <p id="production-due-date-error" className="text-sm text-destructive">
+            {errors.due_date.message}
+          </p>
+        )}
       </div>
 
       <Button type="submit" className="h-10 px-6" disabled={isSubmitting}>
