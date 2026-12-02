@@ -24,7 +24,7 @@ final class ProductionService
      *
      * @return LengthAwarePaginator<int, Production>
      */
-    public function listFor(StatelessUserContract $user): LengthAwarePaginator
+    public function listFor(StatelessUserContract $user, int $perPage = 15): LengthAwarePaginator
     {
         $query = Production::query();
 
@@ -36,7 +36,7 @@ final class ProductionService
             ->with(['artist' => fn ($artista) => $artista->withTrashed()])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate();
+            ->paginate($perPage);
     }
 
     /**
