@@ -90,13 +90,18 @@ it('devuelve las sesiones que se cruzan con el rango', function () {
 
 it('ordena por inicio y desempata por id', function () {
     $production = Production::factory()->create();
+    // Ids fijos e insertadas en orden inverso al de su id, para que el desempate no acierte por azar.
+    $mayor = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+    $menor = '00000000-0000-4000-8000-000000000000';
     $primera = crearSesion($production, '2026-12-08T10:00:00-05:00', '2026-12-08T12:00:00-05:00', 'cancelada');
     $segunda = crearSesion($production, '2026-12-08T10:00:00-05:00', '2026-12-08T12:00:00-05:00', 'solicitada');
+    DB::table('studio_sessions')->where('id', $primera)->update(['id' => $mayor]);
+    DB::table('studio_sessions')->where('id', $segunda)->update(['id' => $menor]);
     impersonarToken(claimsDeToken('productor'));
 
     $ids = collect($this->getJson(urlDelCalendario())->assertOk()->json('data'))->pluck('id')->all();
 
-    expect($ids)->toBe(collect([$primera, $segunda])->sort()->values()->all());
+    expect($ids)->toBe([$menor, $mayor]);
 });
 
 it('devuelve una lista vacía si no hay sesiones en el rango', function () {
