@@ -37,6 +37,7 @@ Del plan CI/CD del proyecto: `feature/* → develop (staging) → main (producci
 
 - **Nunca `push` directo a `main` ni a `develop`.** Todo entra por PR con 1 review y CI verde (`TS-13`). `main` y `develop` tienen rulesets activos con esos requisitos.
 - Las features nacen de `develop` y vuelven por PR hacia `develop`. A `main` solo se llega por PR desde `develop` con aprobación manual (se ejerce plenamente en Sprint 8 / R3).
+- **Release a `main` (decisión del equipo, 2026-12-02, `TS-38`):** el PR `develop → main` y el regreso de un `hotfix/*` a `develop` se fusionan **siempre con «Create a merge commit»**, nunca con squash ni rebase. Con squash, `main` tiene commits que `develop` no tiene, y el siguiente release entra con conflictos (pasó en el PR #80). Tras cada merge a `main`, el equipo pone un **tag de versión semántica** `vMAJOR.MINOR.PATCH` sobre el merge commit: MINOR para un release desde `develop` y PATCH para un hotfix. Comandos en §4.1.
 
 ---
 
@@ -107,6 +108,16 @@ git checkout develop && git pull
 git branch -d feature/TS-<id>-<slug>              # local
 git push origin --delete feature/TS-<id>-<slug>   # remota
 git remote prune origin
+```
+
+**Release a producción** (`develop → main`, §2; `<n>` = número del PR, `vX.Y.Z` = versión siguiente):
+
+```bash
+gh pr create --base main --head develop --title "TS-<id> Release vX.Y.Z"
+gh pr merge <n> --merge                   # merge commit; nunca --squash ni --rebase
+git checkout main && git pull
+git tag -a vX.Y.Z -m "Release vX.Y.Z"
+git push origin vX.Y.Z
 ```
 
 **Arranque inicial del repo** (una sola vez — pendiente en el proyecto: crear `develop`):
