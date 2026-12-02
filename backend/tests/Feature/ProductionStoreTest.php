@@ -192,3 +192,42 @@ it('rechaza el alta sin identidad productora', function (?string $role, int $sta
     'rol artista' => ['artista', 403, 'FORBIDDEN'],
     'rol desconocido' => ['desconocido', 403, 'FORBIDDEN'],
 ]);
+
+/*
+|--------------------------------------------------------------------------
+| TS-95 — Fecha de entrega al crear (docs/specs/backend/TS-95.md §3.2, #1 y #4)
+|--------------------------------------------------------------------------
+*/
+
+it('guarda la fecha de entrega', function (array $cambios, ?string $esperada) {
+    $artist = Artist::factory()->create(['status' => ArtistStatus::Activo]);
+    impersonarToken(claimsDeToken('productor'));
+
+    $response = $this->postJson('/api/v1/productions', datosDeProduccion($artist->id, $cambios))
+        ->assertCreated()
+        ->assertJsonPath('data.due_date', $esperada);
+
+    expect(Production::query()->findOrFail($response->json('data.id'))->getRawOriginal('due_date'))
+        ->toBe($esperada);
+})->with([
+    'con fecha' => [['due_date' => '2026-12-20'], '2026-12-20'],
+    'sin la clave' => [[], null],
+    'null' => [['due_date' => null], null],
+]);
+
+it('rechaza al crear una fecha de entrega con otro formato', function (mixed $fecha) {
+    $artist = Artist::factory()->create(['status' => ArtistStatus::Activo]);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson('/api/v1/productions', datosDeProduccion($artist->id, ['due_date' => $fecha]))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.due_date.0', 'La fecha de entrega debe tener el formato AAAA-MM-DD.');
+
+    expect(Production::query()->count())->toBe(0);
+})->with([
+    'día/mes/año' => ['20/12/2026'],
+    'ISO con hora' => ['2026-12-20T10:00:00-05:00'],
+    'entero' => [20261220],
+    'fecha imposible' => ['2026-02-30'],
+]);

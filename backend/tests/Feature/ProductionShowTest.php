@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Production;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -63,3 +64,24 @@ it('rechaza la consulta sin identidad productora', function (?string $role, int 
     'rol artista' => ['artista', 403, 'FORBIDDEN'],
     'rol desconocido' => ['desconocido', 403, 'FORBIDDEN'],
 ]);
+
+/*
+|--------------------------------------------------------------------------
+| TS-95 — Fecha de entrega en la lectura (docs/specs/backend/TS-95.md §3.2, #5)
+|--------------------------------------------------------------------------
+*/
+
+it('devuelve due_date como fecha sin hora, también al artista con acceso', function () {
+    $production = artistaConAcceso();
+    DB::table('productions')->where('id', $production->id)->update(['due_date' => '2026-12-20']);
+    $url = "/api/v1/productions/{$production->id}";
+
+    foreach (['productor', 'artista'] as $rol) {
+        impersonarToken(claimsDeToken($rol));
+
+        $data = $this->getJson($url)->assertOk()->json('data');
+
+        expect($data['due_date'])->toBe('2026-12-20', "Rol {$rol}")
+            ->and(array_keys($data))->toEqualCanonicalizing(CAMPOS_DE_PRODUCCION);
+    }
+});

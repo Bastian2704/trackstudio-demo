@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\Version;
 use Auth0\Laravel\Entities\CredentialEntity;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Sequence;
@@ -332,8 +333,8 @@ function exigirRuta(string $metodo, string $uri): void
 |--------------------------------------------------------------------------
 */
 
-/** Claves exactas de `ProductionResource` (spec §3.7). */
-const CAMPOS_DE_PRODUCCION = ['id', 'artist_id', 'name', 'format', 'created_at', 'updated_at'];
+/** Claves exactas de `ProductionResource` (spec §3.7; `due_date` desde TS-95 §3.2). */
+const CAMPOS_DE_PRODUCCION = ['id', 'artist_id', 'name', 'format', 'due_date', 'created_at', 'updated_at'];
 
 /**
  * Cuerpo válido de alta de producción. Cada test cambia solo lo que prueba.
@@ -914,8 +915,9 @@ function datosDeRevision(array $cambios = []): array
 /**
  * Inserta una decisión con SQL, sin el modelo `VersionReview`, para que los
  * tests que la preparan no dependan de clases que nacen en el Green.
+ * `$cuando` fija `created_at` (tiempos de respuesta de TS-95); por defecto, ahora.
  */
-function decidirVersion(Version $version, string $decision = 'aprobada', ?string $body = null): string
+function decidirVersion(Version $version, string $decision = 'aprobada', ?string $body = null, ?CarbonInterface $cuando = null): string
 {
     $id = (string) Str::uuid();
 
@@ -924,8 +926,8 @@ function decidirVersion(Version $version, string $decision = 'aprobada', ?string
         'version_id' => $version->id,
         'decided_by' => User::factory()->create()->id,
         'decision' => $decision,
-        'body' => $body,
-        'created_at' => now(),
+        'body' => $body ?? ($decision === 'cambios_pedidos' ? 'Subir la voz.' : null),
+        'created_at' => $cuando ?? now(),
     ]);
 
     return $id;
