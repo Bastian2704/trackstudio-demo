@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\ArtistStatus;
 use App\Enums\ProductionFormat;
 use App\Enums\Role;
+use App\Enums\SessionStatus;
 use App\Models\Artist;
 use App\Models\Production;
 use App\Models\Version;
@@ -96,6 +97,13 @@ final class ProductionService
                 ->delete();
 
             $production->songs()->delete();
+
+            // Una producción borrada ya no se puede editar: cancelar sus sesiones futuras es lo único que libera esos horarios.
+            $production->studioSessions()
+                ->whereIn('status', [SessionStatus::Confirmada->value, SessionStatus::Solicitada->value])
+                ->where('starts_at', '>', now())
+                ->update(['status' => SessionStatus::Cancelada->value, 'cancelled_at' => now()]);
+
             $production->delete();
         });
     }
