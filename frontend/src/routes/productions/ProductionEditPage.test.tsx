@@ -61,6 +61,7 @@ function produccion(cambios: Record<string, unknown> = {}) {
     artist_id: ARTIST_ID,
     name: 'Sesiones del álbum',
     format: 'album',
+    due_date: null,
     created_at: '2026-10-08T14:03:11+00:00',
     updated_at: '2026-10-08T14:03:11+00:00',
     ...cambios,
@@ -217,7 +218,11 @@ describe('ProductionEditPage', () => {
 
     await waitFor(() => expect(textoEnRol('status', 'Cambios guardados.')).toBe(true))
     expect(peticiones.filter((p) => p.method !== 'GET')).toEqual([
-      { method: 'PUT', url: URL_PRODUCCION, body: { name: 'Sesiones del EP', format: 'ep' } },
+      {
+        method: 'PUT',
+        url: URL_PRODUCCION,
+        body: { name: 'Sesiones del EP', format: 'ep', due_date: null },
+      },
     ])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('heading', { level: 1, name: 'Sesiones del EP' })).toBeTruthy()

@@ -22,6 +22,7 @@ import { contextoAuth0 } from '@/test/auth0'
  *
  * Contrato de GET /api/v1/productions?page=N: spec backend HU-21 §3.2. El
  * borrado viene de HU-08 (antes en la edición): mismos textos del diálogo.
+ * TS-95 — spec frontend TS-95 §4 test 12: fecha de entrega en el diálogo de edición.
  * El claim se lee al importar useRole, por eso la página se importa después de
  * fijar la variable de entorno (patrón de AppShell.test.tsx).
  */
@@ -55,6 +56,7 @@ function produccion(cambios: Record<string, unknown> = {}) {
     artist_id: '9d3b1a40-2e3f-4a5b-8c6d-7e8f9a0b1c2d',
     name: `Producción ${secuencia}`,
     format: 'ep',
+    due_date: null,
     created_at: '2026-11-04T03:30:00+00:00',
     updated_at: '2026-11-04T03:30:00+00:00',
     artist: { id: '9d3b1a40-2e3f-4a5b-8c6d-7e8f9a0b1c2d', name: 'Luna Rivera' },
@@ -257,7 +259,7 @@ describe('ProductionListPage', () => {
       {
         method: 'PUT',
         url: `/api/v1/productions/${marea.id}`,
-        body: { name: 'Mareas', format: 'ep' },
+        body: { name: 'Mareas', format: 'ep', due_date: null },
       },
     ])
     expect(paginasPedidas(peticiones)).toEqual([1, 1])
@@ -280,6 +282,54 @@ describe('ProductionListPage', () => {
     expect(await screen.findByText(mensaje)).toBeTruthy()
     expect(screen.getByLabelText('Nombre').getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByRole('dialog', { name: 'Editar producción' })).toBeTruthy()
+  })
+
+  /*
+   * TS-95 §4 test 12: el diálogo precarga la fecha guardada; vaciarla envía
+   * null y cambiarla envía la nueva.
+   */
+  it.each([
+    { caso: 'vaciarla la borra', nueva: '', esperado: null },
+    { caso: 'cambiarla la sustituye', nueva: '2027-01-15', esperado: '2027-01-15' },
+  ])('el diálogo de edición precarga la fecha de entrega: $caso', async ({ nueva, esperado }) => {
+    const marea = produccion({ name: 'Marea', due_date: '2026-12-20' })
+    const peticiones = simularApi((p) =>
+      p.method === 'PUT'
+        ? { status: 200, data: { data: { ...marea, due_date: esperado } } }
+        : pagina([marea]),
+    )
+    const user = renderListado('productor')
+
+    await user.click(await screen.findByRole('button', { name: 'Acciones de Marea' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Editar' }))
+    await screen.findByRole('dialog', { name: 'Editar producción' })
+
+    const fecha = screen.getByLabelText<HTMLInputElement>('Fecha de entrega (opcional)')
+    await waitFor(() => expect(fecha.value).toBe('2026-12-20'))
+    await user.clear(fecha)
+    if (nueva) await user.type(fecha, nueva)
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+
+    await waitFor(() => expect(peticiones.filter((p) => p.method === 'PUT')).toHaveLength(1))
+    expect(peticiones.find((p) => p.method === 'PUT')?.body).toEqual({
+      name: 'Marea',
+      format: 'ep',
+      due_date: esperado,
+    })
+  })
+
+  it('el diálogo de edición deja vacía la fecha de una producción sin fecha', async () => {
+    simularApi(() => pagina([produccion({ name: 'Marea' })]))
+    const user = renderListado('productor')
+
+    await user.click(await screen.findByRole('button', { name: 'Acciones de Marea' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Editar' }))
+    await screen.findByRole('dialog', { name: 'Editar producción' })
+
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Nombre').value).toBe('Marea'),
+    )
+    expect(screen.getByLabelText<HTMLInputElement>('Fecha de entrega (opcional)').value).toBe('')
   })
 
   it('el artista no ve acciones', async () => {

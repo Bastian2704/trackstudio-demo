@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { formatDateTime } from '@/lib/dates'
 import DashboardPage from '@/routes/dashboard/DashboardPage'
 import { problema, restaurarApi, simularApi, type RespuestaSimulada } from '@/test/api'
 
@@ -10,8 +12,133 @@ import { problema, restaurarApi, simularApi, type RespuestaSimulada } from '@/te
  * TS-85 — ts-85.06, spec frontend TS-85 §4 tests 1 a 5.
  *
  * Contrato de GET /api/v1/dashboard: spec backend TS-85 §3.3.
+ *
+ * TS-95 — ts-amp-dash.06, spec frontend TS-95 §4 tests 1 a 9: bloque `process`
+ * (spec backend TS-95 §3.3). RESUMEN y VACIO lo llevan; los tests de TS-85 no
+ * lo miran.
  */
 const URL_DASHBOARD = '/api/v1/dashboard'
+
+function fila(cambios: Record<string, unknown> = {}) {
+  return {
+    id: 'prod-x',
+    name: 'Producción',
+    artist: { id: 'art-1', name: 'Luna Rivera' },
+    due_date: null,
+    is_overdue: false,
+    songs_total: 0,
+    songs_approved: 0,
+    versions_verified: 0,
+    versions_with_warnings: 0,
+    avg_response_ms: null,
+    songs_review_overdue: 0,
+    songs: [],
+    ...cambios,
+  }
+}
+
+function cancion(cambios: Record<string, unknown> = {}) {
+  return {
+    id: 'song-x',
+    name: 'Canción',
+    rounds: 0,
+    is_approved: false,
+    waiting_since: null,
+    is_review_overdue: false,
+    ...cambios,
+  }
+}
+
+const FARO_DESDE = '2026-11-28T14:00:00+00:00'
+const BRUMA_DESDE = '2026-12-01T21:30:00+00:00'
+
+/*
+ * Orden del servidor: ni alfabético ni por fecha, para que cualquier
+ * ordenación en el cliente lo cambie. «Stellar Drift» tiene la fecha vencida
+ * pero no está atrasada (todo aprobado): el atraso lo decide el servidor.
+ */
+const PROCESO = {
+  review_overdue_after_hours: 72,
+  avg_response_ms: 93600000,
+  productions: [
+    fila({
+      id: 'prod-h',
+      name: 'Horizonte Azul',
+      due_date: '2026-11-28',
+      is_overdue: true,
+      songs_total: 4,
+      songs_approved: 2,
+      versions_verified: 9,
+      versions_with_warnings: 3,
+      avg_response_ms: 100800000,
+      songs: [
+        cancion({ id: 'song-h1', name: 'Alba', is_approved: true }),
+        cancion({ id: 'song-h2', name: 'Cénit', is_approved: true }),
+        cancion({ id: 'song-h3', name: 'Ocaso' }),
+        cancion({ id: 'song-h4', name: 'Noche' }),
+      ],
+    }),
+    fila({
+      id: 'prod-e',
+      name: 'Ecos del Puerto',
+      artist: { id: 'art-2', name: 'Mateo Salas' },
+      due_date: '2026-12-20',
+      songs_total: 4,
+      songs_approved: 1,
+      versions_verified: 7,
+      versions_with_warnings: 2,
+      avg_response_ms: 86400000,
+      songs_review_overdue: 1,
+      songs: [
+        cancion({ id: 'song-e1', name: 'Marea alta', rounds: 1, is_approved: true }),
+        cancion({
+          id: 'song-e2',
+          name: 'Faro',
+          rounds: 2,
+          waiting_since: FARO_DESDE,
+          is_review_overdue: true,
+        }),
+        cancion({ id: 'song-e3', name: 'Bruma', waiting_since: BRUMA_DESDE }),
+        cancion({ id: 'song-e4', name: 'Mar de fondo', rounds: 1 }),
+      ],
+    }),
+    fila({
+      id: 'prod-s',
+      name: 'Stellar Drift',
+      due_date: '2026-11-20',
+      songs_total: 1,
+      songs_approved: 1,
+      versions_verified: 1,
+      avg_response_ms: 64800000,
+      songs: [cancion({ id: 'song-s1', name: 'Órbita', is_approved: true })],
+    }),
+    fila({
+      id: 'prod-r',
+      name: 'Raíces',
+      artist: { id: 'art-3', name: 'Ana Torres' },
+      due_date: '2027-01-15',
+      songs_total: 2,
+      versions_verified: 2,
+      versions_with_warnings: 1,
+      songs_review_overdue: 2,
+      songs: [
+        cancion({
+          id: 'song-r1',
+          name: 'Tierra',
+          waiting_since: FARO_DESDE,
+          is_review_overdue: true,
+        }),
+        cancion({
+          id: 'song-r2',
+          name: 'Agua',
+          waiting_since: FARO_DESDE,
+          is_review_overdue: true,
+        }),
+      ],
+    }),
+    fila({ id: 'prod-d', name: 'Demo acústica', artist: { id: 'art-2', name: 'Mateo Salas' } }),
+  ],
+}
 
 const RESUMEN = {
   artists: { total: 4, by_status: { invitado: 1, activo: 2, inactivo: 1 } },
@@ -51,6 +178,7 @@ const RESUMEN = {
       artist: { id: 'art-1', name: 'Luna Rivera' },
     },
   ],
+  process: PROCESO,
 }
 
 const VACIO = {
@@ -63,6 +191,7 @@ const VACIO = {
   },
   versions: { verified: 0, total_size_bytes: 0, total_duration_ms: 0 },
   recent_versions: [],
+  process: { review_overdue_after_hours: 72, avg_response_ms: null, productions: [] },
 }
 
 afterEach(() => {
@@ -199,5 +328,213 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText('No se pudo cargar el resumen del estudio.')).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Artistas' })).toBeNull()
+  })
+})
+
+/** Celdas propias de una fila, sin las de una tabla anidada. */
+function celdas(fila: HTMLElement): HTMLElement[] {
+  return within(fila)
+    .queryAllByRole('cell')
+    .filter((celda) => celda.parentElement === fila)
+}
+
+/** Filas de datos de una tabla: ni la cabecera ni la fila de detalle (una celda). */
+function filas(tabla: HTMLElement, columnas: number): HTMLElement[] {
+  return within(tabla)
+    .getAllByRole('row')
+    .filter((fila) => fila.closest('table') === tabla && celdas(fila).length === columnas)
+}
+
+async function tablaProducciones(proceso: unknown = PROCESO) {
+  renderDashboard({ status: 200, data: { data: { ...RESUMEN, process: proceso } } })
+  const seccion = await screen.findByRole('region', { name: 'Proceso' })
+  return { seccion, tabla: within(seccion).getByRole('table', { name: 'Producciones' }) }
+}
+
+function filaDe(tabla: HTMLElement, nombre: string): HTMLElement {
+  const encontrada = filas(tabla, 6).find(
+    (fila) => within(celdas(fila)[0]).queryByRole('link', { name: nombre }) !== null,
+  )
+  if (!encontrada) throw new Error(`Sin fila para ${nombre}`)
+  return encontrada
+}
+
+/** Texto de la celda `columna` (0: Producción … 4: Respuesta media) de una producción. */
+function celda(tabla: HTMLElement, nombre: string, columna: number): HTMLElement {
+  return celdas(filaDe(tabla, nombre))[columna]
+}
+
+function respuestaMediaDelEstudio(seccion: HTMLElement): string | null {
+  const dt = within(seccion).getByText('Respuesta media del artista', { selector: 'dt' })
+  return dt.nextElementSibling?.textContent ?? null
+}
+
+describe('TS-95 · Proceso', () => {
+  it('muestra una fila por producción en el orden del servidor', async () => {
+    const { tabla } = await tablaProducciones()
+
+    expect(
+      filas(tabla, 6).map((fila) => within(celdas(fila)[0]).getByRole('link').textContent),
+    ).toEqual(['Horizonte Azul', 'Ecos del Puerto', 'Stellar Drift', 'Raíces', 'Demo acústica'])
+
+    const ecos = within(celda(tabla, 'Ecos del Puerto', 0))
+    expect(ecos.getByRole('link', { name: 'Ecos del Puerto' }).getAttribute('href')).toBe(
+      '/producciones/prod-e',
+    )
+    expect(ecos.getByText('Mateo Salas')).toBeTruthy()
+    expect(celda(tabla, 'Ecos del Puerto', 1).textContent?.trim()).toBe('20 dic 2026')
+    expect(celda(tabla, 'Ecos del Puerto', 2).textContent?.trim()).toBe('1 de 4 aprobadas')
+    expect(within(celda(tabla, 'Ecos del Puerto', 3)).getByText('7 verificadas')).toBeTruthy()
+    expect(within(celda(tabla, 'Ecos del Puerto', 3)).getByText('2 con advertencias')).toBeTruthy()
+
+    expect(celda(tabla, 'Stellar Drift', 2).textContent?.trim()).toBe('1 de 1 aprobadas')
+    expect(within(celda(tabla, 'Stellar Drift', 3)).getByText('1 verificada')).toBeTruthy()
+    expect(within(celda(tabla, 'Stellar Drift', 3)).getByText('Sin advertencias')).toBeTruthy()
+
+    expect(celda(tabla, 'Demo acústica', 1).textContent?.trim()).toBe('Sin fecha')
+    expect(celda(tabla, 'Demo acústica', 2).textContent?.trim()).toBe('Sin canciones')
+    expect(within(celda(tabla, 'Demo acústica', 3)).getByText('0 verificadas')).toBeTruthy()
+  })
+
+  it('no desplaza la fecha de entrega por la zona horaria', async () => {
+    const { tabla } = await tablaProducciones({
+      ...PROCESO,
+      productions: [fila({ name: 'Fin de año', due_date: '2026-12-01' })],
+    })
+
+    expect(celda(tabla, 'Fin de año', 1).textContent?.trim()).toBe('1 dic 2026')
+  })
+
+  it.each([
+    { ms: 100800000, texto: '1 d 4 h' },
+    { ms: 86400000, texto: '1 d' },
+    { ms: 95000000, texto: '1 d 2 h' },
+    { ms: 64800000, texto: '18 h' },
+    { ms: 5399999, texto: '1 h 29 min' },
+    { ms: 2700000, texto: '45 min' },
+    { ms: 20000, texto: 'menos de 1 min' },
+  ])('formatea el tiempo de respuesta $ms ms como «$texto»', async ({ ms, texto }) => {
+    const { tabla } = await tablaProducciones({
+      ...PROCESO,
+      productions: [fila({ name: 'Medida', avg_response_ms: ms })],
+    })
+
+    expect(celda(tabla, 'Medida', 4).textContent?.trim()).toBe(texto)
+  })
+
+  it('sin decisiones muestra «—» y lo anuncia como «Sin decisiones»', async () => {
+    const { tabla } = await tablaProducciones()
+    const media = within(celda(tabla, 'Demo acústica', 4))
+
+    expect(media.getByText('—').getAttribute('aria-hidden')).toBe('true')
+    expect(media.getByText('Sin decisiones').className).toContain('sr-only')
+  })
+
+  it('marca el atraso y las revisiones vencidas con texto', async () => {
+    const { tabla } = await tablaProducciones()
+
+    expect(within(celda(tabla, 'Horizonte Azul', 0)).getByText('Atrasada')).toBeTruthy()
+    expect(within(celda(tabla, 'Ecos del Puerto', 0)).getByText('1 revisión vencida')).toBeTruthy()
+    expect(within(celda(tabla, 'Raíces', 0)).getByText('2 revisiones vencidas')).toBeTruthy()
+
+    for (const nombre of ['Ecos del Puerto', 'Stellar Drift', 'Raíces', 'Demo acústica']) {
+      expect(celda(tabla, nombre, 0).textContent).not.toContain('Atrasada')
+    }
+    for (const nombre of ['Horizonte Azul', 'Stellar Drift', 'Demo acústica']) {
+      expect(celda(tabla, nombre, 0).textContent).not.toMatch(/vencida/)
+    }
+  })
+
+  it('muestra la respuesta media del estudio y el umbral del servidor', async () => {
+    const { seccion } = await tablaProducciones({ ...PROCESO, review_overdue_after_hours: 48 })
+
+    expect(
+      within(seccion).getByText(/Revisión vencida: más de 48 h sin decisión del artista\./),
+    ).toBeTruthy()
+    expect(respuestaMediaDelEstudio(seccion)).toBe('1 d 2 h')
+  })
+
+  it('despliega las canciones de una producción', async () => {
+    const { tabla } = await tablaProducciones()
+    const user = userEvent.setup()
+    const boton = within(tabla).getByRole('button', { name: 'Ver canciones de Ecos del Puerto' })
+
+    expect(boton.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('table', { name: 'Canciones de Ecos del Puerto' })).toBeNull()
+
+    await user.click(boton)
+
+    expect(boton.getAttribute('aria-expanded')).toBe('true')
+    const detalle = document.getElementById(boton.getAttribute('aria-controls') ?? '')
+    expect(detalle).not.toBeNull()
+    expect(filaDe(tabla, 'Ecos del Puerto').nextElementSibling).toBe(detalle)
+
+    const canciones = within(detalle as HTMLElement).getByRole('table', {
+      name: 'Canciones de Ecos del Puerto',
+    })
+    const filasCanciones = filas(canciones, 3)
+    expect(filasCanciones.map((f) => within(celdas(f)[0]).getByRole('link').textContent)).toEqual([
+      'Marea alta',
+      'Faro',
+      'Bruma',
+      'Mar de fondo',
+    ])
+    expect(within(celdas(filasCanciones[1])[0]).getByRole('link').getAttribute('href')).toBe(
+      '/canciones/song-e2/editar',
+    )
+    expect(filasCanciones.map((f) => celdas(f)[1].textContent)).toEqual(['1', '2', '0', '1'])
+
+    await user.click(boton)
+
+    expect(boton.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByRole('table', { name: 'Canciones de Ecos del Puerto' })).toBeNull()
+  })
+
+  it('pinta el estado de cada canción', async () => {
+    const { tabla } = await tablaProducciones()
+    const user = userEvent.setup()
+
+    await user.click(
+      within(tabla).getByRole('button', { name: 'Ver canciones de Ecos del Puerto' }),
+    )
+
+    const canciones = screen.getByRole('table', { name: 'Canciones de Ecos del Puerto' })
+    const [aprobada, vencida, esperando, pendiente] = filas(canciones, 3).map((f) => celdas(f)[2])
+
+    expect(aprobada.textContent?.trim()).toBe('Aprobada')
+    expect(pendiente.textContent?.trim()).toBe('Pendiente del productor')
+
+    expect(within(vencida).getByText('Revisión vencida')).toBeTruthy()
+    expect(within(vencida).getByText(`Desde el ${formatDateTime(FARO_DESDE)}`)).toBeTruthy()
+    expect(vencida.textContent).not.toContain('Esperando al artista')
+
+    expect(within(esperando).getByText('Esperando al artista')).toBeTruthy()
+    expect(within(esperando).getByText(`Desde el ${formatDateTime(BRUMA_DESDE)}`)).toBeTruthy()
+    expect(esperando.textContent).not.toContain('Revisión vencida')
+  })
+
+  it('abre varias producciones a la vez y no ofrece despliegue sin canciones', async () => {
+    const { tabla } = await tablaProducciones()
+    const user = userEvent.setup()
+
+    await user.click(
+      within(tabla).getByRole('button', { name: 'Ver canciones de Ecos del Puerto' }),
+    )
+    await user.click(within(tabla).getByRole('button', { name: 'Ver canciones de Raíces' }))
+
+    expect(screen.getByRole('table', { name: 'Canciones de Ecos del Puerto' })).toBeTruthy()
+    expect(screen.getByRole('table', { name: 'Canciones de Raíces' })).toBeTruthy()
+    expect(
+      within(tabla).queryByRole('button', { name: 'Ver canciones de Demo acústica' }),
+    ).toBeNull()
+  })
+
+  it('sin producciones muestra el estado vacío', async () => {
+    renderDashboard({ status: 200, data: { data: VACIO } })
+    const seccion = await screen.findByRole('region', { name: 'Proceso' })
+
+    expect(within(seccion).getByText('Aún no hay producciones.')).toBeTruthy()
+    expect(within(seccion).queryByRole('table')).toBeNull()
+    expect(respuestaMediaDelEstudio(seccion)).toContain('Sin decisiones')
   })
 })
