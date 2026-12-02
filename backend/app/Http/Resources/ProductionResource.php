@@ -25,6 +25,7 @@ final class ProductionResource extends JsonResource
             'artist_id' => $this->resource->artist_id,
             'name' => $this->resource->name,
             'format' => $this->resource->format->value,
+            'due_date' => $this->resource->due_date?->toDateString(),
             'created_at' => $this->resource->created_at?->toIso8601String(),
             'updated_at' => $this->resource->updated_at?->toIso8601String(),
             'artist' => $this->whenLoaded('artist', fn (): array => [

@@ -42,6 +42,7 @@ final class UpdateProductionRequest extends FormRequest
                 'required',
                 Rule::enum(ProductionFormat::class),
             ],
+            'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ];
     }
 
@@ -52,6 +53,7 @@ final class UpdateProductionRequest extends FormRequest
     {
         return [
             'format.enum' => 'El formato seleccionado no es válido.',
+            'due_date.date_format' => 'La fecha de entrega debe tener el formato AAAA-MM-DD.',
         ];
     }
 }

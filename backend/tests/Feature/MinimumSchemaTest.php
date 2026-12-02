@@ -261,6 +261,8 @@ it('crea productions con el contrato exacto aprobado', function () {
         ['column_name' => 'created_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
         ['column_name' => 'updated_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
         ['column_name' => 'deleted_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        // TS-95: fecha de entrega (ERD §3.3, delta de TS-87).
+        ['column_name' => 'due_date', 'data_type' => 'date', 'is_nullable' => 'YES', 'character_maximum_length' => null],
     ]);
 });
 

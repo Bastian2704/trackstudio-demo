@@ -54,6 +54,7 @@ final class StoreProductionRequest extends FormRequest
                 'required',
                 Rule::enum(ProductionFormat::class),
             ],
+            'due_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
         ];
     }
 
@@ -66,6 +67,7 @@ final class StoreProductionRequest extends FormRequest
             'artist_id.uuid' => 'El campo artista debe ser un UUID válido.',
             'artist_id.exists' => 'El artista seleccionado no existe.',
             'format.enum' => 'El formato seleccionado no es válido.',
+            'due_date.date_format' => 'La fecha de entrega debe tener el formato AAAA-MM-DD.',
         ];
     }
 }
