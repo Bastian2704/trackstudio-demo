@@ -24,7 +24,7 @@ import {
 } from '@/test/sesiones'
 
 /*
- * TS-33 (HU-22) — spec frontend HU-22 §4, tests 1 a 25.
+ * TS-33 (HU-22) — spec frontend HU-22 §4, tests 1 a 25, 28 y 29.
  *
  * Contrato de /api/v1/studio-sessions: spec backend HU-22 §3.5-§3.8, §3.10 y
  * §3.12; el selector usa GET /api/v1/productions con `per_page` (§3.13).
@@ -848,6 +848,48 @@ describe('SessionCalendarPage — detalle, formulario y cancelación', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(textoEnRol('status', 'Sesión cancelada.')).toBe(false)
       if (recarga) await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+    },
+  )
+
+  it('al pulsar un día del mes abre el alta con esa fecha', async () => {
+    simularSesiones()
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    await user.click(await screen.findByRole('button', { name: `Nueva sesión el ${DIA_9}` }))
+    const dialogo = await screen.findByRole('dialog', { name: 'Nueva sesión' })
+    await within(dialogo).findByRole('option', { name: 'Álbum Raíces · Luna Rivera' })
+
+    expect(valoresDelFormulario()).toEqual({
+      produccion: '',
+      fechaInicio: '2026-12-09',
+      horaInicio: '',
+      fechaFin: '2026-12-09',
+      horaFin: '',
+    })
+  })
+
+  it.each([
+    { hora: '18:00', fechaFin: '2026-12-09', horaFin: '19:00' },
+    { hora: '23:00', fechaFin: '2026-12-10', horaFin: '00:00' },
+  ])(
+    'al pulsar una hora abre el alta con esa franja: $hora',
+    async ({ hora, fechaFin, horaFin }) => {
+      simularSesiones()
+      const user = renderCalendario('/sesiones?vista=dia&fecha=2026-12-09')
+
+      await user.click(
+        await screen.findByRole('button', { name: `Nueva sesión el ${DIA_9} a las ${hora}` }),
+      )
+      const dialogo = await screen.findByRole('dialog', { name: 'Nueva sesión' })
+      await within(dialogo).findByRole('option', { name: 'Álbum Raíces · Luna Rivera' })
+
+      expect(valoresDelFormulario()).toEqual({
+        produccion: '',
+        fechaInicio: '2026-12-09',
+        horaInicio: hora,
+        fechaFin,
+        horaFin,
+      })
     },
   )
 })
