@@ -2,11 +2,18 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { dayNumber, fullDay, piecesOfDay, sessionLabel, shortWeekday, type View } from './calendar'
+import {
+  dayNumber,
+  fullDay,
+  HOURS,
+  piecesOfDay,
+  sessionLabel,
+  shortWeekday,
+  type View,
+} from './calendar'
 import type { StudioSession } from './sessionApi'
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
-const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`)
 const HOUR_PX = 48
 const SCROLL_TO_HOUR = 8
 

@@ -35,11 +35,11 @@ import {
   type View,
 } from './calendar'
 import CalendarView from './CalendarViews'
-import { cancelSession, fetchSessions, type StudioSession } from './sessionApi'
+import { cancelSession, fetchSessions, type SessionStatus, type StudioSession } from './sessionApi'
 import SessionFormDialog from './SessionFormDialog'
 import { formValuesAt, type SessionFormValues } from './sessionSchema'
 
-const STATUS_LABELS: Record<StudioSession['status'], string> = {
+const STATUS_LABELS: Record<SessionStatus, string> = {
   confirmada: 'Confirmada',
   solicitada: 'Solicitada',
   cancelada: 'Cancelada',

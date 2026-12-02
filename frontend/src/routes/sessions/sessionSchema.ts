@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
-import { addDays } from './calendar'
+import { addDays, HOURS } from './calendar'
 import type { SessionInput, StudioSession } from './sessionApi'
 
 // Solo adelanta lo obvio: el solape y el máximo de las notas los decide el servidor.
@@ -47,17 +47,15 @@ export function formValuesOf(session: StudioSession): SessionFormValues {
   }
 }
 
-const hourText = (hour: number) => `${String(hour % 24).padStart(2, '0')}:00`
-
 /** Alta desde el calendario: el día, o una franja de una hora desde `hour`. */
 export function formValuesAt(day: string, hour?: number): SessionFormValues {
   if (hour === undefined) return { ...EMPTY_FORM, startDate: day, endDate: day }
   return {
     ...EMPTY_FORM,
     startDate: day,
-    startTime: hourText(hour),
+    startTime: HOURS[hour],
     endDate: hour === 23 ? addDays(day, 1) : day,
-    endTime: hourText(hour + 1),
+    endTime: HOURS[(hour + 1) % 24],
   }
 }
 

@@ -397,12 +397,14 @@ describe('SessionCalendarPage — calendario', () => {
     renderCalendario('/sesiones?vista=semana&fecha=2026-12-09')
 
     const jueves = await waitFor(() => dia(DIA_10))
-    expect(
-      await within(jueves).findByRole('button', { name: `${TARJETA} (cancelada)` }),
-    ).toBeTruthy()
-    expect(
-      within(jueves).getByRole('button', { name: '14:00–16:00 EP Mareas · Sol Vega' }),
-    ).toBeTruthy()
+    const cancelada = await within(jueves).findByRole('button', {
+      name: `${TARJETA} (cancelada)`,
+    })
+    const nueva = within(jueves).getByRole('button', { name: '14:00–16:00 EP Mareas · Sol Vega' })
+
+    // Se reparten la columna para que las dos se puedan pulsar.
+    expect([cancelada.style.width, nueva.style.width]).toEqual(['50%', '50%'])
+    expect(cancelada.style.left).not.toBe(nueva.style.left)
   })
 
   it('avisa si el periodo no tiene sesiones', async () => {
@@ -869,11 +871,11 @@ describe('SessionCalendarPage — detalle, formulario y cancelación', () => {
   })
 
   it.each([
-    { hora: '18:00', fechaFin: '2026-12-09', horaFin: '19:00' },
-    { hora: '23:00', fechaFin: '2026-12-10', horaFin: '00:00' },
+    { hora: '18:00', fechaFin: '2026-12-09', horaFin: '19:00', finTrasMoverInicio: '2026-12-11' },
+    { hora: '23:00', fechaFin: '2026-12-10', horaFin: '00:00', finTrasMoverInicio: '2026-12-10' },
   ])(
     'al pulsar una hora abre el alta con esa franja: $hora',
-    async ({ hora, fechaFin, horaFin }) => {
+    async ({ hora, fechaFin, horaFin, finTrasMoverInicio }) => {
       simularSesiones()
       const user = renderCalendario('/sesiones?vista=dia&fecha=2026-12-09')
 
@@ -890,6 +892,10 @@ describe('SessionCalendarPage — detalle, formulario y cancelación', () => {
         fechaFin,
         horaFin,
       })
+
+      // Si la franja ya termina otro día, esa fecha de fin no se pisa.
+      await escribir(user, 'Fecha de inicio', '2026-12-11')
+      expect(campo('Fecha de fin').value).toBe(finTrasMoverInicio)
     },
   )
 })

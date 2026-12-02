@@ -1,5 +1,5 @@
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
-import type { SessionRange, StudioSession } from './sessionApi'
+import type { SessionRange, SessionStatus, StudioSession } from './sessionApi'
 
 /*
  * Un "día" aquí es un texto AAAA-MM-DD de calendario, sin zona. Se opera con
@@ -22,6 +22,9 @@ export const NAV_LABELS: Record<View, { prev: string; next: string }> = {
 
 const DAY_MS = 86_400_000
 
+/** «00:00» … «23:00» */
+export const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`)
+
 const toDate = (day: string) => new Date(`${day}T00:00:00Z`)
 const toDay = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -38,7 +41,7 @@ const firstOfMonth = (day: string, offset = 0) => {
   return toDay(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1)))
 }
 
-export const startOfEcuadorDay = (day: string) => `${day}T00:00:00-05:00`
+const startOfEcuadorDay = (day: string) => `${day}T00:00:00-05:00`
 
 export function parseView(value: string | null): View {
   return value === 'semana' || value === 'dia' ? value : 'mes'
@@ -101,7 +104,7 @@ export function periodTitle(view: View, day: string, days: string[]): string {
   return DATE.formatRange(toDate(days[0]), toDate(days[6])).replaceAll('\u2009', ' ')
 }
 
-const SUFFIX: Record<StudioSession['status'], string> = {
+const SUFFIX: Record<SessionStatus, string> = {
   confirmada: '',
   solicitada: ' (solicitada)',
   cancelada: ' (cancelada)',
