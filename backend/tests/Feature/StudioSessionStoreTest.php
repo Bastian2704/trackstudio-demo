@@ -182,6 +182,9 @@ it('traduce la carrera del solape a 422', function () {
         ->assertUnprocessable()
         ->assertJsonPath('code', 'VALIDATION_ERROR')
         ->assertJsonPath('errors.starts_at.0', MENSAJE_DE_SOLAPE);
+
+    // El fallo solo abortó su savepoint, que también se lleva la fila del listener: la base sigue usable.
+    expect(DB::table('studio_sessions')->count())->toBe(0);
 });
 
 it('solo el productor registra sesiones', function (?string $rol) {
