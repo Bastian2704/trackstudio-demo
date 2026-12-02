@@ -944,3 +944,81 @@ function urlDeSeries(string $versionId): string
 {
     return "/api/v1/versions/{$versionId}/series";
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-33 / HU-22 (docs/specs/backend/HU-22.md §4)
+|--------------------------------------------------------------------------
+*/
+
+/** Claves exactas de `StudioSessionResource` (spec §3.10). */
+const CAMPOS_DE_SESION = ['id', 'production_id', 'production', 'starts_at', 'ends_at', 'status', 'notes', 'created_by', 'creator', 'cancelled_at', 'created_at', 'updated_at'];
+
+/** Reloj fijo de los tests de sesiones: miércoles 2 de diciembre, 10:00 en UTC-5. */
+const INSTANTE_DE_SESIONES = '2026-12-02 15:00:00';
+
+/** Mensaje del solape (spec §3.6, paso 2). Una sola copia para todos los tests. */
+const MENSAJE_DE_SOLAPE = 'El horario se superpone con otra sesión confirmada.';
+
+function urlDeSesiones(): string
+{
+    return '/api/v1/studio-sessions';
+}
+
+function urlDeSesion(string $sessionId): string
+{
+    return "/api/v1/studio-sessions/{$sessionId}";
+}
+
+function urlDeCancelacion(string $sessionId): string
+{
+    return "/api/v1/studio-sessions/{$sessionId}/cancel";
+}
+
+/**
+ * Cuerpo válido de alta o edición: el 10 de diciembre, de 14:00 a 16:00 en
+ * UTC-5, con el offset explícito que exige D3.2.
+ *
+ * @param  array<string, mixed>  $cambios
+ * @return array<string, mixed>
+ */
+function datosDeSesion(string $productionId, array $cambios = []): array
+{
+    return array_merge([
+        'production_id' => $productionId,
+        'starts_at' => '2026-12-10T14:00:00-05:00',
+        'ends_at' => '2026-12-10T16:00:00-05:00',
+        'notes' => null,
+    ], $cambios);
+}
+
+/**
+ * Inserta una sesión con SQL, sin el modelo `StudioSession`, para que los tests
+ * que la preparan no dependan de clases que nacen en el Green (como
+ * `decidirVersion()` en TS-92). Sin `$creador`, la crea un usuario sin artista
+ * vinculado, es decir, el productor. Devuelve el id.
+ */
+function crearSesion(
+    Production $production,
+    string $inicio,
+    string $fin,
+    string $status = 'confirmada',
+    ?User $creador = null,
+): string {
+    $id = (string) Str::uuid();
+
+    DB::table('studio_sessions')->insert([
+        'id' => $id,
+        'production_id' => $production->id,
+        'starts_at' => $inicio,
+        'ends_at' => $fin,
+        'status' => $status,
+        'notes' => null,
+        'created_by' => ($creador ?? User::factory()->create())->id,
+        'cancelled_at' => $status === 'cancelada' ? now() : null,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    return $id;
+}

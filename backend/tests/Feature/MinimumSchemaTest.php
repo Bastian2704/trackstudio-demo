@@ -177,10 +177,9 @@ it('protege las relaciones e invariantes de artists en PostgreSQL', function () 
     ))->toBeTrue();
 });
 
-// production_access sale de esta lista con TS-31 (HU-20, S5); studio_sessions sigue diferida hasta HU-22 (S6).
-it('mantiene fuera las tablas diferidas y de autenticación local', function () {
-    expect(Schema::hasTable('studio_sessions'))->toBeFalse()
-        ->and(Schema::hasTable('password_reset_tokens'))->toBeFalse()
+// production_access sale de esta lista con TS-31 (HU-20, S5) y studio_sessions con TS-33 (HU-22, S6).
+it('mantiene fuera las tablas de autenticación local', function () {
+    expect(Schema::hasTable('password_reset_tokens'))->toBeFalse()
         ->and(Schema::hasTable('sessions'))->toBeFalse();
 });
 
@@ -761,4 +760,189 @@ it('impide borrar físicamente una versión con decisión', function () {
         ->toThrow(QueryException::class, 'foreign key');
 
     expect(DB::table('versions')->where('id', $fila['version_id'])->exists())->toBeTrue();
+});
+
+/*
+|--------------------------------------------------------------------------
+| TS-33 — studio_sessions (modelo-completo.md §3.8)
+|--------------------------------------------------------------------------
+|
+| Spec: docs/specs/backend/HU-22.md §3.1 y §4 (#1–#3). Solo SQL: las clases
+| nuevas nacen en el Green y no deben tumbar los casos anteriores.
+|
+*/
+
+/**
+ * Fila mínima válida de `studio_sessions`: confirmada, el 10 de diciembre de
+ * 14:00 a 16:00 en UTC-5.
+ *
+ * @param  array<string, mixed>  $cambios
+ * @return array<string, mixed>
+ */
+function filaDeSesion(array $cambios = []): array
+{
+    return array_merge([
+        'id' => (string) Str::uuid(),
+        'production_id' => Production::factory()->create()->id,
+        'starts_at' => '2026-12-10T14:00:00-05:00',
+        'ends_at' => '2026-12-10T16:00:00-05:00',
+        'status' => 'confirmada',
+        'notes' => null,
+        'created_by' => User::factory()->create()->id,
+        'cancelled_at' => null,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ], $cambios);
+}
+
+it('crea studio_sessions con el contrato exacto aprobado', function () {
+    expect(Schema::hasTable('studio_sessions'))->toBeTrue('Falta la migración de studio_sessions.');
+
+    expect(columnasPostgresql('studio_sessions'))->toBe([
+        ['column_name' => 'id', 'data_type' => 'uuid', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'production_id', 'data_type' => 'uuid', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'starts_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'ends_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'status', 'data_type' => 'character varying', 'is_nullable' => 'NO', 'character_maximum_length' => 20],
+        ['column_name' => 'notes', 'data_type' => 'text', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'created_by', 'data_type' => 'uuid', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'cancelled_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'created_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'updated_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+    ]);
+
+    // ERD §3.8: el estado no tiene default; quien inserta decide si es confirmada o solicitada.
+    $defaultDelEstado = DB::scalar(
+        <<<'SQL'
+            SELECT column_default
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'studio_sessions'
+              AND column_name = 'status'
+        SQL,
+    );
+
+    expect($defaultDelEstado)->toBeNull();
+});
+
+it('protege relaciones, checks, índices y exclusión de studio_sessions', function () {
+    expect(Schema::hasTable('studio_sessions'))->toBeTrue('Falta la migración de studio_sessions.');
+
+    expect(restriccionesPostgresql('studio_sessions', 'p'))->toBe(['PRIMARY KEY (id)'])
+        ->and(clavesForaneasPostgresql('studio_sessions'))->toBe([
+            ['column_name' => 'created_by', 'foreign_table' => 'users', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+            ['column_name' => 'production_id', 'foreign_table' => 'productions', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+        ]);
+
+    $checks = collect(restriccionesPostgresql('studio_sessions', 'c'));
+    $check = fn (string $condicion): ?string => $checks->first(fn (string $definicion): bool => str_contains($definicion, $condicion));
+
+    expect($checks)->toHaveCount(3)
+        ->and($check('ends_at > starts_at'))->toBeString()
+        ->and($check("'solicitada'"))->toBeString()->toContain("'confirmada'")->toContain("'cancelada'")
+        ->and($check('cancelled_at IS NOT NULL'))->toBeString()->toContain("'cancelada'");
+
+    // Exclusión: rango semiabierto, solo entre confirmadas y sin una segunda dimensión (un único estudio).
+    $exclusiones = collect(DB::select(
+        <<<'SQL'
+            SELECT restriccion.conname AS name, pg_get_constraintdef(restriccion.oid) AS definition
+            FROM pg_constraint AS restriccion
+            INNER JOIN pg_class AS tabla ON tabla.oid = restriccion.conrelid
+            INNER JOIN pg_namespace AS esquema ON esquema.oid = tabla.relnamespace
+            WHERE esquema.nspname = current_schema()
+              AND tabla.relname = 'studio_sessions'
+              AND restriccion.contype = 'x'
+        SQL,
+    ))->pluck('definition', 'name');
+
+    expect($exclusiones)->toHaveCount(1)
+        ->and($exclusiones)->toHaveKey('studio_sessions_no_overlap')
+        ->and($exclusiones['studio_sessions_no_overlap'])
+        ->toContain('EXCLUDE USING gist')
+        ->toContain("tstzrange(starts_at, ends_at, '[)'")
+        ->toContain('WITH &&')
+        ->toContain("'confirmada'");
+
+    $indices = collect(DB::select(
+        <<<'SQL'
+            SELECT indexname, indexdef
+            FROM pg_indexes
+            WHERE schemaname = current_schema()
+              AND tablename = 'studio_sessions'
+        SQL,
+    ))->pluck('indexdef', 'indexname');
+
+    foreach (['production_id', 'starts_at', 'created_by'] as $columna) {
+        $nombre = "studio_sessions_{$columna}_index";
+
+        expect($indices)->toHaveKey($nombre)
+            ->and($indices[$nombre])->toContain("({$columna})")->not->toContain('WHERE');
+    }
+});
+
+it('rechaza sesiones inválidas en studio_sessions', function (array $cambios, string $error) {
+    expect(fn () => DB::transaction(fn () => DB::table('studio_sessions')->insert(filaDeSesion($cambios))))
+        ->toThrow(QueryException::class, $error);
+
+    expect(DB::table('studio_sessions')->count())->toBe(0);
+})->with([
+    'fin igual al inicio' => [['ends_at' => '2026-12-10T14:00:00-05:00'], 'check constraint'],
+    'fin anterior al inicio' => [['ends_at' => '2026-12-10T13:00:00-05:00'], 'check constraint'],
+    'estado fuera del catálogo' => [['status' => 'pendiente'], 'check constraint'],
+    'sin estado' => [['status' => null], 'not-null constraint'],
+    'cancelada sin fecha de cancelación' => [['status' => 'cancelada'], 'check constraint'],
+    'confirmada con fecha de cancelación' => [['cancelled_at' => '2026-12-02T15:00:00+00:00'], 'check constraint'],
+    'solicitada con fecha de cancelación' => [['status' => 'solicitada', 'cancelled_at' => '2026-12-02T15:00:00+00:00'], 'check constraint'],
+]);
+
+it('rechaza dos sesiones confirmadas que se cruzan', function (string $inicio, string $fin) {
+    DB::table('studio_sessions')->insert(filaDeSesion());
+
+    try {
+        DB::transaction(fn () => DB::table('studio_sessions')->insert(filaDeSesion([
+            'starts_at' => $inicio,
+            'ends_at' => $fin,
+        ])));
+        $codigo = null;
+    } catch (QueryException $exception) {
+        $codigo = $exception->getCode();
+    }
+
+    // El Service traduce justo este SQLSTATE a 422 (HU-22 §3.6, paso 4).
+    expect($codigo)->toBe('23P01')
+        ->and(DB::table('studio_sessions')->count())->toBe(1);
+})->with([
+    'empieza dentro' => ['2026-12-10T15:00:00-05:00', '2026-12-10T17:00:00-05:00'],
+    'termina dentro' => ['2026-12-10T13:00:00-05:00', '2026-12-10T15:00:00-05:00'],
+    'la contiene' => ['2026-12-10T13:00:00-05:00', '2026-12-10T17:00:00-05:00'],
+    'la misma hora en UTC' => ['2026-12-10T19:00:00+00:00', '2026-12-10T21:00:00+00:00'],
+]);
+
+it('acepta sesiones contiguas y solapes que no ocupan el calendario', function () {
+    DB::table('studio_sessions')->insert(filaDeSesion());
+    DB::table('studio_sessions')->insert(filaDeSesion([
+        'starts_at' => '2026-12-10T16:00:00-05:00',
+        'ends_at' => '2026-12-10T18:00:00-05:00',
+    ]));
+    DB::table('studio_sessions')->insert(filaDeSesion([
+        'starts_at' => '2026-12-10T12:00:00-05:00',
+        'ends_at' => '2026-12-10T14:00:00-05:00',
+    ]));
+    DB::table('studio_sessions')->insert(filaDeSesion(['status' => 'solicitada']));
+    DB::table('studio_sessions')->insert(filaDeSesion([
+        'status' => 'cancelada',
+        'cancelled_at' => '2026-12-02T15:00:00+00:00',
+    ]));
+
+    expect(DB::table('studio_sessions')->count())->toBe(5);
+});
+
+it('impide borrar físicamente una producción con sesiones', function () {
+    $fila = filaDeSesion();
+    DB::table('studio_sessions')->insert($fila);
+
+    expect(fn () => DB::transaction(fn () => DB::table('productions')->where('id', $fila['production_id'])->delete()))
+        ->toThrow(QueryException::class, 'foreign key');
+
+    expect(DB::table('productions')->where('id', $fila['production_id'])->exists())->toBeTrue();
 });

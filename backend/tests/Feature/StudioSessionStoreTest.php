@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\ArtistStatus;
+use App\Models\Production;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
+
+uses(RefreshDatabase::class);
+
+/*
+|--------------------------------------------------------------------------
+| TS-33 — Registrar una sesión: POST /api/v1/studio-sessions
+|--------------------------------------------------------------------------
+|
+| Spec: docs/specs/backend/HU-22.md §3.4, §3.6, §3.10, §3.12 y §4 (#5–#10).
+| Solo el productor registra, siempre en `confirmada`, sin solapar otra
+| sesión confirmada.
+|
+*/
+
+beforeEach(fn () => $this->travelTo(CarbonImmutable::parse(INSTANTE_DE_SESIONES)));
+
+it('el productor registra una sesión confirmada', function () {
+    $production = Production::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    $response = $this->postJson(urlDeSesiones(), datosDeSesion($production->id, ['notes' => 'Tomas de voz.']));
+
+    $response->assertCreated()
+        ->assertJsonPath('data.production_id', $production->id)
+        ->assertJsonPath('data.production', ['id' => $production->id, 'name' => $production->name])
+        ->assertJsonPath('data.starts_at', '2026-12-10T19:00:00+00:00')
+        ->assertJsonPath('data.ends_at', '2026-12-10T21:00:00+00:00')
+        ->assertJsonPath('data.status', 'confirmada')
+        ->assertJsonPath('data.notes', 'Tomas de voz.')
+        ->assertJsonPath('data.creator', ['role' => 'productor', 'name' => null])
+        ->assertJsonPath('data.cancelled_at', null)
+        ->assertJsonPath('data.created_at', '2026-12-02T15:00:00+00:00')
+        ->assertJsonPath('data.updated_at', '2026-12-02T15:00:00+00:00');
+
+    $productor = usuarioDelToken();
+
+    expect($productor)->not->toBeNull()
+        ->and(array_keys($response->json('data')))->toEqualCanonicalizing(CAMPOS_DE_SESION)
+        ->and(Str::isUuid($response->json('data.id')))->toBeTrue()
+        ->and($response->json('data.created_by'))->toBe($productor->id)
+        ->and($response->json('data.starts_at'))->toMatch(FORMATO_ISO_8601_CON_OFFSET);
+
+    $fila = DB::table('studio_sessions')->sole();
+
+    expect($fila->id)->toBe($response->json('data.id'))
+        ->and($fila->production_id)->toBe($production->id)
+        ->and($fila->status)->toBe('confirmada')
+        ->and($fila->cancelled_at)->toBeNull()
+        ->and($fila->created_by)->toBe($productor->id)
+        ->and($fila->notes)->toBe('Tomas de voz.')
+        ->and(CarbonImmutable::parse($fila->starts_at)->utc()->toDateTimeString())->toBe('2026-12-10 19:00:00')
+        ->and(CarbonImmutable::parse($fila->ends_at)->utc()->toDateTimeString())->toBe('2026-12-10 21:00:00');
+});
+
+it('acepta notas de 2000 caracteres', function () {
+    $production = Production::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id, ['notes' => str_repeat('a', 2000)]))
+        ->assertCreated();
+});
+
+it('acepta un fin en otra zona horaria si es posterior al inicio', function () {
+    $production = Production::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    // 21:00 UTC son las 16:00 en UTC-5: dos horas después del inicio.
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id, ['ends_at' => '2026-12-10T21:00:00+00:00']))
+        ->assertCreated()
+        ->assertJsonPath('data.ends_at', '2026-12-10T21:00:00+00:00');
+});
+
+// Decisión 9 de la spec: anotar una sesión que ya ocurrió es válido.
+it('registra una sesión en el pasado', function () {
+    $production = Production::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id, [
+        'starts_at' => '2026-11-20T14:00:00-05:00',
+        'ends_at' => '2026-11-20T16:00:00-05:00',
+    ]))->assertCreated();
+});
+
+it('valida la sesión', function (Closure $cuerpo, string $campo) {
+    $production = Production::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeSesiones(), $cuerpo($production))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonValidationErrors([$campo]);
+
+    expect(DB::table('studio_sessions')->count())->toBe(0);
+})->with([
+    'sin producción' => [fn (Production $p): array => Arr::except(datosDeSesion($p->id), 'production_id'), 'production_id'],
+    'producción no UUID' => [fn (Production $p): array => datosDeSesion('no-es-un-uuid'), 'production_id'],
+    'producción inexistente' => [fn (Production $p): array => datosDeSesion((string) Str::uuid()), 'production_id'],
+    'producción borrada' => [function (Production $p): array {
+        $p->delete();
+
+        return datosDeSesion($p->id);
+    }, 'production_id'],
+    'sin inicio' => [fn (Production $p): array => Arr::except(datosDeSesion($p->id), 'starts_at'), 'starts_at'],
+    'inicio sin offset' => [fn (Production $p): array => datosDeSesion($p->id, ['starts_at' => '2026-12-10T14:00:00']), 'starts_at'],
+    'inicio con Z' => [fn (Production $p): array => datosDeSesion($p->id, ['starts_at' => '2026-12-10T19:00:00Z']), 'starts_at'],
+    'inicio con milisegundos' => [fn (Production $p): array => datosDeSesion($p->id, ['starts_at' => '2026-12-10T14:00:00.000-05:00']), 'starts_at'],
+    'inicio sin T ni segundos' => [fn (Production $p): array => datosDeSesion($p->id, ['starts_at' => '2026-12-10 14:00']), 'starts_at'],
+    'inicio no texto' => [fn (Production $p): array => datosDeSesion($p->id, ['starts_at' => 20261210]), 'starts_at'],
+    'sin fin' => [fn (Production $p): array => Arr::except(datosDeSesion($p->id), 'ends_at'), 'ends_at'],
+    'fin sin offset' => [fn (Production $p): array => datosDeSesion($p->id, ['ends_at' => '2026-12-10T16:00:00']), 'ends_at'],
+    'fin igual al inicio' => [fn (Production $p): array => datosDeSesion($p->id, ['ends_at' => '2026-12-10T14:00:00-05:00']), 'ends_at'],
+    'fin anterior al inicio' => [fn (Production $p): array => datosDeSesion($p->id, ['ends_at' => '2026-12-10T13:00:00-05:00']), 'ends_at'],
+    // 18:30 UTC son las 13:30 en UTC-5: antes del inicio aunque el texto parezca posterior.
+    'fin anterior en otra zona' => [fn (Production $p): array => datosDeSesion($p->id, ['ends_at' => '2026-12-10T18:30:00+00:00']), 'ends_at'],
+    'notas de 2001 caracteres' => [fn (Production $p): array => datosDeSesion($p->id, ['notes' => str_repeat('a', 2001)]), 'notes'],
+    'notas no texto' => [fn (Production $p): array => datosDeSesion($p->id, ['notes' => ['a']]), 'notes'],
+]);
+
+it('bloquea el solape con una sesión confirmada', function (string $inicio, string $fin) {
+    $production = Production::factory()->create();
+    crearSesion(Production::factory()->create(), '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id, ['starts_at' => $inicio, 'ends_at' => $fin]))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.starts_at.0', MENSAJE_DE_SOLAPE);
+
+    expect(DB::table('studio_sessions')->count())->toBe(1);
+})->with([
+    'empieza dentro' => ['2026-12-10T15:00:00-05:00', '2026-12-10T17:00:00-05:00'],
+    'termina dentro' => ['2026-12-10T13:00:00-05:00', '2026-12-10T15:00:00-05:00'],
+    'queda dentro' => ['2026-12-10T14:30:00-05:00', '2026-12-10T15:30:00-05:00'],
+    'la contiene' => ['2026-12-10T13:00:00-05:00', '2026-12-10T17:00:00-05:00'],
+    'el mismo horario' => ['2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00'],
+    'el último minuto' => ['2026-12-10T15:59:00-05:00', '2026-12-10T18:00:00-05:00'],
+    'la misma hora en UTC' => ['2026-12-10T19:00:00+00:00', '2026-12-10T21:00:00+00:00'],
+]);
+
+it('admite lo que no se solapa con una confirmada', function (string $inicio, string $fin) {
+    $otra = Production::factory()->create();
+    crearSesion($otra, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
+    crearSesion($otra, '2026-12-10T18:00:00-05:00', '2026-12-10T20:00:00-05:00', 'cancelada');
+    crearSesion($otra, '2026-12-10T20:00:00-05:00', '2026-12-10T22:00:00-05:00', 'solicitada');
+    $production = Production::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id, ['starts_at' => $inicio, 'ends_at' => $fin]))
+        ->assertCreated();
+})->with([
+    'contigua después' => ['2026-12-10T16:00:00-05:00', '2026-12-10T18:00:00-05:00'],
+    'contigua antes' => ['2026-12-10T12:00:00-05:00', '2026-12-10T14:00:00-05:00'],
+    'contigua en UTC' => ['2026-12-10T21:00:00+00:00', '2026-12-10T23:00:00+00:00'],
+    'encima de una cancelada' => ['2026-12-10T18:00:00-05:00', '2026-12-10T20:00:00-05:00'],
+    'encima de una solicitada' => ['2026-12-10T20:00:00-05:00', '2026-12-10T22:00:00-05:00'],
+    'otro día a la misma hora' => ['2026-12-11T14:00:00-05:00', '2026-12-11T16:00:00-05:00'],
+]);
+
+it('traduce la carrera del solape a 422', function () {
+    $production = Production::factory()->create();
+    $otra = Production::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    // Otra petición registra una sesión que se cruza justo antes del INSERT, ya pasado el chequeo.
+    Event::listen('eloquent.creating: App\Models\StudioSession', function () use ($otra): void {
+        crearSesion($otra, '2026-12-10T14:30:00-05:00', '2026-12-10T15:30:00-05:00');
+    });
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.starts_at.0', MENSAJE_DE_SOLAPE);
+});
+
+it('solo el productor registra sesiones', function (?string $rol) {
+    $production = artistaConAcceso();
+    impersonarToken(claimsDeToken($rol));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id))
+        ->assertForbidden()
+        ->assertJsonPath('code', 'FORBIDDEN');
+
+    expect(DB::table('studio_sessions')->count())->toBe(0);
+})->with(['artista con acceso' => 'artista', 'desconocido', 'sin rol' => null]);
+
+it('responde 403 al artista aunque el cuerpo sea inválido', function () {
+    artistaConAcceso();
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeSesiones(), [])
+        ->assertForbidden()
+        ->assertJsonPath('code', 'FORBIDDEN');
+});
+
+it('rechaza sin identidad', function () {
+    exigirRuta('POST', 'api/v1/studio-sessions');
+    $production = Production::factory()->create();
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id))
+        ->assertUnauthorized()
+        ->assertJsonPath('code', 'UNAUTHENTICATED');
+});
+
+it('no agenda sesiones de un artista inactivo', function () {
+    $production = Production::factory()->create();
+    $production->artist()->update(['status' => ArtistStatus::Inactivo]);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.production_id.0', 'No se puede agendar una sesión para un artista inactivo.');
+
+    expect(DB::table('studio_sessions')->count())->toBe(0);
+});
