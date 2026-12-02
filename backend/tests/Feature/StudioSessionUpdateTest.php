@@ -49,7 +49,7 @@ it('el productor edita la sesión', function () {
     $response->assertOk()
         ->assertJsonPath('data.id', $id)
         ->assertJsonPath('data.production_id', $nueva->id)
-        ->assertJsonPath('data.production', ['id' => $nueva->id, 'name' => $nueva->name])
+        ->assertJsonPath('data.production', produccionDeSesion($nueva))
         ->assertJsonPath('data.starts_at', '2026-12-11T15:00:00+00:00')
         ->assertJsonPath('data.ends_at', '2026-12-11T17:30:00+00:00')
         ->assertJsonPath('data.notes', 'Mezcla del sencillo.')

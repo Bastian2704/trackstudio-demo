@@ -34,7 +34,7 @@ it('el productor registra una sesión confirmada', function () {
 
     $response->assertCreated()
         ->assertJsonPath('data.production_id', $production->id)
-        ->assertJsonPath('data.production', ['id' => $production->id, 'name' => $production->name])
+        ->assertJsonPath('data.production', produccionDeSesion($production))
         ->assertJsonPath('data.starts_at', '2026-12-10T19:00:00+00:00')
         ->assertJsonPath('data.ends_at', '2026-12-10T21:00:00+00:00')
         ->assertJsonPath('data.status', 'confirmada')

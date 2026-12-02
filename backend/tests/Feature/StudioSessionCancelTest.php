@@ -33,7 +33,7 @@ it('el productor cancela la sesión', function () {
         ->assertJsonPath('data.id', $id)
         ->assertJsonPath('data.status', 'cancelada')
         ->assertJsonPath('data.cancelled_at', '2026-12-02T15:00:00+00:00')
-        ->assertJsonPath('data.production', ['id' => $production->id, 'name' => $production->name])
+        ->assertJsonPath('data.production', produccionDeSesion($production))
         ->assertJsonPath('data.creator', ['role' => 'productor', 'name' => null]);
 
     expect(array_keys($response->json('data')))->toEqualCanonicalizing(CAMPOS_DE_SESION);

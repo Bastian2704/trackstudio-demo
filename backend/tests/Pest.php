@@ -976,6 +976,23 @@ function urlDeCancelacion(string $sessionId): string
 }
 
 /**
+ * Forma de `production` en `StudioSessionResource` (spec §3.10 y §3.13): con su
+ * artista, aunque la producción o el artista estén borrados.
+ *
+ * @return array{id: string, name: string, artist: array{id: string, name: string}}
+ */
+function produccionDeSesion(Production $production): array
+{
+    $artista = $production->artist()->withTrashed()->sole();
+
+    return [
+        'id' => $production->id,
+        'name' => $production->name,
+        'artist' => ['id' => $artista->id, 'name' => $artista->name],
+    ];
+}
+
+/**
  * Cuerpo válido de alta o edición: el 10 de diciembre, de 14:00 a 16:00 en
  * UTC-5, con el offset explícito que exige D3.2.
  *

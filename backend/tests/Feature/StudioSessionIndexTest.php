@@ -76,7 +76,7 @@ it('devuelve las sesiones que se cruzan con el rango', function () {
         ->and(collect($response->json('data'))->pluck('status')->all())
         ->toBe(['confirmada', 'confirmada', 'cancelada', 'solicitada', 'confirmada'])
         ->and($response->json('data.1.starts_at'))->toBe('2026-12-08T15:00:00+00:00')
-        ->and($response->json('data.1.production'))->toBe(['id' => $production->id, 'name' => $production->name]);
+        ->and($response->json('data.1.production'))->toBe(produccionDeSesion($production));
 
     foreach ($response->json('data') as $sesion) {
         expect(array_keys($sesion))->toEqualCanonicalizing(CAMPOS_DE_SESION);
@@ -140,12 +140,13 @@ it('muestra las sesiones de una producción borrada', function () {
     $production = Production::factory()->create();
     $id = crearSesion($production, '2026-12-08T10:00:00-05:00', '2026-12-08T12:00:00-05:00');
     $production->delete();
+    $production->artist()->sole()->delete();
     impersonarToken(claimsDeToken('productor'));
 
     $this->getJson(urlDelCalendario())
         ->assertOk()
         ->assertJsonPath('data.0.id', $id)
-        ->assertJsonPath('data.0.production', ['id' => $production->id, 'name' => $production->name]);
+        ->assertJsonPath('data.0.production', produccionDeSesion($production));
 });
 
 it('dice quién creó cada sesión', function () {
