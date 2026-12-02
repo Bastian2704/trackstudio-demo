@@ -158,6 +158,7 @@ final class StudioSessionService
     {
         return [
             'production' => fn ($production) => $production->withTrashed(),
+            'production.artist' => fn ($artista) => $artista->withTrashed(),
             'creator.artist' => fn ($artista) => $artista->withTrashed(),
         ];
     }

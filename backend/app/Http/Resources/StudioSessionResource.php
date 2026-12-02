@@ -17,6 +17,7 @@ final class StudioSessionResource extends JsonResource
     {
         $session = $this->resource;
         $artista = $session->creator->artist;
+        $artistaDeLaProduccion = $session->production->artist;
 
         return [
             'id' => $session->id,
@@ -24,6 +25,10 @@ final class StudioSessionResource extends JsonResource
             'production' => [
                 'id' => $session->production->id,
                 'name' => $session->production->name,
+                'artist' => [
+                    'id' => $artistaDeLaProduccion->id,
+                    'name' => $artistaDeLaProduccion->name,
+                ],
             ],
             'starts_at' => $session->starts_at->toIso8601String(),
             'ends_at' => $session->ends_at->toIso8601String(),
