@@ -56,11 +56,12 @@ function usuarioArtista(string $nombre, bool $borrado = false): User
 it('devuelve las sesiones que se cruzan con el rango', function () {
     $production = Production::factory()->create();
     // Se insertan desordenadas: el orden de la respuesta es el de starts_at.
+    // Las de borde no son confirmadas porque se cruzan con las vecinas y la exclusión las rechazaría.
     $cruzaElFinal = crearSesion($production, '2026-12-13T23:00:00-05:00', '2026-12-14T01:00:00-05:00');
-    $soloTocaElInicio = crearSesion($production, '2026-12-06T20:00:00-05:00', '2026-12-07T00:00:00-05:00');
+    $soloTocaElInicio = crearSesion($production, '2026-12-06T20:00:00-05:00', '2026-12-07T00:00:00-05:00', 'solicitada');
     $solicitada = crearSesion($production, '2026-12-10T10:00:00-05:00', '2026-12-10T12:00:00-05:00', 'solicitada');
     $cruzaElInicio = crearSesion($production, '2026-12-06T22:00:00-05:00', '2026-12-07T01:00:00-05:00');
-    $empiezaEnElFinal = crearSesion($production, '2026-12-14T00:00:00-05:00', '2026-12-14T02:00:00-05:00');
+    $empiezaEnElFinal = crearSesion($production, '2026-12-14T00:00:00-05:00', '2026-12-14T02:00:00-05:00', 'cancelada');
     $cancelada = crearSesion($production, '2026-12-09T10:00:00-05:00', '2026-12-09T12:00:00-05:00', 'cancelada');
     $confirmada = crearSesion($production, '2026-12-08T10:00:00-05:00', '2026-12-08T12:00:00-05:00');
     $otraSemana = crearSesion($production, '2026-12-20T10:00:00-05:00', '2026-12-20T12:00:00-05:00');
