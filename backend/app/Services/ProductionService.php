@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Enums\ArtistStatus;
+use App\Enums\ProductionFormat;
+use App\Enums\Role;
+use App\Models\Artist;
+use App\Models\Production;
+use App\Models\Version;
+use Auth0\Laravel\Users\StatelessUserContract;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class ProductionService
+{
+    /**
+     * Listado por rol donde el productor ve todas y el artista, solo las
+     * de acceso efectivo.
+     *
+     * @return LengthAwarePaginator<int, Production>
+     */
+    public function listFor(StatelessUserContract $user): LengthAwarePaginator
+    {
+        $query = Production::query();
+
+        if ($user->getAttribute('role') !== Role::Productor) {
+            $query->accessibleBy((string) $user->getAuthIdentifier());
+        }
+
+        return $query
+            ->with(['artist' => fn ($artista) => $artista->withTrashed()])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate();
+    }
+
+    /**
+     * @param  array{artist_id: string, name: string, format: string}  $datos
+     */
+    public function createProduction(array $datos): Production
+    {
+        $artist = Artist::query()->findOrFail($datos['artist_id']);
+        if ($artist->status === ArtistStatus::Inactivo) {
+            throw ValidationException::withMessages(['artist_id' => 'No se puede registrar una producción para un artista inactivo.']);
+        }
+
+        $production = Production::query()->create([
+            'artist_id' => (string) $artist->getKey(),
+            'name' => $datos['name'],
+            'format' => $datos['format'],
+        ]);
+
+        return $production->refresh();
+    }
+
+    /**
+     * @param  array{name: string, format: string}  $datos
+     */
+    public function updateProduction(Production $production, array $datos): Production
+    {
+        $format = ProductionFormat::from($datos['format']);
+        $maxSongs = $format->maxSongs();
+
+        if ($format !== $production->format && $maxSongs !== null) {
+            $songsCount = $production->songs()->count();
+
+            if ($songsCount > $maxSongs) {
+                throw ValidationException::withMessages([
+                    'format' => sprintf(
+                        'La producción tiene %d canciones y un %s admite como máximo %d.',
+                        $songsCount,
+                        $format->label(),
+                        $maxSongs,
+                    ),
+                ]);
+            }
+        }
+
+        $production->update([
+            'name' => $datos['name'],
+            'format' => $datos['format'],
+        ]);
+
+        return $production->refresh();
+    }
+
+    public function deleteProduction(Production $production): void
+    {
+        DB::transaction(function () use ($production): void {
+            Version::query()
+                ->whereIn('song_id', $production->songs()->select('id'))
+                ->delete();
+
+            $production->songs()->delete();
+            $production->delete();
+        });
+    }
+}

@@ -1,0 +1,147 @@
+import { useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { isAxiosError } from 'axios'
+
+import ErrorAlert from '@/components/ErrorAlert'
+import { useHasRole } from '@/hooks/useRole'
+import type { ApiErrorBody } from '@/lib/api'
+import CommentForm from '@/routes/comments/CommentForm'
+import CommentList from '@/routes/comments/CommentList'
+import CommentTimeline from '@/routes/comments/CommentTimeline'
+
+import { TechnicalCheck } from './TechnicalCheck'
+import { fetchPlaybackUrl } from './versionApi'
+import { type Version, versionTitle } from './versionSchema'
+
+let mounts = 0
+
+export default function VersionPlayer({ version }: { version: Version }) {
+  const title = versionTitle(version)
+  const [mount] = useState(() => ++mounts)
+
+  const query = useQuery({
+    queryKey: ['versions', version.id, 'playback-url', mount],
+    queryFn: () => fetchPlaybackUrl(version.id),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+  })
+
+  const wantsToPlay = useRef(true)
+  const resumeAt = useRef<number | null>(null)
+  const renewing = useRef(false)
+  const [failed, setFailed] = useState(false)
+  // Posición para la barra y el botón, redondeada al segundo (spec HU-18 §3.2).
+  const [positionMs, setPositionMs] = useState(0)
+
+  const canComment = useHasRole('productor', 'artista')
+  const audioRef = useRef<HTMLAudioElement>(null)
+
+  /** Va a `ms` y reproduce, aunque el usuario hubiera pausado. */
+  function seekTo(ms: number) {
+    wantsToPlay.current = true
+    setPositionMs(Math.floor(ms / 1000) * 1000)
+
+    // Renovando la URL: el <audio> nuevo irá a esta posición al cargar.
+    if (resumeAt.current !== null) {
+      resumeAt.current = ms / 1000
+      return
+    }
+
+    const audio = audioRef.current
+    if (!audio) return
+
+    audio.currentTime = ms / 1000
+    audio.play().catch(() => {})
+  }
+
+  let body
+
+  if (failed) {
+    body = <ErrorAlert>No se pudo reproducir la versión.</ErrorAlert>
+  } else if (query.isError) {
+    const notFound =
+      isAxiosError<ApiErrorBody>(query.error) &&
+      query.error.response?.data.code === 'RESOURCE_NOT_FOUND'
+
+    body = (
+      <ErrorAlert>
+        {notFound ? 'Esta versión ya no está disponible.' : 'No se pudo reproducir la versión.'}
+      </ErrorAlert>
+    )
+  } else if (query.isPending) {
+    body = <p role="status">Cargando audio…</p>
+  } else {
+    body = (
+      <>
+        <audio
+          // Una URL renovada puede ser idéntica (S3 firma por segundos): la key
+          // monta otro <audio> para que el navegador vuelva a cargar.
+          key={query.dataUpdatedAt}
+          ref={audioRef}
+          controls
+          src={query.data.url}
+          controlsList="nodownload"
+          preload="metadata"
+          aria-label={`Audio de ${title}`}
+          onContextMenu={(event) => event.preventDefault()}
+          onPlay={() => {
+            wantsToPlay.current = true
+          }}
+          onPause={() => {
+            wantsToPlay.current = false
+          }}
+          onTimeUpdate={(event) => {
+            // Durante la renovación el <audio> nuevo está en 0 hasta loadedmetadata.
+            if (resumeAt.current === null) {
+              setPositionMs(Math.floor(event.currentTarget.currentTime) * 1000)
+            }
+          }}
+          onLoadedMetadata={(event) => {
+            const audio = event.currentTarget
+            renewing.current = false
+
+            if (resumeAt.current !== null) {
+              audio.currentTime = resumeAt.current
+              resumeAt.current = null
+            }
+
+            if (wantsToPlay.current) audio.play().catch(() => {})
+          }}
+          onError={(event) => {
+            if (renewing.current) {
+              setFailed(true)
+              return
+            }
+
+            renewing.current = true
+            resumeAt.current = event.currentTarget.currentTime
+            void query.refetch()
+          }}
+        />
+
+        <TechnicalCheck version={version} />
+
+        {/* Fuera de la key del <audio>: al renovar la URL se conserva lo escrito y no se vuelve a pedir el listado. */}
+        {canComment && (
+          <>
+            <CommentTimeline version={version} positionMs={positionMs} onSeek={seekTo} />
+            <CommentForm
+              version={version}
+              getCurrentTime={() => resumeAt.current ?? audioRef.current?.currentTime ?? 0}
+              positionMs={positionMs}
+            />
+            <CommentList version={version} onSeek={seekTo} />
+          </>
+        )}
+      </>
+    )
+  }
+
+  return (
+    <section aria-label="Reproductor" className="space-y-2">
+      <p className="text-sm">Reproduciendo: {title}</p>
+      {body}
+    </section>
+  )
+}

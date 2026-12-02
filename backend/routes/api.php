@@ -1,0 +1,232 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\ArtistController;
+use App\Http\Controllers\CommentController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HealthController;
+use App\Http\Controllers\InvitationController;
+use App\Http\Controllers\MeController;
+use App\Http\Controllers\ProductionAccessController;
+use App\Http\Controllers\ProductionController;
+use App\Http\Controllers\RbacCheckController;
+use App\Http\Controllers\SongController;
+use App\Http\Controllers\VersionController;
+use App\Http\Controllers\VersionReviewController;
+use App\Models\Artist;
+use App\Models\Comment;
+use App\Models\Production;
+use App\Models\Song;
+use App\Models\Version;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/health', HealthController::class);
+
+Route::get('/me', MeController::class)->middleware('auth:auth0-api');
+
+Route::get('/dashboard', DashboardController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::post('/rbac-check', RbacCheckController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::post('/artists', [ArtistController::class, 'store'])
+    ->middleware([
+        'auth:auth0-api',
+        'can:create,'.Artist::class,
+    ]);
+
+Route::get('/artists', [ArtistController::class, 'index'])
+    ->middleware([
+        'auth:auth0-api',
+        'can:viewAny,'.Artist::class,
+    ]);
+
+Route::get('/artists/{artist}', [ArtistController::class, 'show'])
+    ->whereUuid('artist')
+    ->middleware([
+        'auth:auth0-api',
+        'can:view,artist',
+    ]);
+
+Route::put('/artists/{artist}', [ArtistController::class, 'update'])
+    ->whereUuid('artist')
+    ->middleware([
+        'auth:auth0-api',
+        'can:update,artist',
+    ]);
+
+Route::put('/artists/{artist}/status', [ArtistController::class, 'changeStatus'])
+    ->whereUuid('artist')
+    ->middleware([
+        'auth:auth0-api',
+        'can:changeStatus,artist',
+    ]);
+
+Route::get('/productions', [ProductionController::class, 'index'])
+    ->middleware([
+        'auth:auth0-api',
+        'can:viewAny,'.Production::class,
+    ]);
+
+Route::post('/productions', [ProductionController::class, 'store'])
+    ->middleware([
+        'auth:auth0-api',
+        'can:create,'.Production::class,
+    ]);
+
+Route::get('/productions/{production}', [ProductionController::class, 'show'])
+    ->whereUuid('production')
+    ->middleware([
+        'auth:auth0-api',
+        'can:view,production',
+    ]);
+
+Route::put('/productions/{production}', [ProductionController::class, 'update'])
+    ->whereUuid('production')
+    ->middleware([
+        'auth:auth0-api',
+        'can:update,production',
+    ]);
+
+Route::delete('/productions/{production}', [ProductionController::class, 'destroy'])
+    ->whereUuid('production')
+    ->middleware([
+        'auth:auth0-api',
+        'can:delete,production',
+    ]);
+
+Route::post('/productions/{production}/access', [ProductionAccessController::class, 'store'])
+    ->whereUuid('production')
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::get('/productions/{production}/access', [ProductionAccessController::class, 'index'])
+    ->whereUuid('production')
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::delete('/productions/{production}/access/{access}', [ProductionAccessController::class, 'destroy'])
+    ->whereUuid(['production', 'access'])
+    ->scopeBindings()
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::post('/productions/{production}/songs', [SongController::class, 'store'])
+    ->whereUuid('production')
+    ->middleware([
+        'auth:auth0-api',
+        'can:create,'.Song::class,
+    ]);
+
+Route::get('/productions/{production}/songs', [SongController::class, 'index'])
+    ->whereUuid('production')
+    ->middleware([
+        'auth:auth0-api',
+        'can:viewAny,'.Song::class.',production',
+    ]);
+
+Route::get('/songs/{song}', [SongController::class, 'show'])
+    ->whereUuid('song')
+    ->middleware([
+        'auth:auth0-api',
+        'can:view,song',
+    ]);
+
+Route::put('/songs/{song}', [SongController::class, 'update'])
+    ->whereUuid('song')
+    ->middleware([
+        'auth:auth0-api',
+        'can:update,song',
+    ]);
+
+Route::delete('/songs/{song}', [SongController::class, 'destroy'])
+    ->whereUuid('song')
+    ->middleware([
+        'auth:auth0-api',
+        'can:delete,song',
+    ]);
+
+Route::post('/songs/{song}/versions', [VersionController::class, 'store'])
+    ->whereUuid('song')
+    ->middleware([
+        'auth:auth0-api',
+        'can:create,'.Version::class,
+    ]);
+
+Route::get('/songs/{song}/versions', [VersionController::class, 'index'])
+    ->whereUuid('song')
+    ->middleware([
+        'auth:auth0-api',
+        'can:viewAny,'.Version::class.',song',
+    ]);
+
+Route::post('/versions/{version}/confirm', [VersionController::class, 'confirm'])
+    ->whereUuid('version')
+    ->middleware([
+        'auth:auth0-api',
+        'can:confirm,version',
+    ]);
+
+Route::post('/versions/{version}/review', [VersionReviewController::class, 'store'])
+    ->whereUuid('version')
+    ->middleware([
+        'auth:auth0-api',
+        'can:review,version',
+    ]);
+
+Route::get('/versions/{version}/playback-url', [VersionController::class, 'playbackUrl'])
+    ->whereUuid('version')
+    ->middleware([
+        'auth:auth0-api',
+        'can:play,version',
+    ]);
+
+// Quien puede escuchar la versión puede ver sus curvas: misma Policy que la reproducción.
+Route::get('/versions/{version}/series', [VersionController::class, 'series'])
+    ->whereUuid('version')
+    ->middleware([
+        'auth:auth0-api',
+        'can:play,version',
+    ]);
+
+Route::get('/versions/{version}/comments', [CommentController::class, 'index'])
+    ->whereUuid('version')
+    ->middleware([
+        'auth:auth0-api',
+        'can:viewAny,'.Comment::class.',version',
+    ]);
+
+Route::post('/versions/{version}/comments', [CommentController::class, 'store'])
+    ->whereUuid('version')
+    ->middleware([
+        'auth:auth0-api',
+        'can:create,'.Comment::class.',version',
+    ]);
+
+Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])
+    ->whereUuid('comment')
+    ->middleware([
+        'auth:auth0-api',
+        'can:delete,comment',
+    ]);
+
+Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept'])
+    ->where('token', '[A-Za-z0-9]{64}')
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-artist-action',
+    ]);
