@@ -733,6 +733,8 @@ Todas las demás rutas de `/api/v1` exigen el token de Auth0 (D4.8).
 
 **Validación diferida:** `main` sigue en el esqueleto del Sprint 0. El health de producción, el primer despliegue sano y los monitores de UptimeRobot (D9.3) se verifican en HU-27, tras el primer merge `develop → main` (9.1). Ese criterio de `TS-44` («monitoreo de uptime de producción activo») se separó en `TS-98` (S6, bloqueada por HU-27/`TS-38`), y `TS-44` se cierra con la infraestructura configurada.
 
+**Validado el 2026-12-02 (`TS-38`, ensayo de infraestructura):** tras el primer merge `develop → main` (PR #80), `migrate --force` corrió las 13 migraciones, `/api/v1/health` devolvió 200 con `"database":true`, y el login (productor y artista), la subida y la reproducción funcionaron en `trackstudio.site`. **Paso que faltaba en la configuración:** compartir la API no basta, porque cada aplicación SPA nueva se autoriza en Auth0 → APIs → la API → **Application Access → User Access**. Sin eso, Auth0 rechaza el login con «Client … is not authorized to access resource server …».
+
 **Riesgo aceptado:** con el tenant y el bucket compartidos, los usuarios y el audio de prueba conviven con los reales del cliente. Mitigación: las keys de S3 son UUID (D7.3) y el acceso pasa siempre por las Policies (D8.1). Revisar si el volumen de datos reales lo justifica.
 
 ---
