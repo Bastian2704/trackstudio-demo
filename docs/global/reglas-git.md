@@ -37,7 +37,7 @@ Del plan CI/CD del proyecto: `feature/* → develop (staging) → main (producci
 
 - **Nunca `push` directo a `main` ni a `develop`.** Todo entra por PR con 1 review y CI verde (`TS-13`). `main` y `develop` tienen rulesets activos con esos requisitos.
 - Las features nacen de `develop` y vuelven por PR hacia `develop`. A `main` solo se llega por PR desde `develop` con aprobación manual (se ejerce plenamente en Sprint 8 / R3).
-- **Release a `main` (decisión del equipo, 2026-12-02, `TS-38`):** el PR `develop → main` y el regreso de un `hotfix/*` a `develop` se fusionan **siempre con «Create a merge commit»**, nunca con squash ni rebase. Con squash, `main` tiene commits que `develop` no tiene, y el siguiente release entra con conflictos (pasó en el PR #80). Tras cada merge a `main`, el equipo pone un **tag de versión semántica** `vMAJOR.MINOR.PATCH` sobre el merge commit: MINOR para un release desde `develop` y PATCH para un hotfix. Comandos en §4.1.
+- **Release a `main` (decisión del equipo, 2026-12-02, `TS-38`):** el PR `develop → main` y el regreso de un `hotfix/*` a `develop` se fusionan **siempre con «Create a merge commit»**, nunca con squash ni rebase. Con squash, `main` tiene commits que `develop` no tiene, y el siguiente release entra con conflictos (pasó en el PR #80). Tras cada merge a `main`, el equipo pone un **tag de versión semántica** `vMAJOR.MINOR.PATCH` sobre el merge commit: MINOR para un release desde `develop` y PATCH para un hotfix. El primer tag es `v1.0.0`, en el gate R3; el ensayo del 2026-12-02 (PR #80) no lleva tag. Comandos en §4.1.
 
 ---
 
