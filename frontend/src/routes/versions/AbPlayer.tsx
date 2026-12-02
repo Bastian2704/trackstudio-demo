@@ -118,6 +118,24 @@ export default function AbPlayer({ a, b }: { a: Version; b: Version }) {
     else audio.pause()
   }
 
+  // Si la activa deja de estar disponible y la otra no, se pasa a la otra en
+  // pausa: que no siga sonando una versión mientras se cree que es la otra.
+  const other: Side = active === 'a' ? 'b' : 'a'
+  if (problem(active) !== null && problem(other) === null) {
+    setActive(other)
+    setPlaying(false)
+  }
+
+  useEffect(() => {
+    // switchTo ya deja el ref al día: solo llega aquí el cambio automático.
+    if (activeRef.current === active) return
+
+    activeRef.current = active
+    wantsToPlay.current = false
+    const entering = audios.current[active]
+    if (entering) entering.currentTime = positionRef.current
+  }, [active])
+
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
 
@@ -190,6 +208,7 @@ export default function AbPlayer({ a, b }: { a: Version; b: Version }) {
   const activeTitle = versionTitle(versions[active])
   const maxSeconds = Math.ceil(Math.max(a.duration_ms ?? 0, b.duration_ms ?? 0) / 1000)
   const activeDuration = formatTimestamp(versions[active].duration_ms ?? 0)
+  const hasAudio = urls[active].isSuccess && !broken[active]
 
   return (
     <section aria-label="Comparación A/B" className="space-y-4 rounded-lg border p-4">
@@ -226,8 +245,12 @@ export default function AbPlayer({ a, b }: { a: Version; b: Version }) {
         {`Escuchando ${active.toUpperCase()} · ${activeTitle}`}
       </p>
 
+      {urls[active].isPending && <p role="status">Cargando audio…</p>}
+
       <div className="flex items-center gap-3">
-        <Button onClick={togglePlay}>{playing ? 'Pausar' : 'Reproducir'}</Button>
+        <Button onClick={togglePlay} disabled={!hasAudio}>
+          {playing ? 'Pausar' : 'Reproducir'}
+        </Button>
         <span className="text-sm tabular-nums">{formatTimestamp(positionMs)}</span>
         <input
           type="range"
@@ -236,6 +259,7 @@ export default function AbPlayer({ a, b }: { a: Version; b: Version }) {
           min={0}
           max={maxSeconds}
           step={1}
+          disabled={!hasAudio}
           value={positionMs / 1000}
           onChange={(event) => seekTo(Number(event.target.value) * 1000, false)}
           className="flex-1"

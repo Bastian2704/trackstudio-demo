@@ -278,9 +278,12 @@ describe('AbPlayer', () => {
     await waitFor(() => expect(radio('A · v1').checked).toBe(true))
     expect(anuncio('Escuchando A · v1')).toBe(true)
     expect(audioA.currentTime).toBe(61)
-    // En pausa: nadie escucha A creyendo que es B (decisión del equipo).
+    // En pausa: nadie escucha A creyendo que es B.
     expect(play.mock.contexts).toEqual([audioB])
-    expect(screen.getByRole('button', { name: 'Reproducir' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Reproducir' }))
+
+    expect(play.mock.contexts).toEqual([audioB, audioA])
   })
 
   // TS-93 — spec frontend TS-93 §4.4 test 39 (§3.5), enmienda tras la review del PR #78.
