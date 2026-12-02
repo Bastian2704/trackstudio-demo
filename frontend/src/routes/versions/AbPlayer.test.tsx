@@ -10,7 +10,7 @@ import { simularReproduccion } from '@/test/audio'
 import { respuestaDeSeries, seriesPlanas, versionVerificada } from '@/test/versiones'
 
 /*
- * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.4 tests 20 a 27 y 37 (§3.5).
+ * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.4 tests 20 a 27, 37, 38 y 39 (§3.5).
  *
  * Contratos: GET /api/v1/versions/{version}/playback-url (backend HU-16 §3.5)
  * para cada versión y GET …/series (backend TS-93 §3.3), que aquí responde sin
@@ -35,7 +35,9 @@ afterEach(() => {
  * sobrescriba. Las series vuelven sin análisis salvo que el caso pase `series`.
  */
 function simularAb(
-  propias: Partial<Record<string, (n: number) => RespuestaSimulada>> = {},
+  propias: Partial<
+    Record<string, (n: number) => RespuestaSimulada | Promise<RespuestaSimulada>>
+  > = {},
   series: VersionSeries['series'] = null,
 ) {
   const cuenta: Record<string, number> = {}
@@ -243,6 +245,93 @@ describe('AbPlayer', () => {
     await user.click(screen.getByRole('button', { name: 'Reproducir' }))
 
     expect(play.mock.contexts).toEqual([audioB])
+  })
+
+  // TS-93 — spec frontend TS-93 §4.4 test 38 (§3.5), enmienda tras la review del PR #78.
+  it('si la activa no está disponible, pasa a la otra en pausa: URL en 404', async () => {
+    const { play } = simularReproduccion()
+    simularAb({ [B.id]: () => problema(404, 'RESOURCE_NOT_FOUND') })
+    const user = renderAb()
+
+    expect((await screen.findByRole('alert')).textContent).toContain('v2 ya no está disponible.')
+    await waitFor(() => expect(radio('A · v1').checked).toBe(true))
+    expect(anuncio('Escuchando A · v1')).toBe(true)
+
+    const audioA = await audioConUrl(A, 1)
+    cargarMetadatos(audioA)
+    await user.click(screen.getByRole('button', { name: 'Reproducir' }))
+
+    expect(play.mock.contexts).toEqual([audioA])
+  })
+
+  it('si la activa no está disponible, pasa a la otra en pausa: dos errores mientras suena', async () => {
+    const { play } = simularReproduccion()
+    simularAb()
+    const user = renderAb()
+    const { audioA, audioB } = await audiosCargados()
+
+    await user.click(screen.getByRole('button', { name: 'Reproducir' }))
+    sonandoEn(audioB, 61)
+    fireEvent.error(audioB)
+    fireEvent.error(await audioConUrl(B, 2))
+
+    await waitFor(() => expect(radio('A · v1').checked).toBe(true))
+    expect(anuncio('Escuchando A · v1')).toBe(true)
+    expect(audioA.currentTime).toBe(61)
+    // En pausa: nadie escucha A creyendo que es B (decisión del equipo).
+    expect(play.mock.contexts).toEqual([audioB])
+    expect(screen.getByRole('button', { name: 'Reproducir' })).toBeTruthy()
+  })
+
+  // TS-93 — spec frontend TS-93 §4.4 test 39 (§3.5), enmienda tras la review del PR #78.
+  it('sin audio en la activa, Reproducir y la barra no se pueden usar: mientras carga', async () => {
+    simularReproduccion()
+    let soltarB: (respuesta: RespuestaSimulada) => void = () => {}
+    simularAb({
+      [B.id]: () =>
+        new Promise((resolve) => {
+          soltarB = resolve
+        }),
+    })
+    renderAb()
+
+    const boton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Reproducir' })
+    const barra = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Posición' })
+
+    // A ya tiene audio; B, la activa, sigue esperando su URL.
+    await audioConUrl(A, 1)
+    expect(boton().disabled).toBe(true)
+    expect(barra().disabled).toBe(true)
+    expect(anuncio('Cargando audio…')).toBe(true)
+
+    soltarB({
+      status: 200,
+      data: { data: { url: urlFirmadaDe(B, 1), expires_at: '2026-12-01T20:00:00+00:00' } },
+    })
+    await audioConUrl(B, 1)
+
+    expect(boton().disabled).toBe(false)
+    expect(barra().disabled).toBe(false)
+    expect(anuncio('Cargando audio…')).toBe(false)
+  })
+
+  it('sin audio en la activa, Reproducir y la barra no se pueden usar: las dos caídas', async () => {
+    simularReproduccion()
+    simularAb({
+      [A.id]: () => problema(404, 'RESOURCE_NOT_FOUND'),
+      [B.id]: () => problema(404, 'RESOURCE_NOT_FOUND'),
+    })
+    renderAb()
+
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
+
+    // Con las dos caídas no hay a dónde cambiar.
+    expect(radio('B · v2').checked).toBe(true)
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Reproducir' }).disabled).toBe(
+      true,
+    )
+    expect(screen.getByRole<HTMLInputElement>('slider', { name: 'Posición' }).disabled).toBe(true)
+    expect(anuncio('Cargando audio…')).toBe(false)
   })
 
   // TS-93 — spec frontend TS-93 §4.4 test 37 (§3.5, §3.6).
