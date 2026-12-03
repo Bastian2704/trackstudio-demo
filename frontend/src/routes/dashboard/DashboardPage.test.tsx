@@ -408,7 +408,7 @@ describe('TS-95 · Proceso', () => {
   it.each([
     { ms: 100800000, texto: '1 d 4 h' },
     { ms: 86400000, texto: '1 d' },
-    { ms: 95000000, texto: '1 d 2 h' },
+    { ms: 96600000, texto: '1 d 2 h' },
     { ms: 64800000, texto: '18 h' },
     { ms: 5399999, texto: '1 h 29 min' },
     { ms: 2700000, texto: '45 min' },
