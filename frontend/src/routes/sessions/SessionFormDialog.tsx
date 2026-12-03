@@ -55,7 +55,7 @@ export default function SessionFormDialog({
 
   // Límite: una sola página de 100; con más producciones vigentes, cambiar por búsqueda.
   const productions = useQuery({
-    queryKey: ['productions', 'selector'],
+    queryKey: ['productions', 'list', 'selector'],
     queryFn: () => fetchProductions(1, 100),
   })
 

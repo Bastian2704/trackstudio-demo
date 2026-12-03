@@ -98,7 +98,7 @@ final class ProductionService
 
             $production->songs()->delete();
 
-            // Una producción borrada ya no se puede editar: cancelar sus sesiones futuras es lo único que libera esos horarios.
+            // Una producción borrada ya no se puede editar: sus sesiones futuras se cancelan para liberar esos horarios sin cancelarlas una a una.
             $production->studioSessions()
                 ->whereIn('status', [SessionStatus::Confirmada->value, SessionStatus::Solicitada->value])
                 ->where('starts_at', '>', now())

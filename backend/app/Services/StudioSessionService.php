@@ -59,33 +59,47 @@ final class StudioSessionService
      */
     public function updateSession(StudioSession $session, array $datos): StudioSession
     {
-        if ($session->status === SessionStatus::Cancelada) {
-            throw ValidationException::withMessages(['status' => 'No se puede editar una sesión cancelada.']);
-        }
+        $this->withoutOverlap(function () use ($session, $datos): void {
+            $actual = $this->lockedRow($session);
 
-        $horario = $this->scheduleFrom($datos);
+            if ($actual->status === SessionStatus::Cancelada) {
+                throw ValidationException::withMessages(['status' => 'No se puede editar una sesión cancelada.']);
+            }
 
-        if ($session->status === SessionStatus::Confirmada) {
-            $this->ensureSlotIsFree($horario['starts_at'], $horario['ends_at'], (string) $session->getKey());
-        }
+            $horario = $this->scheduleFrom($datos);
 
-        $this->withoutOverlap(fn (): bool => $session->update($horario));
+            if ($actual->status === SessionStatus::Confirmada) {
+                $this->ensureSlotIsFree($horario['starts_at'], $horario['ends_at'], (string) $actual->getKey());
+            }
 
-        return $session->load(self::relations());
+            $actual->update($horario);
+        });
+
+        return $session->refresh()->load(self::relations());
     }
 
     public function cancelSession(StudioSession $session): StudioSession
     {
-        if ($session->status === SessionStatus::Cancelada) {
-            throw ValidationException::withMessages(['status' => 'La sesión ya está cancelada.']);
-        }
+        DB::transaction(function () use ($session): void {
+            $actual = $this->lockedRow($session);
 
-        $session->update([
-            'status' => SessionStatus::Cancelada,
-            'cancelled_at' => now(),
-        ]);
+            if ($actual->status === SessionStatus::Cancelada) {
+                throw ValidationException::withMessages(['status' => 'La sesión ya está cancelada.']);
+            }
 
-        return $session->load(self::relations());
+            $actual->update([
+                'status' => SessionStatus::Cancelada,
+                'cancelled_at' => now(),
+            ]);
+        });
+
+        return $session->refresh()->load(self::relations());
+    }
+
+    /** El estado se decide con la fila bloqueada: otra petición pudo cambiarla tras cargar el modelo. */
+    private function lockedRow(StudioSession $session): StudioSession
+    {
+        return StudioSession::query()->lockForUpdate()->findOrFail($session->getKey());
     }
 
     /**
