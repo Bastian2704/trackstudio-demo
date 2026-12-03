@@ -287,9 +287,9 @@ Como hay un único estudio, el rango es la única dimensión y **no hace falta l
 - **Sin solapes, en dos capas:** el Service comprueba primero y devuelve un 422 legible (la «alerta» de HU-22). La exclusión de PostgreSQL es la última barrera ante escrituras concurrentes; su violación (`23P01`) también se traduce a 422 (D3.1), no a 500.
 - Solo las sesiones `confirmada` ocupan el calendario. Una solicitud puede solaparse con otra hasta que el productor la confirma; confirmarla aplica la regla.
 
-**Ciclo de vida.** El productor registra directamente en `confirmada` (HU-22). El artista solicita en `solicitada` (HU-23), y el productor la confirma o la cancela. Cancelar marca `status = 'cancelada'` y `cancelled_at` tras una confirmación explícita en la interfaz (HU-22). No hay borrado: las sesiones pasadas y canceladas se quedan en el historial (AC de HU-23).
+**Ciclo de vida.** El productor registra directamente en `confirmada` (HU-22). El artista solicita en `solicitada` (HU-23), y el productor la confirma o la cancela. Cancelar marca `status = 'cancelada'` y `cancelled_at` tras una confirmación explícita en la interfaz (HU-22). No hay borrado: las sesiones pasadas y canceladas se quedan en el historial (AC de HU-23). El artista edita su solicitud mientras sigue en `solicitada`, y cancela cualquier sesión de sus producciones con al menos 36 horas de antelación. Solicita con al menos 4 horas (HU-23, enmienda del 2026-12-03). Las reglas de antelación no se aplican al productor.
 
-**Autorización.** El productor crea, edita, confirma y cancela cualquier sesión. El artista ve las sesiones de las producciones a las que tiene acceso vigente y crea solicitudes para ellas (HU-21, HU-23).
+**Autorización.** El productor crea, edita, confirma y cancela cualquier sesión. El artista ve las sesiones de las producciones a las que tiene acceso vigente, y de las demás sesiones `confirmada` solo el inicio y el fin. Con acceso vigente, crea solicitudes, edita las que siguen en `solicitada` y cancela con antelación (HU-21, HU-23; enmienda del 2026-12-03, `docs/specs/backend/HU-23.md` §3.9).
 
 **Decisiones y alternativas.**
 
