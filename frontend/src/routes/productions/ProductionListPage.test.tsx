@@ -67,11 +67,14 @@ function Ubicacion() {
   return <output aria-label="Ubicación actual">{location.pathname + location.search}</output>
 }
 
-function renderListado(rol: 'productor' | 'artista', entrada = '/producciones') {
-  vi.mocked(useAuth0).mockReturnValue(contextoAuth0({ user: { [ROLE_CLAIM]: [rol] } }))
-  const queryClient = new QueryClient({
+function renderListado(
+  rol: 'productor' | 'artista',
+  entrada = '/producciones',
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
+  }),
+) {
+  vi.mocked(useAuth0).mockReturnValue(contextoAuth0({ user: { [ROLE_CLAIM]: [rol] } }))
 
   render(
     <QueryClientProvider client={queryClient}>
@@ -328,6 +331,23 @@ describe('ProductionListPage', () => {
       { method: 'DELETE', url: `/api/v1/productions/${marea.id}`, body: undefined },
     ])
     expect(paginasPedidas(peticiones)).toEqual([1, 1])
+  })
+
+  it('al eliminar refresca el calendario de sesiones', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    const calendario = ['studio-sessions', { from: 'a', to: 'b' }]
+    queryClient.setQueryData(calendario, { data: [] })
+    const marea = produccion({ name: 'Marea' })
+    simularApi((p) => (p.method === 'DELETE' ? { status: 204 } : pagina([marea])))
+    const user = renderListado('productor', '/producciones', queryClient)
+
+    await pedirBorrado(user, 'Marea')
+    await user.click(confirmar())
+
+    await waitFor(() => expect(textoEnRol('status', 'Producción eliminada.')).toBe(true))
+    expect(queryClient.getQueryState(calendario)?.isInvalidated).toBe(true)
   })
 
   it('no elimina dos veces y un error cierra el diálogo y avisa', async () => {

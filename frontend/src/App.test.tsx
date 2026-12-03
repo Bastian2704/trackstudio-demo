@@ -164,6 +164,19 @@ describe('App', () => {
   })
 
   /*
+   * TS-33 (HU-22) — spec frontend HU-22 §4 test 26.
+   */
+  it.each([
+    { rol: 'artista', encabezado: '403 · Acceso denegado' },
+    { rol: 'productor', encabezado: 'Sesiones de estudio' },
+  ])('el calendario de sesiones es solo del productor: $rol', async ({ rol, encabezado }) => {
+    simularApi(() => paginaVacia())
+    renderApp(contextoConRol(rol), '/sesiones?vista=mes&fecha=2026-12-09')
+
+    expect(await screen.findByRole('heading', { name: encabezado })).toBeTruthy()
+  })
+
+  /*
    * TS-31 (HU-20) — ts-20.06, spec frontend HU-20 §4 test 16: la invitación
    * es pública para poder ofrecer el registro (§3.3).
    */

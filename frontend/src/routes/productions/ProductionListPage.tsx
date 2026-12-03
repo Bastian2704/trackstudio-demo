@@ -57,6 +57,8 @@ export default function ProductionListPage() {
     onSuccess: (_, production) => {
       queryClient.removeQueries({ queryKey: ['productions', production.id] })
       void queryClient.invalidateQueries({ queryKey: ['productions', 'list'] })
+      // El backend cancela las sesiones futuras de la producción.
+      void queryClient.invalidateQueries({ queryKey: ['studio-sessions'] })
       if (query.data?.data.length === 1 && page > 1) goTo(page - 1)
       setPending(null)
       setNotice('Producción eliminada.')

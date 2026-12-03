@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\IndexProductionRequest;
 use App\Http\Requests\StoreProductionRequest;
 use App\Http\Requests\UpdateProductionRequest;
 use App\Http\Resources\ProductionResource;
@@ -12,7 +13,6 @@ use App\Services\ProductionService;
 use Auth0\Laravel\Users\StatelessUserContract;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
@@ -20,7 +20,7 @@ final class ProductionController extends Controller
 {
     public function __construct(private ProductionService $productions) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(IndexProductionRequest $request): AnonymousResourceCollection
     {
         $usuario = $request->user();
 
@@ -28,7 +28,9 @@ final class ProductionController extends Controller
             throw new AuthenticationException;
         }
 
-        return ProductionResource::collection($this->productions->listFor($usuario));
+        return ProductionResource::collection(
+            $this->productions->listFor($usuario, $request->integer('per_page', 15)),
+        );
     }
 
     public function store(StoreProductionRequest $request): JsonResponse

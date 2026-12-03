@@ -115,6 +115,33 @@ it('pagina de 15 en 15', function () {
         ->and([...idsDeProducciones($primera->json('data')), ...idsDeProducciones($segunda->json('data'))])->toBe($ids);
 });
 
+// Enmienda de TS-33 (docs/specs/backend/HU-22.md §3.13 y §4 #19): el selector de sesiones pide hasta 100.
+it('acepta per_page entre 1 y 100', function (int $porPagina, int $esperados) {
+    Production::factory()->count(3)->create();
+    impersonarToken(claimsDeToken('productor'));
+
+    $respuesta = $this->getJson("/api/v1/productions?per_page={$porPagina}")->assertOk();
+
+    expect($respuesta->json('data'))->toHaveCount($esperados)
+        ->and($respuesta->json('meta.per_page'))->toBe($porPagina);
+})->with([
+    'mínimo' => [1, 1],
+    'máximo' => [100, 3],
+]);
+
+it('rechaza un per_page fuera de rango', function (mixed $porPagina) {
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->getJson("/api/v1/productions?per_page={$porPagina}")
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonValidationErrors('per_page', 'errors');
+})->with([
+    'cero' => [0],
+    'más de 100' => [101],
+    'no numérico' => ['abc'],
+]);
+
 it('el artista solo lista las de acceso vigente', function () {
     exigirRuta('GET', 'api/v1/productions');
     $antigua = artistaConAcceso();

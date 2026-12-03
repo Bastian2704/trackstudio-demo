@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\ArtistStatus;
 use App\Enums\ProductionFormat;
 use App\Enums\Role;
+use App\Enums\SessionStatus;
 use App\Models\Artist;
 use App\Models\Production;
 use App\Models\Version;
@@ -23,7 +24,7 @@ final class ProductionService
      *
      * @return LengthAwarePaginator<int, Production>
      */
-    public function listFor(StatelessUserContract $user): LengthAwarePaginator
+    public function listFor(StatelessUserContract $user, int $perPage = 15): LengthAwarePaginator
     {
         $query = Production::query();
 
@@ -35,7 +36,7 @@ final class ProductionService
             ->with(['artist' => fn ($artista) => $artista->withTrashed()])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate();
+            ->paginate($perPage);
     }
 
     /**
@@ -96,6 +97,13 @@ final class ProductionService
                 ->delete();
 
             $production->songs()->delete();
+
+            // Una producción borrada ya no se puede editar: sus sesiones futuras se cancelan para liberar esos horarios sin cancelarlas una a una.
+            $production->studioSessions()
+                ->whereIn('status', [SessionStatus::Confirmada->value, SessionStatus::Solicitada->value])
+                ->where('starts_at', '>', now())
+                ->update(['status' => SessionStatus::Cancelada->value, 'cancelled_at' => now()]);
+
             $production->delete();
         });
     }
