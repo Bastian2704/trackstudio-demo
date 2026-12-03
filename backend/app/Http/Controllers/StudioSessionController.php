@@ -13,6 +13,7 @@ use App\Services\StudioSessionService;
 use Auth0\Laravel\Users\StatelessUserContract;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 final class StudioSessionController extends Controller
@@ -21,29 +22,45 @@ final class StudioSessionController extends Controller
 
     public function index(IndexStudioSessionRequest $request): AnonymousResourceCollection
     {
-        return StudioSessionResource::collection($this->sessions->listInRange(
+        $calendario = $this->sessions->calendarFor(
+            $this->user($request),
             CarbonImmutable::parse($request->string('from')->toString()),
             CarbonImmutable::parse($request->string('to')->toString()),
-        ));
+        );
+
+        return StudioSessionResource::collection($calendario['sessions'])
+            ->additional(['busy' => $calendario['busy']]);
     }
 
     public function store(StoreStudioSessionRequest $request): JsonResponse
     {
-        /** @var StatelessUserContract $productor */
-        $productor = $request->user();
-
         return (new StudioSessionResource(
-            $this->sessions->createSession($productor, $request->validated())
+            $this->sessions->createSession($this->user($request), $request->validated())
         ))->response()->setStatusCode(201);
     }
 
     public function update(UpdateStudioSessionRequest $request, StudioSession $session): StudioSessionResource
     {
-        return new StudioSessionResource($this->sessions->updateSession($session, $request->validated()));
+        return new StudioSessionResource(
+            $this->sessions->updateSession($this->user($request), $session, $request->validated())
+        );
     }
 
-    public function cancel(StudioSession $session): StudioSessionResource
+    public function cancel(Request $request, StudioSession $session): StudioSessionResource
     {
-        return new StudioSessionResource($this->sessions->cancelSession($session));
+        return new StudioSessionResource($this->sessions->cancelSession($this->user($request), $session));
+    }
+
+    public function confirm(StudioSession $session): StudioSessionResource
+    {
+        return new StudioSessionResource($this->sessions->confirmSession($session));
+    }
+
+    private function user(Request $request): StatelessUserContract
+    {
+        /** @var StatelessUserContract $user */
+        $user = $request->user();
+
+        return $user;
     }
 }

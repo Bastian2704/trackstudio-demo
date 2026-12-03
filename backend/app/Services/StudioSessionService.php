@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\ArtistStatus;
+use App\Enums\Role;
 use App\Enums\SessionStatus;
 use App\Models\Production;
 use App\Models\StudioSession;
@@ -12,6 +13,8 @@ use App\Models\User;
 use Auth0\Laravel\Users\StatelessUserContract;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -23,31 +26,83 @@ final class StudioSessionService
 
     private const EXCLUSION_VIOLATION = '23P01';
 
-    /** @return Collection<int, StudioSession> */
-    public function listInRange(CarbonImmutable $from, CarbonImmutable $to): Collection
+    private const REQUEST_NOTICE_HOURS = 4;
+
+    private const ARTIST_CANCEL_NOTICE_HOURS = 36;
+
+    private const REQUEST_TOO_LATE = 'Las sesiones se solicitan con al menos 4 horas de antelación.';
+
+    private const CANCEL_TOO_LATE = 'Solo puedes cancelar con al menos 36 horas de antelación. Para cancelar antes, contacta con el estudio.';
+
+    /**
+     * El productor ve todo. El artista ve completas las sesiones de sus producciones y,
+     * de las confirmadas ajenas, solo la franja que ocupan.
+     *
+     * @return array{sessions: Collection<int, StudioSession>, busy: list<array{starts_at: string, ends_at: string}>}
+     */
+    public function calendarFor(StatelessUserContract $user, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        return StudioSession::query()
+        $enRango = fn (): Builder => StudioSession::query()
             ->where('starts_at', '<', $to->utc())
             ->where('ends_at', '>', $from->utc())
-            ->with(self::relations())
             ->orderBy('starts_at')
-            ->orderBy('id')
-            ->get();
+            ->orderBy('id');
+
+        if (! $this->isArtist($user)) {
+            return ['sessions' => $enRango()->with(self::relations())->get(), 'busy' => []];
+        }
+
+        $propias = Production::query()->accessibleBy((string) $user->getAuthIdentifier())->pluck('id');
+
+        // Sin ningún acceso vigente tampoco se enseña la ocupación del estudio.
+        if ($propias->isEmpty()) {
+            return ['sessions' => new Collection, 'busy' => []];
+        }
+
+        $ocupadas = $enRango()
+            ->whereNotIn('production_id', $propias)
+            ->where('status', SessionStatus::Confirmada->value)
+            ->get(['starts_at', 'ends_at'])
+            ->map(fn (StudioSession $session): array => [
+                'starts_at' => $session->starts_at->toIso8601String(),
+                'ends_at' => $session->ends_at->toIso8601String(),
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'sessions' => $enRango()->whereIn('production_id', $propias)->with(self::relations())->get(),
+            'busy' => $ocupadas,
+        ];
     }
 
     /**
+     * El productor registra en `confirmada`; el artista solicita en `solicitada`.
+     *
      * @param  array{production_id: string, starts_at: string, ends_at: string, notes?: ?string}  $datos
      */
-    public function createSession(StatelessUserContract $productor, array $datos): StudioSession
+    public function createSession(StatelessUserContract $user, array $datos): StudioSession
     {
+        $esArtista = $this->isArtist($user);
+
+        if ($esArtista) {
+            $this->ensureArtistCanUse($user, $datos['production_id']);
+        }
+
         $horario = $this->scheduleFrom($datos);
+
+        if ($esArtista) {
+            $this->ensureNotice($horario['starts_at'], self::REQUEST_NOTICE_HOURS, self::REQUEST_TOO_LATE);
+        }
+
+        // Una solicitud encima de una confirmada nunca se podría confirmar.
         $this->ensureSlotIsFree($horario['starts_at'], $horario['ends_at']);
 
-        $usuario = User::firstOrCreate(['auth0_sub' => $productor->getAuthIdentifier()]);
+        $usuario = User::firstOrCreate(['auth0_sub' => $user->getAuthIdentifier()]);
 
         $session = $this->withoutOverlap(fn (): StudioSession => StudioSession::query()->create([
             ...$horario,
-            'status' => SessionStatus::Confirmada,
+            'status' => $esArtista ? SessionStatus::Solicitada : SessionStatus::Confirmada,
             'created_by' => $usuario->id,
         ]));
 
@@ -57,18 +112,32 @@ final class StudioSessionService
     /**
      * @param  array{production_id: string, starts_at: string, ends_at: string, notes?: ?string}  $datos
      */
-    public function updateSession(StudioSession $session, array $datos): StudioSession
+    public function updateSession(StatelessUserContract $user, StudioSession $session, array $datos): StudioSession
     {
-        $this->withoutOverlap(function () use ($session, $datos): void {
+        $this->withoutOverlap(function () use ($user, $session, $datos): void {
             $actual = $this->lockedRow($session);
+            $esArtista = $this->isArtist($user);
 
             if ($actual->status === SessionStatus::Cancelada) {
                 throw ValidationException::withMessages(['status' => 'No se puede editar una sesión cancelada.']);
             }
 
+            if ($esArtista) {
+                if ($actual->status !== SessionStatus::Solicitada) {
+                    throw ValidationException::withMessages(['status' => 'Solo puedes editar una solicitud pendiente.']);
+                }
+
+                $this->ensureArtistCanUse($user, $datos['production_id']);
+            }
+
             $horario = $this->scheduleFrom($datos);
 
-            if ($actual->status === SessionStatus::Confirmada) {
+            if ($esArtista) {
+                $this->ensureNotice($horario['starts_at'], self::REQUEST_NOTICE_HOURS, self::REQUEST_TOO_LATE);
+            }
+
+            // Si la edita el productor, una solicitud no ocupa franja hasta que la confirma.
+            if ($esArtista || $actual->status === SessionStatus::Confirmada) {
                 $this->ensureSlotIsFree($horario['starts_at'], $horario['ends_at'], (string) $actual->getKey());
             }
 
@@ -78,19 +147,42 @@ final class StudioSessionService
         return $session->refresh()->load(self::relations());
     }
 
-    public function cancelSession(StudioSession $session): StudioSession
+    public function cancelSession(StatelessUserContract $user, StudioSession $session): StudioSession
     {
-        DB::transaction(function () use ($session): void {
+        DB::transaction(function () use ($user, $session): void {
             $actual = $this->lockedRow($session);
 
             if ($actual->status === SessionStatus::Cancelada) {
                 throw ValidationException::withMessages(['status' => 'La sesión ya está cancelada.']);
             }
 
+            if ($this->isArtist($user)) {
+                $this->ensureNotice($actual->starts_at, self::ARTIST_CANCEL_NOTICE_HOURS, self::CANCEL_TOO_LATE);
+            }
+
             $actual->update([
                 'status' => SessionStatus::Cancelada,
                 'cancelled_at' => now(),
             ]);
+        });
+
+        return $session->refresh()->load(self::relations());
+    }
+
+    /** Sin antelación: el productor puede dejar constancia de una solicitud que ya empezó. */
+    public function confirmSession(StudioSession $session): StudioSession
+    {
+        $this->withoutOverlap(function () use ($session): void {
+            $actual = $this->lockedRow($session);
+
+            if ($actual->status !== SessionStatus::Solicitada) {
+                throw ValidationException::withMessages(['status' => 'Solo se puede confirmar una solicitud.']);
+            }
+
+            $this->ensureProductionIsBookable($actual->production_id);
+            $this->ensureSlotIsFree($actual->starts_at, $actual->ends_at, (string) $actual->getKey());
+
+            $actual->update(['status' => SessionStatus::Confirmada]);
         });
 
         return $session->refresh()->load(self::relations());
@@ -110,13 +202,7 @@ final class StudioSessionService
      */
     private function scheduleFrom(array $datos): array
     {
-        $production = Production::query()->with('artist')->findOrFail($datos['production_id']);
-
-        if ($production->artist?->status === ArtistStatus::Inactivo) {
-            throw ValidationException::withMessages([
-                'production_id' => 'No se puede agendar una sesión para un artista inactivo.',
-            ]);
-        }
+        $this->ensureProductionIsBookable($datos['production_id']);
 
         return [
             'production_id' => $datos['production_id'],
@@ -124,6 +210,44 @@ final class StudioSessionService
             'ends_at' => CarbonImmutable::parse($datos['ends_at'])->utc(),
             'notes' => $datos['notes'] ?? null,
         ];
+    }
+
+    /** Una producción borrada da 404; la de un artista inactivo, 422. */
+    private function ensureProductionIsBookable(string $productionId): void
+    {
+        $production = Production::query()->with('artist')->findOrFail($productionId);
+
+        if ($production->artist?->status === ArtistStatus::Inactivo) {
+            throw ValidationException::withMessages([
+                'production_id' => 'No se puede agendar una sesión para un artista inactivo.',
+            ]);
+        }
+    }
+
+    /** La producción del cuerpo no pasa por la Policy: sin acceso vigente, 403 como cualquier recurso ajeno. */
+    private function ensureArtistCanUse(StatelessUserContract $user, string $productionId): void
+    {
+        $tieneAcceso = Production::query()
+            ->whereKey($productionId)
+            ->accessibleBy((string) $user->getAuthIdentifier())
+            ->exists();
+
+        if (! $tieneAcceso) {
+            throw new AuthorizationException;
+        }
+    }
+
+    /** El límite exacto es válido. */
+    private function ensureNotice(CarbonImmutable $inicio, int $horas, string $mensaje): void
+    {
+        if ($inicio->lt(now()->addHours($horas))) {
+            throw ValidationException::withMessages(['starts_at' => $mensaje]);
+        }
+    }
+
+    private function isArtist(StatelessUserContract $user): bool
+    {
+        return $user->getAttribute('role') === Role::Artista;
     }
 
     private function ensureSlotIsFree(CarbonImmutable $inicio, CarbonImmutable $fin, ?string $ignorar = null): void
