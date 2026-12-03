@@ -96,8 +96,10 @@ function Ubicacion() {
   return <span data-testid="ubicacion">{search}</span>
 }
 
-function renderCalendario(ruta: string): UserEvent {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderCalendario(
+  ruta: string,
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+): UserEvent {
   const user = userEvent.setup()
 
   render(
@@ -537,6 +539,22 @@ describe('SessionCalendarPage — detalle, formulario y cancelación', () => {
     ])
     expect(textoEnRol('status', 'Sesión registrada.')).toBe(true)
     await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+  })
+
+  it('el selector se refresca cuando cambian las producciones', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const peticiones = simularSesiones()
+    const user = renderCalendario('/sesiones?vista=semana&fecha=2026-12-09', queryClient)
+    await waitFor(() => expect(rangos(peticiones)).toHaveLength(1))
+    await abrirAlta(user)
+    const selector = () =>
+      peticiones.filter((p) => p.method === 'GET' && p.url === URL_PRODUCCIONES)
+    expect(selector()).toHaveLength(1)
+
+    // Lo que hacen el alta, la edición y el borrado de una producción.
+    await queryClient.invalidateQueries({ queryKey: ['productions', 'list'] })
+
+    await waitFor(() => expect(selector()).toHaveLength(2))
   })
 
   it('la fecha de fin sigue a la de inicio hasta que se cambia', async () => {

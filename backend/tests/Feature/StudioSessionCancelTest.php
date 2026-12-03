@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use App\Models\Production;
+use App\Models\StudioSession;
+use App\Services\StudioSessionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -71,6 +74,38 @@ it('no cancela dos veces', function () {
         ->assertJsonPath('errors.status.0', 'La sesión ya está cancelada.');
 
     expect(DB::table('studio_sessions')->where('id', $id)->value('cancelled_at'))->toBe($canceladaEn);
+});
+
+/*
+ * Carrera entre dos peticiones: el modelo se leyó confirmado y otra petición la
+ * canceló antes de escribir. El servicio debe decidir con la fila actual.
+ */
+it('no vuelve a cancelar una sesión que otra petición ya canceló', function () {
+    $production = Production::factory()->create();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
+    $leida = StudioSession::query()->findOrFail($id);
+    app(StudioSessionService::class)->cancelSession(StudioSession::query()->findOrFail($id));
+    $canceladaEn = DB::table('studio_sessions')->where('id', $id)->value('cancelled_at');
+    $this->travel(1)->minutes();
+
+    expect(fn () => app(StudioSessionService::class)->cancelSession($leida))
+        ->toThrow(ValidationException::class, 'La sesión ya está cancelada.');
+    expect(DB::table('studio_sessions')->where('id', $id)->value('cancelled_at'))->toBe($canceladaEn);
+});
+
+it('no edita una sesión que otra petición ya canceló', function () {
+    $production = Production::factory()->create();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
+    $leida = StudioSession::query()->findOrFail($id);
+    app(StudioSessionService::class)->cancelSession(StudioSession::query()->findOrFail($id));
+
+    expect(fn () => app(StudioSessionService::class)->updateSession($leida, [
+        'production_id' => $production->id,
+        'starts_at' => '2026-12-11T14:00:00-05:00',
+        'ends_at' => '2026-12-11T16:00:00-05:00',
+    ]))->toThrow(ValidationException::class, 'No se puede editar una sesión cancelada.');
+    expect(CarbonImmutable::parse(DB::table('studio_sessions')->where('id', $id)->value('starts_at'))->toIso8601String())
+        ->toBe('2026-12-10T19:00:00+00:00');
 });
 
 it('cancela una sesión pasada', function () {
