@@ -25,6 +25,8 @@ import {
 
 /*
  * TS-33 (HU-22) — spec frontend HU-22 §4, tests 1 a 25, 28 y 29.
+ * TS-34 (HU-23) — spec frontend HU-23 §4, tests 12 a 15, 18 y 19 (productor);
+ * los del artista están en SessionCalendarArtist.test.tsx.
  *
  * Contrato de /api/v1/studio-sessions: spec backend HU-22 §3.5-§3.8, §3.10 y
  * §3.12; el selector usa GET /api/v1/productions con `per_page` (§3.13).
@@ -55,6 +57,7 @@ interface Respuestas {
   producciones?: Responder
   guardar?: Responder
   cancelar?: Responder
+  confirmar?: Responder
 }
 
 /** Enruta cada petición a su respuesta; lo que el caso no declara responde bien. */
@@ -75,6 +78,12 @@ function simularSesiones(respuestas: Respuestas = {}) {
             data: sesion(1, { status: 'cancelada', cancelled_at: '2026-12-02T16:00:00+00:00' }),
           },
         }))
+      )(p)
+    }
+    if (p.url.endsWith('/confirm')) {
+      return (
+        respuestas.confirmar ??
+        (() => ({ status: 200, data: { data: sesion(1, { status: 'confirmada' }) } }))
       )(p)
     }
     if (p.method === 'POST' || p.method === 'PUT') {
@@ -914,6 +923,238 @@ describe('SessionCalendarPage — detalle, formulario y cancelación', () => {
       // Si la franja ya termina otro día, esa fecha de fin no se pisa.
       await escribir(user, 'Fecha de inicio', '2026-12-11')
       expect(campo('Fecha de fin').value).toBe(finTrasMoverInicio)
+    },
+  )
+})
+
+/*
+ * TS-34 (HU-23) — el productor ante una solicitud del artista (spec frontend
+ * HU-23 §3.2 y §3.6). El reloj queda fijo el miércoles 2 de diciembre, así la
+ * solicitud del jueves 10 es futura y la del martes 1 ya pasó.
+ */
+const AHORA = '2026-12-02T15:00:00Z'
+const AVISO_VENCIDA =
+  'Esta solicitud ya pasó sin confirmarse. Confírmala si la sesión se realizó o recházala si no.'
+
+function solicitud(n: number, cambios: Partial<StudioSession> = {}) {
+  return sesion(n, {
+    status: 'solicitada',
+    creator: { role: 'artista', name: 'Vera Solís' },
+    ...cambios,
+  })
+}
+
+/** Terminó ayer sin que nadie la confirmara. */
+const VENCIDA = { starts_at: '2026-12-01T19:00:00+00:00', ends_at: '2026-12-01T21:00:00+00:00' }
+
+function fijarReloj() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(AHORA))
+}
+
+describe('SessionCalendarPage — solicitudes del artista', () => {
+  it('confirma una solicitud', async () => {
+    fijarReloj()
+    const peticiones = simularSesiones(conSesiones(solicitud(1)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+
+    expect(within(detalle).getByRole('button', { name: 'Rechazar solicitud' })).toBeTruthy()
+    expect(within(detalle).queryByRole('button', { name: 'Editar' })).toBeNull()
+    expect(within(detalle).queryByRole('button', { name: 'Cancelar sesión' })).toBeNull()
+
+    await user.click(within(detalle).getByRole('button', { name: 'Confirmar solicitud' }))
+
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud confirmada.')).toBe(true))
+    expect(escrituras(peticiones)).toEqual([
+      { method: 'POST', url: `${URL_SESIONES}/${idDeSesion(1)}/confirm`, body: undefined },
+    ])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+  })
+
+  it('no confirma dos veces mientras confirma', async () => {
+    fijarReloj()
+    let completar: (respuesta: RespuestaSimulada) => void = () => undefined
+    const peticiones = simularSesiones({
+      ...conSesiones(solicitud(1)),
+      confirmar: () =>
+        new Promise<RespuestaSimulada>((resolve) => {
+          completar = resolve
+        }),
+    })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+    const confirmar = () =>
+      within(detalle).getByRole<HTMLButtonElement>('button', { name: 'Confirmar solicitud' })
+
+    await user.click(confirmar())
+    await waitFor(() => expect(escrituras(peticiones)).toHaveLength(1))
+
+    expect(confirmar().disabled).toBe(true)
+    await user.click(confirmar())
+    expect(escrituras(peticiones)).toHaveLength(1)
+
+    completar({ status: 200, data: { data: sesion(1) } })
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud confirmada.')).toBe(true))
+  })
+
+  it.each<{ caso: string; respuesta: RespuestaSimulada; mensaje: string }>([
+    {
+      caso: '422 errors.starts_at de solape',
+      respuesta: problema(422, 'VALIDATION_ERROR', { errors: { starts_at: [MENSAJE_SOLAPE] } }),
+      mensaje: MENSAJE_SOLAPE,
+    },
+    {
+      caso: '422 errors.status',
+      respuesta: problema(422, 'VALIDATION_ERROR', {
+        errors: { status: ['Solo se puede confirmar una solicitud.'] },
+      }),
+      mensaje: 'Solo se puede confirmar una solicitud.',
+    },
+    {
+      caso: '500',
+      respuesta: problema(500, 'INTERNAL_ERROR'),
+      mensaje: 'No se pudo confirmar la solicitud. Inténtalo de nuevo.',
+    },
+  ])('un error al confirmar cierra el detalle y avisa: $caso', async ({ respuesta, mensaje }) => {
+    fijarReloj()
+    const peticiones = simularSesiones({
+      ...conSesiones(solicitud(1)),
+      confirmar: () => respuesta,
+    })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+
+    await user.click(within(detalle).getByRole('button', { name: 'Confirmar solicitud' }))
+
+    await waitFor(() => expect(textoEnRol('alert', mensaje)).toBe(true))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(textoEnRol('status', 'Solicitud confirmada.')).toBe(false)
+    await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+  })
+
+  it('rechaza una solicitud tras confirmar', async () => {
+    fijarReloj()
+    const peticiones = simularSesiones(conSesiones(solicitud(1)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+
+    await user.click(within(detalle).getByRole('button', { name: 'Rechazar solicitud' }))
+    const confirmacion = await screen.findByRole('alertdialog', {
+      name: '¿Rechazar esta solicitud?',
+    })
+    expect(
+      within(confirmacion).getByText('La solicitud quedará en el historial como cancelada.'),
+    ).toBeTruthy()
+    expect(escrituras(peticiones)).toHaveLength(0)
+
+    await user.click(within(confirmacion).getByRole('button', { name: 'Sí, rechazar' }))
+
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud rechazada.')).toBe(true))
+    expect(textoEnRol('status', 'Sesión cancelada.')).toBe(false)
+    expect(escrituras(peticiones)).toEqual([
+      { method: 'POST', url: `${URL_SESIONES}/${idDeSesion(1)}/cancel`, body: undefined },
+    ])
+  })
+
+  it('confirma una solicitud que ya pasó', async () => {
+    fijarReloj()
+    const peticiones = simularSesiones(conSesiones(solicitud(1, VENCIDA)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirDetalle(user, `${TARJETA} (sin confirmar)`)
+
+    expect(within(detalle).getByText('Sin confirmar')).toBeTruthy()
+    expect(within(detalle).getByText(AVISO_VENCIDA)).toBeTruthy()
+    await user.click(within(detalle).getByRole('button', { name: 'Confirmar solicitud' }))
+
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud confirmada.')).toBe(true))
+    expect(escrituras(peticiones)).toEqual([
+      { method: 'POST', url: `${URL_SESIONES}/${idDeSesion(1)}/confirm`, body: undefined },
+    ])
+  })
+
+  it.each<{
+    caso: string
+    otra: StudioSession
+    starts_at: string
+    ends_at: string
+    horario: string
+    ocupado: boolean
+  }>([
+    {
+      caso: 'se cruza a medias',
+      otra: sesion(1),
+      starts_at: '2026-12-10T20:00:00+00:00',
+      ends_at: '2026-12-10T22:00:00+00:00',
+      horario: '15:00–17:00',
+      ocupado: true,
+    },
+    {
+      caso: 'cae dentro',
+      otra: sesion(1),
+      starts_at: '2026-12-10T19:30:00+00:00',
+      ends_at: '2026-12-10T20:30:00+00:00',
+      horario: '14:30–15:30',
+      ocupado: true,
+    },
+    {
+      caso: 'contigua después',
+      otra: sesion(1),
+      starts_at: '2026-12-10T21:00:00+00:00',
+      ends_at: '2026-12-10T23:00:00+00:00',
+      horario: '16:00–18:00',
+      ocupado: false,
+    },
+    {
+      caso: 'contigua antes',
+      otra: sesion(1),
+      starts_at: '2026-12-10T17:00:00+00:00',
+      ends_at: '2026-12-10T19:00:00+00:00',
+      horario: '12:00–14:00',
+      ocupado: false,
+    },
+    {
+      caso: 'la otra está cancelada',
+      otra: sesion(1, { status: 'cancelada', cancelled_at: '2026-12-02T16:00:00+00:00' }),
+      starts_at: '2026-12-10T20:00:00+00:00',
+      ends_at: '2026-12-10T22:00:00+00:00',
+      horario: '15:00–17:00',
+      ocupado: false,
+    },
+    {
+      caso: 'la otra también es una solicitud',
+      otra: solicitud(1),
+      starts_at: '2026-12-10T20:00:00+00:00',
+      ends_at: '2026-12-10T22:00:00+00:00',
+      horario: '15:00–17:00',
+      ocupado: false,
+    },
+  ])(
+    'avisa al productor de una solicitud con el horario ocupado: $caso',
+    async ({ otra, starts_at, ends_at, horario, ocupado }) => {
+      fijarReloj()
+      simularSesiones(
+        conSesiones(otra, solicitud(2, { ...deProduccion(MAREAS), starts_at, ends_at })),
+      )
+      const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+      const marca = ocupado ? ' (horario ocupado)' : ' (solicitada)'
+
+      const detalle = await abrirDetalle(user, `${horario} EP Mareas · Sol Vega${marca}`)
+
+      if (ocupado) {
+        expect(
+          within(detalle).getByText(
+            'Choca con una sesión confirmada de 14:00 a 16:00. Recházala para que el artista pida otro horario.',
+          ),
+        ).toBeTruthy()
+      } else {
+        expect(within(detalle).queryByText(/Choca con/)).toBeNull()
+      }
+      expect(within(detalle).getByRole('button', { name: 'Confirmar solicitud' })).toBeTruthy()
     },
   )
 })

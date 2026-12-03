@@ -165,16 +165,21 @@ describe('App', () => {
 
   /*
    * TS-33 (HU-22) — spec frontend HU-22 §4 test 26.
+   * TS-34 (HU-23) — spec frontend HU-23 §4 test 16: se abre al artista.
    */
   it.each([
-    { rol: 'artista', encabezado: '403 · Acceso denegado' },
+    { rol: 'artista', encabezado: 'Sesiones de estudio' },
     { rol: 'productor', encabezado: 'Sesiones de estudio' },
-  ])('el calendario de sesiones es solo del productor: $rol', async ({ rol, encabezado }) => {
-    simularApi(() => paginaVacia())
-    renderApp(contextoConRol(rol), '/sesiones?vista=mes&fecha=2026-12-09')
+    { rol: 'invitado', encabezado: '403 · Acceso denegado' },
+  ])(
+    'el calendario de sesiones es del productor y del artista: $rol',
+    async ({ rol, encabezado }) => {
+      simularApi(() => paginaVacia())
+      renderApp(contextoConRol(rol), '/sesiones?vista=mes&fecha=2026-12-09')
 
-    expect(await screen.findByRole('heading', { name: encabezado })).toBeTruthy()
-  })
+      expect(await screen.findByRole('heading', { name: encabezado })).toBeTruthy()
+    },
+  )
 
   /*
    * TS-31 (HU-20) — ts-20.06, spec frontend HU-20 §4 test 16: la invitación
