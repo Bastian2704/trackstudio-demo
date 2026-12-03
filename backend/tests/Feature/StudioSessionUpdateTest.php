@@ -22,6 +22,9 @@ uses(RefreshDatabase::class);
 | completo, solo del productor; el estado, el autor y la cancelación no se
 | tocan desde aquí.
 |
+| TS-34 (docs/specs/backend/HU-23.md §3.5 y §4, #12–#14): el artista edita su
+| solicitud mientras sigue en `solicitada`, con 4 horas de antelación.
+|
 */
 
 beforeEach(fn () => $this->travelTo(CarbonImmutable::parse(INSTANTE_DE_SESIONES)));
@@ -220,7 +223,7 @@ it('traduce la carrera del solape a 422', function () {
     expect(DB::table('studio_sessions')->count())->toBe(1);
 });
 
-it('solo el productor edita sesiones', function (?string $rol) {
+it('el rol desconocido no edita sesiones', function (?string $rol) {
     $production = artistaConAcceso();
     $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
     $antes = filaDeLaSesion($id);
@@ -231,7 +234,7 @@ it('solo el productor edita sesiones', function (?string $rol) {
         ->assertJsonPath('code', 'FORBIDDEN');
 
     expect(filaDeLaSesion($id))->toEqual($antes);
-})->with(['artista con acceso' => 'artista', 'desconocido', 'sin rol' => null]);
+})->with(['desconocido', 'sin rol' => null]);
 
 it('responde 404 si la sesión no existe', function (string $id) {
     exigirRuta('PUT', 'api/v1/studio-sessions/{session}');
@@ -245,3 +248,119 @@ it('responde 404 si la sesión no existe', function (string $id) {
     'id inexistente' => [(string) Str::uuid()],
     'id no UUID' => ['no-es-un-uuid'],
 ]);
+
+/*
+|--------------------------------------------------------------------------
+| TS-34 — El artista edita su solicitud (HU-23 §3.5, #12–#14)
+|--------------------------------------------------------------------------
+*/
+
+/** Solicitud del artista del token sobre una producción suya. Devuelve [producción, id]. */
+function solicitudDelArtista(): array
+{
+    $production = artistaConAcceso();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada', usuarioDelToken());
+
+    return [$production, $id];
+}
+
+it('el artista edita su solicitud', function () {
+    [$production, $id] = solicitudDelArtista();
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, [
+        'starts_at' => '2026-12-11T09:00:00-05:00',
+        'ends_at' => '2026-12-11T11:00:00-05:00',
+        'notes' => 'Mejor por la mañana.',
+    ]))
+        ->assertOk()
+        ->assertJsonPath('data.status', 'solicitada')
+        ->assertJsonPath('data.starts_at', '2026-12-11T14:00:00+00:00')
+        ->assertJsonPath('data.notes', 'Mejor por la mañana.');
+
+    $despues = filaDeLaSesion($id);
+
+    expect($despues->status)->toBe('solicitada')
+        ->and($despues->created_by)->toBe($antes->created_by)
+        ->and($despues->cancelled_at)->toBeNull();
+});
+
+it('el artista solo edita solicitudes pendientes', function (string $status, string $mensaje) {
+    $production = artistaConAcceso();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', $status);
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, ['notes' => 'Cambio.']))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.status.0', $mensaje);
+
+    expect(filaDeLaSesion($id))->toEqual($antes);
+})->with([
+    'confirmada' => ['confirmada', 'Solo puedes editar una solicitud pendiente.'],
+    'cancelada' => ['cancelada', 'No se puede editar una sesión cancelada.'],
+]);
+
+it('la edición del artista exige 4 horas de antelación', function () {
+    [$production, $id] = solicitudDelArtista();
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, [
+        'starts_at' => '2026-12-02T13:59:59-05:00',
+        'ends_at' => '2026-12-02T18:00:00-05:00',
+    ]))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.starts_at.0', MENSAJE_DE_ANTELACION_SOLICITUD);
+
+    expect(filaDeLaSesion($id))->toEqual($antes);
+});
+
+it('la edición del artista no pisa una confirmada', function () {
+    [$production, $id] = solicitudDelArtista();
+    crearSesion(Production::factory()->create(), '2026-12-11T10:00:00-05:00', '2026-12-11T12:00:00-05:00');
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, [
+        'starts_at' => '2026-12-11T11:00:00-05:00',
+        'ends_at' => '2026-12-11T13:00:00-05:00',
+    ]))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.starts_at.0', MENSAJE_DE_SOLAPE);
+
+    expect(filaDeLaSesion($id))->toEqual($antes);
+});
+
+it('el artista no mueve su solicitud a una producción sin acceso', function (Closure $preparar) {
+    [, $id] = solicitudDelArtista();
+    $ajena = $preparar();
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($ajena->id))
+        ->assertForbidden()
+        ->assertJsonPath('code', 'FORBIDDEN');
+
+    expect(filaDeLaSesion($id))->toEqual($antes);
+})->with([
+    'otra producción del mismo artista sin acceso' => [fn (): Production => Production::factory()->create([
+        'artist_id' => usuarioDelToken()?->artist?->id,
+    ])],
+    'producción de otro artista' => [fn (): Production => Production::factory()->create()],
+]);
+
+it('el artista no edita sesiones sin acceso', function (Closure $preparar) {
+    $production = $preparar();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada');
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, ['notes' => 'Cambio.']))
+        ->assertForbidden()
+        ->assertJsonPath('code', 'FORBIDDEN');
+
+    expect(filaDeLaSesion($id))->toEqual($antes);
+})->with('sin acceso efectivo');

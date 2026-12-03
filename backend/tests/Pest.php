@@ -1039,3 +1039,19 @@ function crearSesion(
 
     return $id;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-34 / HU-23 (docs/specs/backend/HU-23.md §4)
+|--------------------------------------------------------------------------
+*/
+
+/** Mensajes de antelación del artista (spec §3.1). Una sola copia de cada uno. */
+const MENSAJE_DE_ANTELACION_SOLICITUD = 'Las sesiones se solicitan con al menos 4 horas de antelación.';
+
+const MENSAJE_DE_ANTELACION_CANCELACION = 'Solo puedes cancelar con al menos 36 horas de antelación. Para cancelar antes, contacta con el estudio.';
+
+function urlDeConfirmacion(string $sessionId): string
+{
+    return "/api/v1/studio-sessions/{$sessionId}/confirm";
+}

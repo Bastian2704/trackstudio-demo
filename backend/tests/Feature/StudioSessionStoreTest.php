@@ -22,6 +22,9 @@ uses(RefreshDatabase::class);
 | Solo el productor registra, siempre en `confirmada`, sin solapar otra
 | sesión confirmada.
 |
+| TS-34 (docs/specs/backend/HU-23.md §3.4 y §4, #7–#11): el artista solicita
+| en `solicitada`, con 4 horas de antelación y sin pisar una confirmada.
+|
 */
 
 beforeEach(fn () => $this->travelTo(CarbonImmutable::parse(INSTANTE_DE_SESIONES)));
@@ -187,7 +190,7 @@ it('traduce la carrera del solape a 422', function () {
     expect(DB::table('studio_sessions')->count())->toBe(0);
 });
 
-it('solo el productor registra sesiones', function (?string $rol) {
+it('el rol desconocido no registra sesiones', function (?string $rol) {
     $production = artistaConAcceso();
     impersonarToken(claimsDeToken($rol));
 
@@ -196,11 +199,12 @@ it('solo el productor registra sesiones', function (?string $rol) {
         ->assertJsonPath('code', 'FORBIDDEN');
 
     expect(DB::table('studio_sessions')->count())->toBe(0);
-})->with(['artista con acceso' => 'artista', 'desconocido', 'sin rol' => null]);
+})->with(['desconocido', 'sin rol' => null]);
 
-it('responde 403 al artista aunque el cuerpo sea inválido', function () {
+// Desde HU-23 el artista pasa la Policy; el orden de D3.1 se comprueba con el rol desconocido.
+it('responde 403 al rol desconocido aunque el cuerpo sea inválido', function () {
     artistaConAcceso();
-    impersonarToken(claimsDeToken('artista'));
+    impersonarToken(claimsDeToken('desconocido'));
 
     $this->postJson(urlDeSesiones(), [])
         ->assertForbidden()
@@ -228,3 +232,102 @@ it('no agenda sesiones de un artista inactivo', function () {
 
     expect(DB::table('studio_sessions')->count())->toBe(0);
 });
+
+/*
+|--------------------------------------------------------------------------
+| TS-34 — El artista solicita una sesión (HU-23 §3.4, #7–#10)
+|--------------------------------------------------------------------------
+*/
+
+it('el artista solicita una sesión', function () {
+    $production = artistaConAcceso();
+    impersonarToken(claimsDeToken('artista'));
+
+    $response = $this->postJson(urlDeSesiones(), datosDeSesion($production->id, ['notes' => 'Quiero grabar coros.']));
+
+    $artista = usuarioDelToken();
+
+    $response->assertCreated()
+        ->assertJsonPath('data.status', 'solicitada')
+        ->assertJsonPath('data.cancelled_at', null)
+        ->assertJsonPath('data.created_by', $artista?->id)
+        ->assertJsonPath('data.creator', ['role' => 'artista', 'name' => $production->artist->name])
+        ->assertJsonPath('data.production', produccionDeSesion($production));
+
+    $fila = DB::table('studio_sessions')->sole();
+
+    expect($fila->status)->toBe('solicitada')
+        ->and($fila->created_by)->toBe($artista?->id)
+        ->and($fila->cancelled_at)->toBeNull()
+        ->and($fila->notes)->toBe('Quiero grabar coros.');
+});
+
+it('acepta una solicitud con 4 horas exactas de antelación', function () {
+    $production = artistaConAcceso();
+    impersonarToken(claimsDeToken('artista'));
+
+    // El reloj marca las 10:00 en UTC-5.
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id, [
+        'starts_at' => '2026-12-02T14:00:00-05:00',
+        'ends_at' => '2026-12-02T16:00:00-05:00',
+    ]))->assertCreated();
+});
+
+it('exige 4 horas de antelación al artista', function (string $inicio, string $fin) {
+    $production = artistaConAcceso();
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id, ['starts_at' => $inicio, 'ends_at' => $fin]))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.starts_at.0', MENSAJE_DE_ANTELACION_SOLICITUD);
+
+    expect(DB::table('studio_sessions')->count())->toBe(0);
+})->with([
+    // El fin queda lejos: la regla mira el inicio, no el fin.
+    'un segundo menos de 4 horas' => ['2026-12-02T13:59:59-05:00', '2026-12-02T18:00:00-05:00'],
+    'en el pasado' => ['2026-12-01T10:00:00-05:00', '2026-12-01T12:00:00-05:00'],
+]);
+
+it('el artista no solicita para una producción sin acceso', function (Closure $preparar) {
+    $production = $preparar();
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id))
+        ->assertForbidden()
+        ->assertJsonPath('code', 'FORBIDDEN');
+
+    expect(DB::table('studio_sessions')->count())->toBe(0);
+})->with('sin acceso efectivo');
+
+it('una producción inexistente sigue siendo 422 para el artista', function () {
+    artistaConAcceso();
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion((string) Str::uuid()))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['production_id']);
+});
+
+it('la solicitud no pisa una sesión confirmada', function () {
+    $production = artistaConAcceso();
+    crearSesion(Production::factory()->create(), '2026-12-10T15:00:00-05:00', '2026-12-10T17:00:00-05:00');
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.starts_at.0', MENSAJE_DE_SOLAPE);
+
+    expect(DB::table('studio_sessions')->count())->toBe(1);
+});
+
+it('la solicitud puede cruzarse con otra solicitud o tocar una confirmada', function (string $inicio, string $fin, string $status) {
+    $production = artistaConAcceso();
+    crearSesion(Production::factory()->create(), $inicio, $fin, $status);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id))->assertCreated();
+})->with([
+    'otra solicitada encima' => ['2026-12-10T15:00:00-05:00', '2026-12-10T17:00:00-05:00', 'solicitada'],
+    'confirmada contigua' => ['2026-12-10T16:00:00-05:00', '2026-12-10T18:00:00-05:00', 'confirmada'],
+]);

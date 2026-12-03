@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Auth\UserRepository;
 use App\Models\Production;
 use App\Models\StudioSession;
 use App\Services\StudioSessionService;
@@ -20,6 +21,9 @@ uses(RefreshDatabase::class);
 |
 | Spec: docs/specs/backend/HU-22.md §3.8, §3.12 y §4 (#13, #14). Cancelar no
 | borra: la fila se queda como historial y el horario queda libre.
+|
+| TS-34 (docs/specs/backend/HU-23.md §3.6 y §4, #15–#17): el artista cancela
+| sesiones de sus producciones con 36 horas de antelación.
 |
 */
 
@@ -84,11 +88,12 @@ it('no vuelve a cancelar una sesión que otra petición ya canceló', function (
     $production = Production::factory()->create();
     $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
     $leida = StudioSession::query()->findOrFail($id);
-    app(StudioSessionService::class)->cancelSession(StudioSession::query()->findOrFail($id));
+    $productor = (new UserRepository)->fromAccessToken(claimsDeToken('productor'));
+    app(StudioSessionService::class)->cancelSession($productor, StudioSession::query()->findOrFail($id));
     $canceladaEn = DB::table('studio_sessions')->where('id', $id)->value('cancelled_at');
     $this->travel(1)->minutes();
 
-    expect(fn () => app(StudioSessionService::class)->cancelSession($leida))
+    expect(fn () => app(StudioSessionService::class)->cancelSession($productor, $leida))
         ->toThrow(ValidationException::class, 'La sesión ya está cancelada.');
     expect(DB::table('studio_sessions')->where('id', $id)->value('cancelled_at'))->toBe($canceladaEn);
 });
@@ -97,9 +102,10 @@ it('no edita una sesión que otra petición ya canceló', function () {
     $production = Production::factory()->create();
     $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
     $leida = StudioSession::query()->findOrFail($id);
-    app(StudioSessionService::class)->cancelSession(StudioSession::query()->findOrFail($id));
+    $productor = (new UserRepository)->fromAccessToken(claimsDeToken('productor'));
+    app(StudioSessionService::class)->cancelSession($productor, StudioSession::query()->findOrFail($id));
 
-    expect(fn () => app(StudioSessionService::class)->updateSession($leida, [
+    expect(fn () => app(StudioSessionService::class)->updateSession($productor, $leida, [
         'production_id' => $production->id,
         'starts_at' => '2026-12-11T14:00:00-05:00',
         'ends_at' => '2026-12-11T16:00:00-05:00',
@@ -118,7 +124,7 @@ it('cancela una sesión pasada', function () {
         ->assertJsonPath('data.status', 'cancelada');
 });
 
-it('solo el productor cancela sesiones', function (?string $rol) {
+it('el rol desconocido no cancela sesiones', function (?string $rol) {
     $production = artistaConAcceso();
     $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
     impersonarToken(claimsDeToken($rol));
@@ -131,7 +137,7 @@ it('solo el productor cancela sesiones', function (?string $rol) {
 
     expect($fila->status)->toBe('confirmada')
         ->and($fila->cancelled_at)->toBeNull();
-})->with(['artista con acceso' => 'artista', 'desconocido', 'sin rol' => null]);
+})->with(['desconocido', 'sin rol' => null]);
 
 it('responde 404 si la sesión no existe', function (string $id) {
     exigirRuta('POST', 'api/v1/studio-sessions/{session}/cancel');
@@ -160,3 +166,71 @@ it('las sesiones no se borran', function () {
     expect($fila->status)->toBe('confirmada')
         ->and($fila->cancelled_at)->toBeNull();
 });
+
+/*
+|--------------------------------------------------------------------------
+| TS-34 — El artista cancela con antelación (HU-23 §3.6, #15–#17)
+|--------------------------------------------------------------------------
+*/
+
+it('el artista cancela con 36 horas de antelación', function (string $status, bool $suya) {
+    $production = artistaConAcceso();
+    $id = crearSesion(
+        $production,
+        '2026-12-10T14:00:00-05:00',
+        '2026-12-10T16:00:00-05:00',
+        $status,
+        $suya ? usuarioDelToken() : null,
+    );
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeCancelacion($id))
+        ->assertOk()
+        ->assertJsonPath('data.status', 'cancelada')
+        ->assertJsonPath('data.cancelled_at', '2026-12-02T15:00:00+00:00');
+
+    expect(DB::table('studio_sessions')->where('id', $id)->value('status'))->toBe('cancelada');
+})->with([
+    'su solicitud' => ['solicitada', true],
+    'una confirmada que registró el productor' => ['confirmada', false],
+]);
+
+it('acepta la cancelación con 36 horas exactas', function () {
+    $production = artistaConAcceso();
+    // El reloj marca el 2 de diciembre a las 10:00 en UTC-5.
+    $id = crearSesion($production, '2026-12-03T22:00:00-05:00', '2026-12-04T00:00:00-05:00');
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeCancelacion($id))->assertOk();
+});
+
+it('exige 36 horas de antelación al artista', function (string $inicio, string $fin) {
+    $production = artistaConAcceso();
+    $id = crearSesion($production, $inicio, $fin);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeCancelacion($id))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.starts_at.0', MENSAJE_DE_ANTELACION_CANCELACION);
+
+    $fila = DB::table('studio_sessions')->where('id', $id)->sole();
+
+    expect($fila->status)->toBe('confirmada')
+        ->and($fila->cancelled_at)->toBeNull();
+})->with([
+    'un segundo menos de 36 horas' => ['2026-12-03T21:59:59-05:00', '2026-12-04T00:00:00-05:00'],
+    'una sesión pasada' => ['2026-11-20T14:00:00-05:00', '2026-11-20T16:00:00-05:00'],
+]);
+
+it('el artista no cancela sesiones sin acceso', function (Closure $preparar) {
+    $production = $preparar();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeCancelacion($id))
+        ->assertForbidden()
+        ->assertJsonPath('code', 'FORBIDDEN');
+
+    expect(DB::table('studio_sessions')->where('id', $id)->value('status'))->toBe('confirmada');
+})->with('sin acceso efectivo');

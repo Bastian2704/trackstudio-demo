@@ -63,6 +63,7 @@ it('clasifica y protege todas las rutas de la API', function () {
         'POST api/v1/songs/{song}/versions' => ['auth:auth0-api', 'can:create,App\\Models\\Version'],
         'POST api/v1/studio-sessions' => ['auth:auth0-api', 'can:create,App\\Models\\StudioSession'],
         'POST api/v1/studio-sessions/{session}/cancel' => ['auth:auth0-api', 'can:cancel,session'],
+        'POST api/v1/studio-sessions/{session}/confirm' => ['auth:auth0-api', 'can:confirm,session'],
         'POST api/v1/versions/{version}/comments' => ['auth:auth0-api', 'can:create,App\\Models\\Comment,version'],
         'POST api/v1/versions/{version}/confirm' => ['auth:auth0-api', 'can:confirm,version'],
         'POST api/v1/versions/{version}/review' => ['auth:auth0-api', 'can:review,version'],
@@ -118,4 +119,5 @@ it('restringe a UUID las rutas parametrizadas de canciones', function (string $m
     'aceptar invitación' => ['POST', 'api/v1/invitations/{token}/accept', 'token'],
     'editar sesión' => ['PUT', 'api/v1/studio-sessions/{session}', 'session'],
     'cancelar sesión' => ['POST', 'api/v1/studio-sessions/{session}/cancel', 'session'],
+    'confirmar sesión' => ['POST', 'api/v1/studio-sessions/{session}/confirm', 'session'],
 ]);
