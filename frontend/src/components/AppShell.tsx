@@ -10,13 +10,14 @@ import { cn } from '@/lib/utils'
 const NAV_ID = 'nav-principal'
 const foco = 'focus-visible:outline-2 focus-visible:outline-ring'
 const PRODUCCIONES = { to: '/producciones', label: 'Producciones', Icon: Disc3 }
+const SESIONES = { to: '/sesiones', label: 'Sesiones', Icon: CalendarClock }
 const ENLACES_PRODUCTOR = [
   { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { to: '/artistas', label: 'Artistas', Icon: Users },
   PRODUCCIONES,
-  { to: '/sesiones', label: 'Sesiones', Icon: CalendarClock },
+  SESIONES,
 ]
-const ENLACES_ARTISTA = [PRODUCCIONES]
+const ENLACES_ARTISTA = [PRODUCCIONES, SESIONES]
 
 export default function AppShell() {
   const { user } = useAuth0()
