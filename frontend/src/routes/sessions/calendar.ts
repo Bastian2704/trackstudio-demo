@@ -1,5 +1,8 @@
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
-import type { SessionRange, SessionStatus, StudioSession } from './sessionApi'
+import type { BusySlot, SessionRange, SessionStatus, StudioSession } from './sessionApi'
+
+/** Cualquier franja con inicio y fin: una sesión o un bloque ocupado. */
+type Slot = BusySlot
 
 /*
  * Un "día" aquí es un texto AAAA-MM-DD de calendario, sin zona. Se opera con
@@ -104,21 +107,31 @@ export function periodTitle(view: View, day: string, days: string[]): string {
   return DATE.formatRange(toDate(days[0]), toDate(days[6])).replaceAll('\u2009', ' ')
 }
 
-const SUFFIX: Record<SessionStatus, string> = {
-  confirmada: '',
-  solicitada: ' (solicitada)',
-  cancelada: ' (cancelada)',
+/** Lo que muestra la interfaz: una solicitud puede haber vencido o chocar con otra sesión. */
+export type Display = SessionStatus | 'sin confirmar' | 'horario ocupado'
+
+/** La primera franja que se cruza con la sesión; las contiguas no cuentan. */
+export function conflictOf(session: Slot, blockers: Slot[]): Slot | undefined {
+  const start = Date.parse(session.starts_at)
+  const end = Date.parse(session.ends_at)
+  return blockers.find((b) => start < Date.parse(b.ends_at) && Date.parse(b.starts_at) < end)
 }
 
-export const timeRange = (session: StudioSession) =>
-  `${ecuadorTime(session.starts_at)}–${ecuadorTime(session.ends_at)}`
+export function displayOf(session: StudioSession, blockers: Slot[], now: number): Display {
+  if (session.status !== 'solicitada') return session.status
+  if (Date.parse(session.ends_at) <= now) return 'sin confirmar'
+  return conflictOf(session, blockers) ? 'horario ocupado' : 'solicitada'
+}
 
-/** Nombre accesible de la tarjeta: «14:00–16:00 Álbum Raíces · Luna Rivera». */
-export const sessionLabel = (session: StudioSession) =>
-  `${timeRange(session)} ${session.production.name} · ${session.production.artist.name}${SUFFIX[session.status]}`
+export const timeRange = (slot: Slot) =>
+  `${ecuadorTime(slot.starts_at)}–${ecuadorTime(slot.ends_at)}`
 
-export interface DayPiece {
-  session: StudioSession
+/** Nombre accesible de la tarjeta: «14:00–16:00 Álbum Raíces · Luna Rivera (solicitada)». */
+export const sessionLabel = (session: StudioSession, display: Display) =>
+  `${timeRange(session)} ${session.production.name} · ${session.production.artist.name}${display === 'confirmada' ? '' : ` (${display})`}`
+
+export interface DayPiece<T extends Slot> {
+  item: T
   /** Posición y alto en % de las 24 h del día. */
   top: number
   height: number
@@ -127,29 +140,29 @@ export interface DayPiece {
 }
 
 /**
- * Las piezas de cada sesión dentro de un día de Ecuador, recortadas a ese día
- * (una sesión de madrugada aparece en los dos). Las que se cruzan se reparten
- * en carriles para que todas se puedan pulsar.
+ * Las piezas de cada franja dentro de un día de Ecuador, recortadas a ese día
+ * (una franja de madrugada aparece en los dos). Las que se cruzan se reparten
+ * en carriles para que todas se vean.
  */
-export function piecesOfDay(sessions: StudioSession[], day: string): DayPiece[] {
+export function piecesOfDay<T extends Slot>(items: T[], day: string): DayPiece<T>[] {
   const dayStart = Date.parse(startOfEcuadorDay(day))
   const dayEnd = dayStart + DAY_MS
   const laneEnds: number[] = []
 
   // Límite: todas las piezas del día comparten el número de carriles, aunque
   // solo dos se crucen; basta mientras los cruces sean raros.
-  const pieces = sessions.flatMap((session) => {
-    const start = Math.max(Date.parse(session.starts_at), dayStart)
-    const end = Math.min(Date.parse(session.ends_at), dayEnd)
+  const pieces = items.flatMap((item) => {
+    const start = Math.max(Date.parse(item.starts_at), dayStart)
+    const end = Math.min(Date.parse(item.ends_at), dayEnd)
     if (end <= start) return []
     let lane = laneEnds.findIndex((laneEnd) => laneEnd <= start)
     if (lane === -1) lane = laneEnds.length
     laneEnds[lane] = end
-    return [{ session, start, end, lane }]
+    return [{ item, start, end, lane }]
   })
 
-  return pieces.map(({ session, start, end, lane }) => ({
-    session,
+  return pieces.map(({ item, start, end, lane }) => ({
+    item,
     top: ((start - dayStart) / DAY_MS) * 100,
     height: ((end - start) / DAY_MS) * 100,
     lane,
