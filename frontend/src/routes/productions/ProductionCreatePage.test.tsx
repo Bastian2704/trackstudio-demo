@@ -73,11 +73,11 @@ afterEach(() => {
   restaurarApi()
 })
 
-function renderAlta() {
-  const queryClient = new QueryClient({
+function renderAlta(
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-
+  }),
+) {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/producciones/nueva']}>
@@ -188,6 +188,22 @@ describe('ProductionCreatePage', () => {
     })
     await waitFor(() => expect(textoEnRol('status', 'Producción registrada.')).toBe(true))
     expect(screen.getByText('Álbum', { selector: 'span' })).toBeTruthy()
+  })
+
+  // TS-95 #13: la fecha de entrega cambia el atraso que muestra el dashboard.
+  it('al registrar refresca el dashboard', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    queryClient.setQueryData(['dashboard'], { data: {} })
+    simularApi(altaCorrecta())
+    const user = renderAlta(queryClient)
+
+    await rellenar(user, 'Sesiones del álbum', 'Álbum')
+    await user.click(boton())
+
+    await waitFor(() => expect(textoEnRol('status', 'Producción registrada.')).toBe(true))
+    expect(queryClient.getQueryState(['dashboard'])?.isInvalidated).toBe(true)
   })
 
   it.each([

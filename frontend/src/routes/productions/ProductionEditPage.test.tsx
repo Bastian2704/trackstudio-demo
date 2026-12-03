@@ -111,11 +111,11 @@ function conPrecarga(
   }
 }
 
-function renderEdicion() {
-  const queryClient = new QueryClient({
+function renderEdicion(
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-
+  }),
+) {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[`/producciones/${ID}/editar`]}>
@@ -226,6 +226,23 @@ describe('ProductionEditPage', () => {
     ])
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(screen.getByRole('heading', { level: 1, name: 'Sesiones del EP' })).toBeTruthy()
+  })
+
+  // TS-95 #13: la fecha de entrega cambia el atraso que muestra el dashboard.
+  it('al guardar refresca el dashboard', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    queryClient.setQueryData(['dashboard'], { data: {} })
+    simularApi(conPrecarga(() => ({ status: 200, data: { data: produccion() } })))
+    const user = renderEdicion(queryClient)
+    await esperarPrecarga()
+    await abrirEdicion(user)
+
+    await user.click(guardar())
+
+    await waitFor(() => expect(textoEnRol('status', 'Cambios guardados.')).toBe(true))
+    expect(queryClient.getQueryState(['dashboard'])?.isInvalidated).toBe(true)
   })
 
   it('muestra en su campo el 422 al editar', async () => {

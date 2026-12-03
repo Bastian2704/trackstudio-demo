@@ -217,6 +217,30 @@ it('guarda la fecha de entrega', function (array $cambios, ?string $esperada) {
 
 it('rechaza al crear una fecha de entrega con otro formato', function (mixed $fecha) {
     $artist = Artist::factory()->create(['status' => ArtistStatus::Activo]);
+
+it('rechaza al crear una fecha de entrega anterior al año 1', function (string $fecha) {
+    $artist = Artist::factory()->create(['status' => ArtistStatus::Activo]);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson('/api/v1/productions', datosDeProduccion($artist->id, ['due_date' => $fecha]))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.due_date.0', 'La fecha de entrega no es válida.');
+
+    expect(Production::query()->count())->toBe(0);
+})->with([
+    'año cero' => ['0000-01-01'],
+    'último día del año cero' => ['0000-12-31'],
+]);
+
+it('acepta al crear el 1 de enero del año 1', function () {
+    $artist = Artist::factory()->create(['status' => ArtistStatus::Activo]);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson('/api/v1/productions', datosDeProduccion($artist->id, ['due_date' => '0001-01-01']))
+        ->assertCreated()
+        ->assertJsonPath('data.due_date', '0001-01-01');
+});
     impersonarToken(claimsDeToken('productor'));
 
     $this->postJson('/api/v1/productions', datosDeProduccion($artist->id, ['due_date' => $fecha]))

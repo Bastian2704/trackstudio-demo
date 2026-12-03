@@ -256,6 +256,22 @@ it('conserva la fecha de entrega si la edición no la trae', function () {
 it('rechaza al editar una fecha de entrega con otro formato', function (mixed $fecha) {
     $production = Production::factory()->create();
     DB::table('productions')->where('id', $production->id)->update(['due_date' => '2026-12-20']);
+
+it('rechaza al editar una fecha de entrega anterior al año 1', function (string $fecha) {
+    $production = Production::factory()->create();
+    DB::table('productions')->where('id', $production->id)->update(['due_date' => '2026-12-20']);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->putJson("/api/v1/productions/{$production->id}", datosDeEdicionDeProduccion(['due_date' => $fecha]))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.due_date.0', 'La fecha de entrega no es válida.');
+
+    expect($production->fresh()?->getRawOriginal('due_date'))->toBe('2026-12-20');
+})->with([
+    'año cero' => ['0000-01-01'],
+    'último día del año cero' => ['0000-12-31'],
+]);
     impersonarToken(claimsDeToken('productor'));
 
     $this->putJson("/api/v1/productions/{$production->id}", datosDeEdicionDeProduccion(['due_date' => $fecha]))
