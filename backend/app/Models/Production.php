@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\ArtistStatus;
 use App\Enums\ProductionFormat;
+use Carbon\CarbonImmutable;
 use Database\Factories\ProductionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,11 +19,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property ProductionFormat $format
+ * @property ?CarbonImmutable $due_date
  */
 #[Fillable([
     'artist_id',
     'name',
     'format',
+    'due_date',
 ])]
 
 class Production extends Model
@@ -40,6 +43,7 @@ class Production extends Model
     {
         return [
             'format' => ProductionFormat::class,
+            'due_date' => 'immutable_date',
         ];
     }
 

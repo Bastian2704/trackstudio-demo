@@ -22,6 +22,7 @@ export default function ProductionCreatePage() {
     onSuccess: (production) => {
       queryClient.setQueryData(['productions', production.id], production)
       void queryClient.invalidateQueries({ queryKey: ['productions', 'list'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       void navigate(`/producciones/${production.id}/editar`, {
         state: { notice: 'Producción registrada.' },
       })

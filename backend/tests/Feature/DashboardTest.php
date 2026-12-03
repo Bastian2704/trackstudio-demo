@@ -118,6 +118,12 @@ it('devuelve todas las claves en cero sin datos', function () {
             'total_duration_ms' => 0,
         ],
         'recent_versions' => [],
+        // TS-95 §3.3 reglas 14 y 15.
+        'process' => [
+            'review_overdue_after_hours' => 72,
+            'avg_response_ms' => null,
+            'productions' => [],
+        ],
     ]);
 });
 

@@ -6,6 +6,7 @@ use App\Enums\ArtistStatus;
 use App\Models\Artist;
 use App\Models\Production;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -219,3 +220,69 @@ it('permite editar el nombre sin cambiar el formato aunque supere el máximo', f
 
     expect($production->refresh()->name)->toBe('Sesiones remasterizadas');
 });
+
+/*
+|--------------------------------------------------------------------------
+| TS-95 — Fecha de entrega al editar (docs/specs/backend/TS-95.md §3.2, #2–#4)
+|--------------------------------------------------------------------------
+*/
+
+it('fija, cambia y borra la fecha de entrega', function () {
+    $production = Production::factory()->create();
+    impersonarToken(claimsDeToken('productor'));
+    $url = "/api/v1/productions/{$production->id}";
+
+    foreach (['2026-12-20', '2027-01-15', null] as $fecha) {
+        $this->putJson($url, datosDeEdicionDeProduccion(['due_date' => $fecha]))
+            ->assertOk()
+            ->assertJsonPath('data.due_date', $fecha);
+
+        expect($production->fresh()?->getRawOriginal('due_date'))->toBe($fecha);
+    }
+});
+
+it('conserva la fecha de entrega si la edición no la trae', function () {
+    $production = Production::factory()->create();
+    DB::table('productions')->where('id', $production->id)->update(['due_date' => '2026-12-20']);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->putJson("/api/v1/productions/{$production->id}", datosDeEdicionDeProduccion())
+        ->assertOk()
+        ->assertJsonPath('data.due_date', '2026-12-20');
+
+    expect($production->fresh()?->getRawOriginal('due_date'))->toBe('2026-12-20');
+});
+
+it('rechaza al editar una fecha de entrega con otro formato', function (mixed $fecha) {
+    $production = Production::factory()->create();
+    DB::table('productions')->where('id', $production->id)->update(['due_date' => '2026-12-20']);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->putJson("/api/v1/productions/{$production->id}", datosDeEdicionDeProduccion(['due_date' => $fecha]))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.due_date.0', 'La fecha de entrega debe tener el formato AAAA-MM-DD.');
+
+    expect($production->fresh()?->getRawOriginal('due_date'))->toBe('2026-12-20');
+})->with([
+    'día/mes/año' => ['20/12/2026'],
+    'ISO con hora' => ['2026-12-20T10:00:00-05:00'],
+    'entero' => [20261220],
+    'fecha imposible' => ['2026-02-30'],
+]);
+
+it('rechaza al editar una fecha de entrega anterior al año 1', function (string $fecha) {
+    $production = Production::factory()->create();
+    DB::table('productions')->where('id', $production->id)->update(['due_date' => '2026-12-20']);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->putJson("/api/v1/productions/{$production->id}", datosDeEdicionDeProduccion(['due_date' => $fecha]))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.due_date.0', 'La fecha de entrega no es válida.');
+
+    expect($production->fresh()?->getRawOriginal('due_date'))->toBe('2026-12-20');
+})->with([
+    'año cero' => ['0000-01-01'],
+    'último día del año cero' => ['0000-12-31'],
+]);

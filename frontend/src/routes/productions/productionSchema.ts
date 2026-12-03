@@ -20,6 +20,7 @@ export const FORMAT_RULES: Record<
 export const productionInputSchema = z.object({
   name: z.string().trim().min(1, 'El nombre es obligatorio.'),
   format: z.string().pipe(z.enum(PRODUCTION_FORMATS, 'Selecciona un formato.')),
+  due_date: z.string().transform((value) => (value === '' ? null : value)),
 })
 
 export type ProductionFormValues = z.input<typeof productionInputSchema>
@@ -36,6 +37,7 @@ export const productionSchema = z.object({
   artist_id: z.string(),
   name: z.string(),
   format: z.enum(PRODUCTION_FORMATS),
+  due_date: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
 })

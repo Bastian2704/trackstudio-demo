@@ -29,6 +29,9 @@ import {
  * el alta vive en /producciones/nueva y el artista se elige en un combobox con
  * búsqueda (GET /api/v1/artists?page=1&per_page=100), sin los inactivos. Un 422
  * en artist_id se pinta en ese campo.
+ *
+ * TS-95 — enmienda de HU-08, spec frontend TS-95 §3.5 y §4 tests 10 y 11: el
+ * formulario envía siempre due_date (null si el campo está vacío, decisión 7).
  */
 const ARTIST_ID = '9d3b1a40-2e3f-4a5b-8c6d-7e8f9a0b1c2d'
 const OTRO_ID = '9d3b1a40-2e3f-4a5b-8c6d-000000000002'
@@ -58,6 +61,7 @@ function produccion(cambios: Record<string, unknown> = {}) {
     artist_id: ARTIST_ID,
     name: 'Sesiones del álbum',
     format: 'album',
+    due_date: null,
     created_at: '2026-10-08T14:03:11+00:00',
     updated_at: '2026-10-08T14:03:11+00:00',
     ...cambios,
@@ -69,11 +73,11 @@ afterEach(() => {
   restaurarApi()
 })
 
-function renderAlta() {
-  const queryClient = new QueryClient({
+function renderAlta(
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  })
-
+  }),
+) {
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/producciones/nueva']}>
@@ -119,6 +123,14 @@ async function rellenar(
   if (conArtista) await elegirArtista(user, 'luna', 'Luna Rivera')
   if (texto) await user.type(nombre(), texto)
   if (opcion) await user.selectOptions(formato(), opcion)
+}
+
+function fechaDeEntrega() {
+  return screen.getByLabelText<HTMLInputElement>('Fecha de entrega (opcional)')
+}
+
+function ayudaDeFecha() {
+  return screen.getByText(/^Si la fecha pasa y no todas las canciones están aprobadas/)
 }
 
 function boton() {
@@ -172,10 +184,26 @@ describe('ProductionCreatePage', () => {
     expect(posts(peticiones)[0]).toEqual({
       method: 'POST',
       url: '/api/v1/productions',
-      body: { artist_id: ARTIST_ID, name: 'Sesiones del álbum', format: 'album' },
+      body: { artist_id: ARTIST_ID, name: 'Sesiones del álbum', format: 'album', due_date: null },
     })
     await waitFor(() => expect(textoEnRol('status', 'Producción registrada.')).toBe(true))
     expect(screen.getByText('Álbum', { selector: 'span' })).toBeTruthy()
+  })
+
+  // TS-95 #13: la fecha de entrega cambia el atraso que muestra el dashboard.
+  it('al registrar refresca el dashboard', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    })
+    queryClient.setQueryData(['dashboard'], { data: {} })
+    simularApi(altaCorrecta())
+    const user = renderAlta(queryClient)
+
+    await rellenar(user, 'Sesiones del álbum', 'Álbum')
+    await user.click(boton())
+
+    await waitFor(() => expect(textoEnRol('status', 'Producción registrada.')).toBe(true))
+    expect(queryClient.getQueryState(['dashboard'])?.isInvalidated).toBe(true)
   })
 
   it.each([
@@ -248,6 +276,7 @@ describe('ProductionCreatePage', () => {
       artist_id: ARTIST_ID,
       name: nombreLargo,
       format: 'sencillo',
+      due_date: null,
     })
   })
 
@@ -377,7 +406,12 @@ describe('ProductionCreatePage', () => {
     await user.click(boton())
 
     await waitFor(() => expect(posts(peticiones)).toHaveLength(1))
-    expect(posts(peticiones)[0].body).toEqual({ artist_id: OTRO_ID, name: 'Marea', format: 'ep' })
+    expect(posts(peticiones)[0].body).toEqual({
+      artist_id: OTRO_ID,
+      name: 'Marea',
+      format: 'ep',
+      due_date: null,
+    })
   })
 
   it('avisa cuando ningún artista coincide', async () => {
@@ -397,6 +431,59 @@ describe('ProductionCreatePage', () => {
     await waitFor(() =>
       expect(textoEnRol('alert', 'No se pudo cargar la lista de artistas.')).toBe(true),
     )
+  })
+
+  /*
+   * TS-95 §4 test 10: la fecha elegida viaja como AAAA-MM-DD; sin tocar el
+   * campo, como null (decisión 7).
+   */
+  it.each([
+    { caso: 'con fecha', fecha: '2026-12-20', esperado: '2026-12-20' },
+    { caso: 'sin fecha', fecha: '', esperado: null },
+  ])('envía la fecha de entrega: $caso', async ({ fecha, esperado }) => {
+    const peticiones = simularApi(altaCorrecta(produccion({ due_date: esperado })))
+    const user = renderAlta()
+
+    await rellenar(user, 'Sesiones del álbum', 'Álbum')
+    const campo = fechaDeEntrega()
+    expect(campo.type).toBe('date')
+    expect(campo.getAttribute('aria-describedby') ?? '').toContain(ayudaDeFecha().id)
+    if (fecha) await user.type(campo, fecha)
+    await user.click(boton())
+
+    await waitFor(() => expect(posts(peticiones)).toHaveLength(1))
+    expect(posts(peticiones)[0].body).toEqual({
+      artist_id: ARTIST_ID,
+      name: 'Sesiones del álbum',
+      format: 'album',
+      due_date: esperado,
+    })
+  })
+
+  /*
+   * TS-95 §4 test 11: el 422 de due_date se pinta en su campo, no en el aviso
+   * general.
+   */
+  it('pinta el 422 de la fecha en su campo', async () => {
+    const mensaje = 'La fecha de entrega debe tener el formato AAAA-MM-DD.'
+    simularApi(
+      conArtistas(() => problema(422, 'VALIDATION_ERROR', { errors: { due_date: [mensaje] } })),
+    )
+    const user = renderAlta()
+
+    await rellenar(user, 'Sesiones del álbum', 'EP')
+    await user.type(fechaDeEntrega(), '2026-12-20')
+    await user.click(boton())
+
+    const error = await screen.findByText(mensaje)
+    const campo = fechaDeEntrega()
+    expect(campo.getAttribute('aria-invalid')).toBe('true')
+    const descrito = (campo.getAttribute('aria-describedby') ?? '').split(' ')
+    expect(error.id).not.toBe('')
+    expect(descrito).toContain(error.id)
+    expect(descrito).toContain(ayudaDeFecha().id)
+    expect(textoEnRol('alert', 'Revisa los datos del formulario.')).toBe(false)
+    expect(campo.value).toBe('2026-12-20')
   })
 
   it('enlaza de vuelta al listado de producciones', async () => {

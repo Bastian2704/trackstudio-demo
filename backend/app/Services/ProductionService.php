@@ -40,7 +40,7 @@ final class ProductionService
     }
 
     /**
-     * @param  array{artist_id: string, name: string, format: string}  $datos
+     * @param  array{artist_id: string, name: string, format: string, due_date?: ?string}  $datos
      */
     public function createProduction(array $datos): Production
     {
@@ -53,13 +53,16 @@ final class ProductionService
             'artist_id' => (string) $artist->getKey(),
             'name' => $datos['name'],
             'format' => $datos['format'],
+            'due_date' => $datos['due_date'] ?? null,
         ]);
 
         return $production->refresh();
     }
 
     /**
-     * @param  array{name: string, format: string}  $datos
+     * Sin `due_date` en los datos, la fecha se conserva; con `null` se borra
+     *
+     * @param  array{name: string, format: string, due_date?: ?string}  $datos
      */
     public function updateProduction(Production $production, array $datos): Production
     {
@@ -81,10 +84,12 @@ final class ProductionService
             }
         }
 
-        $production->update([
-            'name' => $datos['name'],
-            'format' => $datos['format'],
-        ]);
+        $cambios = ['name' => $datos['name'], 'format' => $datos['format']];
+        if (array_key_exists('due_date', $datos)) {
+            $cambios['due_date'] = $datos['due_date'];
+        }
+
+        $production->update($cambios);
 
         return $production->refresh();
     }

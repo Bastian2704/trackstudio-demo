@@ -32,6 +32,7 @@ final class DashboardResource extends JsonResource
                 'production' => ['id' => $version->song->production->id, 'name' => $version->song->production->name],
                 'artist' => ['id' => $version->song->production->artist->id, 'name' => $version->song->production->artist->name],
             ])->all(),
+            'process' => $this->resource['process'],
         ];
     }
 }

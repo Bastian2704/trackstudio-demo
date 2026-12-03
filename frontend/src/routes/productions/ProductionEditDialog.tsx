@@ -6,7 +6,7 @@ import { updateProduction } from './productionApi'
 import type { Production, ProductionInput } from './productionSchema'
 
 interface ProductionEditDialogProps {
-  production: Pick<Production, 'id' | 'name' | 'format'>
+  production: Pick<Production, 'id' | 'name' | 'format' | 'due_date'>
   open: boolean
   onOpenChange: (open: boolean) => void
   onSaved: () => void
@@ -24,6 +24,7 @@ export default function ProductionEditDialog({
     onSuccess: (saved) => {
       queryClient.setQueryData(['productions', saved.id], saved)
       void queryClient.invalidateQueries({ queryKey: ['productions', 'list'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       onOpenChange(false)
       onSaved()
     },
@@ -34,7 +35,11 @@ export default function ProductionEditDialog({
       <DialogContent>
         <DialogTitle>Editar producción</DialogTitle>
         <ProductionForm
-          values={{ name: production.name, format: production.format }}
+          values={{
+            name: production.name,
+            format: production.format,
+            due_date: production.due_date ?? '',
+          }}
           submitLabel="Guardar cambios"
           onSubmit={(input) => mutation.mutateAsync(input)}
         />

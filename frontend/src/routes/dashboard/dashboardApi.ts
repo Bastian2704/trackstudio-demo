@@ -14,6 +14,37 @@ export interface DashboardSummary {
   }
   versions: { verified: number; total_size_bytes: number; total_duration_ms: number }
   recent_versions: RecentVersion[]
+  process: ProcessSummary
+}
+
+export interface ProcessSummary {
+  review_overdue_after_hours: number
+  avg_response_ms: number | null
+  productions: ProcessProduction[]
+}
+
+export interface ProcessProduction {
+  id: string
+  name: string
+  artist: { id: string; name: string }
+  due_date: string | null
+  is_overdue: boolean
+  songs_total: number
+  songs_approved: number
+  versions_verified: number
+  versions_with_warnings: number
+  avg_response_ms: number | null
+  songs_review_overdue: number
+  songs: ProcessSong[]
+}
+
+export interface ProcessSong {
+  id: string
+  name: string
+  rounds: number
+  is_approved: boolean
+  waiting_since: string | null
+  is_review_overdue: boolean
 }
 
 export interface RecentVersion {
