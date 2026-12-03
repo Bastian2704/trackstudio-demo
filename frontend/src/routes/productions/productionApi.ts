@@ -12,8 +12,12 @@ export async function fetchProduction(id: string): Promise<Production> {
   return res.data.data
 }
 
-export async function fetchProductions(page: number): Promise<ProductionListPage> {
-  const res = await api.get<ProductionListPage>('/api/v1/productions', { params: { page } })
+export async function fetchProductions(
+  page: number,
+  perPage?: number,
+): Promise<ProductionListPage> {
+  const params = perPage === undefined ? { page } : { page, per_page: perPage }
+  const res = await api.get<ProductionListPage>('/api/v1/productions', { params })
   return res.data
 }
 

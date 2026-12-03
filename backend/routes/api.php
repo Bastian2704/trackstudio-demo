@@ -12,12 +12,14 @@ use App\Http\Controllers\ProductionAccessController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\RbacCheckController;
 use App\Http\Controllers\SongController;
+use App\Http\Controllers\StudioSessionController;
 use App\Http\Controllers\VersionController;
 use App\Http\Controllers\VersionReviewController;
 use App\Models\Artist;
 use App\Models\Comment;
 use App\Models\Production;
 use App\Models\Song;
+use App\Models\StudioSession;
 use App\Models\Version;
 use Illuminate\Support\Facades\Route;
 
@@ -229,4 +231,30 @@ Route::post('/invitations/{token}/accept', [InvitationController::class, 'accept
     ->middleware([
         'auth:auth0-api',
         'can:perform-artist-action',
+    ]);
+
+Route::get('/studio-sessions', [StudioSessionController::class, 'index'])
+    ->middleware([
+        'auth:auth0-api',
+        'can:viewAny,'.StudioSession::class,
+    ]);
+
+Route::post('/studio-sessions', [StudioSessionController::class, 'store'])
+    ->middleware([
+        'auth:auth0-api',
+        'can:create,'.StudioSession::class,
+    ]);
+
+Route::put('/studio-sessions/{session}', [StudioSessionController::class, 'update'])
+    ->whereUuid('session')
+    ->middleware([
+        'auth:auth0-api',
+        'can:update,session',
+    ]);
+
+Route::post('/studio-sessions/{session}/cancel', [StudioSessionController::class, 'cancel'])
+    ->whereUuid('session')
+    ->middleware([
+        'auth:auth0-api',
+        'can:cancel,session',
     ]);

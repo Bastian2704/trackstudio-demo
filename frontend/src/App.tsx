@@ -24,6 +24,7 @@ import VersionComparePage from './routes/versions/VersionComparePage.tsx'
 import SongCreatePage from './routes/songs/SongCreatePage.tsx'
 import SongEditPage from './routes/songs/SongEditPage.tsx'
 import InvitationPage from './routes/invitations/InvitationPage.tsx'
+import SessionCalendarPage from './routes/sessions/SessionCalendarPage.tsx'
 
 function App() {
   const { isLoading, error, getAccessTokenSilently, loginWithRedirect } = useAuth0()
@@ -83,6 +84,7 @@ function App() {
           <Route element={<RequireRole allowed={['productor']} />}>
             <Route path="/productor" element={<ProducerOnly />} />
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/sesiones" element={<SessionCalendarPage />} />
             <Route path="/artistas" element={<ArtistListPage />}>
               <Route path="nuevo" element={<ArtistCreatePage />} />
             </Route>

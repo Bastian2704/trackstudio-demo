@@ -50,6 +50,7 @@ it('clasifica y protege todas las rutas de la API', function () {
         'GET api/v1/productions/{production}/songs' => ['auth:auth0-api', 'can:viewAny,App\\Models\\Song,production'],
         'GET api/v1/songs/{song}' => ['auth:auth0-api', 'can:view,song'],
         'GET api/v1/songs/{song}/versions' => ['auth:auth0-api', 'can:viewAny,App\\Models\\Version,song'],
+        'GET api/v1/studio-sessions' => ['auth:auth0-api', 'can:viewAny,App\\Models\\StudioSession'],
         'GET api/v1/versions/{version}/comments' => ['auth:auth0-api', 'can:viewAny,App\\Models\\Comment,version'],
         'GET api/v1/versions/{version}/playback-url' => ['auth:auth0-api', 'can:play,version'],
         'GET api/v1/versions/{version}/series' => ['auth:auth0-api', 'can:play,version'],
@@ -60,6 +61,8 @@ it('clasifica y protege todas las rutas de la API', function () {
         'POST api/v1/productions/{production}/songs' => ['auth:auth0-api', 'can:create,App\\Models\\Song'],
         'POST api/v1/rbac-check' => ['auth:auth0-api', 'can:perform-producer-action'],
         'POST api/v1/songs/{song}/versions' => ['auth:auth0-api', 'can:create,App\\Models\\Version'],
+        'POST api/v1/studio-sessions' => ['auth:auth0-api', 'can:create,App\\Models\\StudioSession'],
+        'POST api/v1/studio-sessions/{session}/cancel' => ['auth:auth0-api', 'can:cancel,session'],
         'POST api/v1/versions/{version}/comments' => ['auth:auth0-api', 'can:create,App\\Models\\Comment,version'],
         'POST api/v1/versions/{version}/confirm' => ['auth:auth0-api', 'can:confirm,version'],
         'POST api/v1/versions/{version}/review' => ['auth:auth0-api', 'can:review,version'],
@@ -67,6 +70,7 @@ it('clasifica y protege todas las rutas de la API', function () {
         'PUT api/v1/artists/{artist}/status' => ['auth:auth0-api', 'can:changeStatus,artist'],
         'PUT api/v1/productions/{production}' => ['auth:auth0-api', 'can:update,production'],
         'PUT api/v1/songs/{song}' => ['auth:auth0-api', 'can:update,song'],
+        'PUT api/v1/studio-sessions/{session}' => ['auth:auth0-api', 'can:update,session'],
     ]);
 });
 
@@ -112,4 +116,6 @@ it('restringe a UUID las rutas parametrizadas de canciones', function (string $m
     'revocar acceso (producción)' => ['DELETE', 'api/v1/productions/{production}/access/{access}', 'production'],
     'revocar acceso (acceso)' => ['DELETE', 'api/v1/productions/{production}/access/{access}', 'access'],
     'aceptar invitación' => ['POST', 'api/v1/invitations/{token}/accept', 'token'],
+    'editar sesión' => ['PUT', 'api/v1/studio-sessions/{session}', 'session'],
+    'cancelar sesión' => ['POST', 'api/v1/studio-sessions/{session}/cancel', 'session'],
 ]);

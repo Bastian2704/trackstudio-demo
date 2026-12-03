@@ -59,8 +59,9 @@ describe('AppShell', () => {
 
   /*
    * TS-85 — ts-85.06, spec frontend TS-85 §4 test 6.
+   * TS-33 (HU-22) — spec frontend HU-22 §4 test 27: «Sesiones» al final.
    */
-  it('el productor ve Dashboard, Artistas y Producciones, en ese orden', () => {
+  it('el productor ve Dashboard, Artistas, Producciones y Sesiones, en ese orden', () => {
     renderShell(productor)
 
     const nav = screen.getByRole('navigation', { name: 'Principal' })
@@ -69,7 +70,9 @@ describe('AppShell', () => {
       'Dashboard',
       'Artistas',
       'Producciones',
+      'Sesiones',
     ])
+    expect(enlaces[3].getAttribute('href')).toBe('/sesiones')
     expect(enlaces[2].getAttribute('href')).toBe('/producciones')
     expect(enlaces[0].getAttribute('href')).toBe('/dashboard')
   })

@@ -1,5 +1,5 @@
 import { useAuth0 } from '@auth0/auth0-react'
-import { AudioWaveform, Disc3, LayoutDashboard, Menu, Users } from 'lucide-react'
+import { AudioWaveform, CalendarClock, Disc3, LayoutDashboard, Menu, Users } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
@@ -14,6 +14,7 @@ const ENLACES_PRODUCTOR = [
   { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard },
   { to: '/artistas', label: 'Artistas', Icon: Users },
   PRODUCCIONES,
+  { to: '/sesiones', label: 'Sesiones', Icon: CalendarClock },
 ]
 const ENLACES_ARTISTA = [PRODUCCIONES]
 

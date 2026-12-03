@@ -65,6 +65,12 @@ class Production extends Model
         return $this->hasMany(ProductionAccess::class);
     }
 
+    /** @return HasMany<StudioSession, $this> */
+    public function studioSessions(): HasMany
+    {
+        return $this->hasMany(StudioSession::class);
+    }
+
     /**
      * Acceso efectivo del artista con única definición de la
      * cadena `sub` -> `users` -> `artists` -> acceso sin

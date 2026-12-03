@@ -9,6 +9,7 @@ use App\Models\Version;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -168,4 +169,54 @@ it('borra en cascada aunque el artista esté inactivo', function () {
 
     expect(Song::query()->whereKey($songs->pluck('id'))->exists())->toBeFalse()
         ->and(Version::query()->whereKey($versions->pluck('id'))->exists())->toBeFalse();
+});
+
+/*
+|--------------------------------------------------------------------------
+| TS-33 — Enmienda de HU-08: el borrado cancela las sesiones futuras
+|--------------------------------------------------------------------------
+|
+| Spec: docs/specs/backend/HU-22.md §3.9 y §4 (#16). Sin esto, una producción
+| borrada seguiría ocupando el calendario y nadie podría liberar ese horario.
+|
+*/
+
+it('cancela las sesiones futuras de la producción al borrarla', function () {
+    $production = Production::factory()->create();
+    $otra = Production::factory()->create();
+
+    // La cancelada se registra un día antes, para comprobar que su cancelled_at no se reescribe.
+    $this->travelTo(CarbonImmutable::parse(INSTANTE_DE_SESIONES)->subDay());
+    $yaCancelada = crearSesion($production, '2026-12-12T14:00:00-05:00', '2026-12-12T16:00:00-05:00', 'cancelada');
+    $canceladaEn = DB::table('studio_sessions')->where('id', $yaCancelada)->value('cancelled_at');
+
+    // Ahora son las 10:00 en UTC-5.
+    $this->travelTo(CarbonImmutable::parse(INSTANTE_DE_SESIONES));
+    $futura = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
+    $solicitada = crearSesion($production, '2026-12-11T14:00:00-05:00', '2026-12-11T16:00:00-05:00', 'solicitada');
+    $pasada = crearSesion($production, '2026-11-20T14:00:00-05:00', '2026-11-20T16:00:00-05:00');
+    $enCurso = crearSesion($production, '2026-12-02T09:00:00-05:00', '2026-12-02T11:00:00-05:00');
+    $ajena = crearSesion($otra, '2026-12-10T18:00:00-05:00', '2026-12-10T20:00:00-05:00');
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->deleteJson("/api/v1/productions/{$production->id}")->assertNoContent();
+
+    $sesion = fn (string $id): stdClass => DB::table('studio_sessions')->where('id', $id)->sole();
+    $instante = fn (?string $valor): ?string => $valor === null ? null : CarbonImmutable::parse($valor)->utc()->toDateTimeString();
+
+    foreach ([$futura, $solicitada] as $id) {
+        expect($sesion($id)->status)->toBe('cancelada')
+            ->and($instante($sesion($id)->cancelled_at))->toBe('2026-12-02 15:00:00');
+    }
+
+    foreach ([$pasada, $enCurso, $ajena] as $id) {
+        expect($sesion($id)->status)->toBe('confirmada')
+            ->and($sesion($id)->cancelled_at)->toBeNull();
+    }
+
+    expect($sesion($yaCancelada)->cancelled_at)->toBe($canceladaEn)
+        ->and(DB::table('studio_sessions')->count())->toBe(6);
+
+    // El horario que ocupaba la producción borrada queda libre.
+    $this->postJson(urlDeSesiones(), datosDeSesion($otra->id))->assertCreated();
 });
