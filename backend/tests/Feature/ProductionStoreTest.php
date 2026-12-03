@@ -217,6 +217,20 @@ it('guarda la fecha de entrega', function (array $cambios, ?string $esperada) {
 
 it('rechaza al crear una fecha de entrega con otro formato', function (mixed $fecha) {
     $artist = Artist::factory()->create(['status' => ArtistStatus::Activo]);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson('/api/v1/productions', datosDeProduccion($artist->id, ['due_date' => $fecha]))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.due_date.0', 'La fecha de entrega debe tener el formato AAAA-MM-DD.');
+
+    expect(Production::query()->count())->toBe(0);
+})->with([
+    'día/mes/año' => ['20/12/2026'],
+    'ISO con hora' => ['2026-12-20T10:00:00-05:00'],
+    'entero' => [20261220],
+    'fecha imposible' => ['2026-02-30'],
+]);
 
 it('rechaza al crear una fecha de entrega anterior al año 1', function (string $fecha) {
     $artist = Artist::factory()->create(['status' => ArtistStatus::Activo]);
@@ -241,17 +255,3 @@ it('acepta al crear el 1 de enero del año 1', function () {
         ->assertCreated()
         ->assertJsonPath('data.due_date', '0001-01-01');
 });
-    impersonarToken(claimsDeToken('productor'));
-
-    $this->postJson('/api/v1/productions', datosDeProduccion($artist->id, ['due_date' => $fecha]))
-        ->assertUnprocessable()
-        ->assertJsonPath('code', 'VALIDATION_ERROR')
-        ->assertJsonPath('errors.due_date.0', 'La fecha de entrega debe tener el formato AAAA-MM-DD.');
-
-    expect(Production::query()->count())->toBe(0);
-})->with([
-    'día/mes/año' => ['20/12/2026'],
-    'ISO con hora' => ['2026-12-20T10:00:00-05:00'],
-    'entero' => [20261220],
-    'fecha imposible' => ['2026-02-30'],
-]);

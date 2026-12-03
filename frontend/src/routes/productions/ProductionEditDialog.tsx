@@ -24,6 +24,7 @@ export default function ProductionEditDialog({
     onSuccess: (saved) => {
       queryClient.setQueryData(['productions', saved.id], saved)
       void queryClient.invalidateQueries({ queryKey: ['productions', 'list'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       onOpenChange(false)
       onSaved()
     },
