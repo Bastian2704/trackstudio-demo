@@ -364,3 +364,17 @@ it('el artista no edita sesiones sin acceso', function (Closure $preparar) {
 
     expect(filaDeLaSesion($id))->toEqual($antes);
 })->with('sin acceso efectivo');
+
+// La Policy mira la producción de la sesión; el Service, la del cuerpo. Aquí solo la primera es ajena.
+it('el artista no se apropia de una solicitud ajena moviéndola a su producción', function () {
+    $propia = artistaConAcceso();
+    $id = crearSesion(Production::factory()->create(), '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada');
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($propia->id))
+        ->assertForbidden()
+        ->assertJsonPath('code', 'FORBIDDEN');
+
+    expect(filaDeLaSesion($id))->toEqual($antes);
+});
