@@ -122,6 +122,10 @@ final class StudioSessionService
                 throw ValidationException::withMessages(['status' => 'No se puede editar una sesión cancelada.']);
             }
 
+            if ($actual->status === SessionStatus::Rechazada) {
+                throw ValidationException::withMessages(['status' => 'No se puede editar una solicitud rechazada.']);
+            }
+
             if ($esArtista) {
                 if ($actual->status !== SessionStatus::Solicitada) {
                     throw ValidationException::withMessages(['status' => 'Solo puedes editar una solicitud pendiente.']);
@@ -156,13 +160,44 @@ final class StudioSessionService
                 throw ValidationException::withMessages(['status' => 'La sesión ya está cancelada.']);
             }
 
-            if ($this->isArtist($user)) {
+            if ($actual->status === SessionStatus::Rechazada) {
+                throw ValidationException::withMessages(['status' => 'No se puede cancelar una solicitud rechazada.']);
+            }
+
+            $esArtista = $this->isArtist($user);
+
+            // Si el productor pudiera cancelarla, «cancelada» no diría quién la retiró.
+            if (! $esArtista && $actual->status === SessionStatus::Solicitada) {
+                throw ValidationException::withMessages(['status' => 'Una solicitud se rechaza, no se cancela.']);
+            }
+
+            if ($esArtista) {
                 $this->ensureNotice($actual->starts_at, self::ARTIST_CANCEL_NOTICE_HOURS, self::CANCEL_TOO_LATE);
             }
 
             $actual->update([
                 'status' => SessionStatus::Cancelada,
                 'cancelled_at' => now(),
+            ]);
+        });
+
+        return $session->refresh()->load(self::relations());
+    }
+
+    /** Sin antelación ni solapes: rechazar nunca ocupa el calendario. */
+    public function rejectSession(StudioSession $session, ?string $reason): StudioSession
+    {
+        DB::transaction(function () use ($session, $reason): void {
+            $actual = $this->lockedRow($session);
+
+            if ($actual->status !== SessionStatus::Solicitada) {
+                throw ValidationException::withMessages(['status' => 'Solo se puede rechazar una solicitud.']);
+            }
+
+            $actual->update([
+                'status' => SessionStatus::Rechazada,
+                'rejected_at' => now(),
+                'rejection_reason' => $reason,
             ]);
         });
 

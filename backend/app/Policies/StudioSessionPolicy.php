@@ -41,6 +41,11 @@ final class StudioSessionPolicy
         return $this->isProducer($user);
     }
 
+    public function reject(StatelessUserContract $user, StudioSession $session): bool
+    {
+        return $this->isProducer($user);
+    }
+
     private function artistCanUse(StatelessUserContract $user, string $productionId): bool
     {
         return $this->isArtist($user)
