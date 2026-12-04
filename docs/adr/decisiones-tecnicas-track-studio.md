@@ -389,7 +389,7 @@ Decisiones aprobadas en `TS-49` (2026-10-05/06):
 - **La duración del audio vive solo en `versions.duration_ms`** (la reporta el frontend al confirmar la subida). Solo acota la marca de tiempo de los comentarios.
 - **`versions`:** la fila se crea al firmar, en estado `pendiente`, y la verificación de D7.4 la pasa a `verificada` o `fallida`. El único `(song_id, version_number)` es total, así que los números no se reutilizan aunque haya huecos. `label` es opcional y, si falta, se muestra «v{n}».
 - **`comments`:** no se pueden editar y se borran físicamente (D4.5 no los incluye).
-- **`studio_sessions`:** siempre pertenecen a una producción. Una restricción de exclusión impide solapar sesiones `confirmada`, y la cancelación es un estado, no un borrado.
+- **`studio_sessions`:** siempre pertenecen a una producción. Una restricción de exclusión impide solapar sesiones `confirmada`, y la cancelación y el rechazo son estados, no borrados.
 - **Formato del ERD:** Mermaid dentro de documentos Markdown versionados en `docs/erd/`, con enfoque design-first (se diseña y aprueba antes de migrar).
 
 Ampliación de alcance (`TS-87`, aprobada por el equipo el 2026-11-18):
@@ -586,7 +586,7 @@ Mientras no se confirmen, `TS-91` se implementa con estos valores. Cambiarlos de
 
 | # | Punto | Estado | Decisión |
 |---|---|---|---|
-| 8.1 | Matriz RBAC (rol × recurso × acción) | **DECIDIDO** (2026-12-03) | Completa con las filas del artista en `studio_sessions` (`TS-34`, 2026-12-03); «reordenar» entra cuando exista su HU. Historia: iniciada con lo ya decidido, ver D8.1 — `songs` cerrada el 2026-10-19 (HU-11), `versions` el 2026-10-20 (HU-13) y `version_reviews` el 2026-11-18 (`TS-87`, implementada en `TS-92` el 2026-11-30); `productions` el 2026-11-18 (HU-21) y `comments` el 2026-11-19 (HU-17) y `studio_sessions` del productor el 2026-12-02 (`TS-33`); faltan las del artista en `studio_sessions` (HU-23); el ERD ya está cerrado (2026-10-06) y la sección «Autorización» de cada entidad en `modelo-completo.md` es su insumo |
+| 8.1 | Matriz RBAC (rol × recurso × acción) | **DECIDIDO** (2026-12-03) | Completa con las filas del artista en `studio_sessions` (`TS-34`, 2026-12-03) y la fila «Rechazar una solicitud» (enmienda del mismo día, estado `rechazada`); «reordenar» entra cuando exista su HU. Historia: iniciada con lo ya decidido, ver D8.1 — `songs` cerrada el 2026-10-19 (HU-11), `versions` el 2026-10-20 (HU-13) y `version_reviews` el 2026-11-18 (`TS-87`, implementada en `TS-92` el 2026-11-30); `productions` el 2026-11-18 (HU-21) y `comments` el 2026-11-19 (HU-17) y `studio_sessions` del productor el 2026-12-02 (`TS-33`); faltan las del artista en `studio_sessions` (HU-23); el ERD ya está cerrado (2026-10-06) y la sección «Autorización» de cada entidad en `modelo-completo.md` es su insumo |
 | 8.2 | Aclaración bcrypt/argon2id | DECIDIDO | Credenciales residen en Auth0; se documenta, no se implementa (D4.8) |
 | 8.3 | CORS del backend | DECIDIDO | Ver D8.3 |
 | 8.4 | Secretos | DECIDIDO | GitHub Secrets + variables Railway/Vercel; ningún `.env` en el repo |
@@ -632,7 +632,8 @@ Documentación formal de las reglas de autorización que ya implican D4.2 (API R
 | `studio_sessions` | Solicitar (en `solicitada`) | ❌ (registra directamente) | ✅ con acceso vigente y al menos 4 h de antelación (`TS-34`) |
 | `studio_sessions` | Editar | ✅ (`TS-33`) | ✅ solo una `solicitada`, con al menos 4 h (`TS-34`) |
 | `studio_sessions` | Confirmar una solicitud | ✅ (`TS-34`) | ❌ |
-| `studio_sessions` | Cancelar | ✅ (`TS-33`) | ✅ sesiones de sus producciones, con al menos 36 h (`TS-34`) |
+| `studio_sessions` | Rechazar una solicitud, con motivo opcional | ✅ (`TS-34`, enmienda del 2026-12-03) | ❌ |
+| `studio_sessions` | Cancelar | ✅ las `confirmada` (`TS-33`); las solicitudes se rechazan (enmienda del 2026-12-03) | ✅ sesiones de sus producciones, con al menos 36 h (`TS-34`) |
 | `studio_sessions` | Borrar | ❌ (se cancela, ERD I5) | ❌ |
 | Endpoint de humo (`/api/v1/me`) | Ver | ✅ | ✅ |
 

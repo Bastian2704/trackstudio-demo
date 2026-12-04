@@ -264,10 +264,12 @@ La regla del dueño se aplica en el Service y no con una FK compuesta `(producti
 | `production_id` | `uuid` | `NOT NULL` | FK → `productions.id`; índice `studio_sessions_production_id_index` | El «proyecto existente» del AC de HU-22 es una producción (decisión del equipo del 2026-10-05). |
 | `starts_at` | `timestamptz` | `NOT NULL` | Índice `studio_sessions_starts_at_index` (D6.7) | Inicio de la sesión (UTC, D3.2). |
 | `ends_at` | `timestamptz` | `NOT NULL` | `CHECK (ends_at > starts_at)` | Fin de la sesión. |
-| `status` | `varchar(20)` | `NOT NULL` | `CHECK (status IN ('solicitada', 'confirmada', 'cancelada'))`, sin default | Estado de la sesión (HU-22, HU-23). |
+| `status` | `varchar(20)` | `NOT NULL` | `CHECK (status IN ('solicitada', 'confirmada', 'cancelada', 'rechazada'))`, sin default | Estado de la sesión (HU-22, HU-23; `rechazada` desde la enmienda del 2026-12-03). |
 | `notes` | `text` | `NULL` | — | Notas opcionales de la sesión o de la solicitud. |
 | `created_by` | `uuid` | `NOT NULL` | FK → `users.id`; índice `studio_sessions_created_by_index` | Productor que la registra o artista que la solicita. |
 | `cancelled_at` | `timestamptz` | `NULL` | `CHECK ((status = 'cancelada') = (cancelled_at IS NOT NULL))` | Momento de la cancelación. |
+| `rejected_at` | `timestamptz` | `NULL` | `CHECK ((status = 'rechazada') = (rejected_at IS NOT NULL))` | Momento en que el productor rechazó la solicitud (enmienda del 2026-12-03). |
+| `rejection_reason` | `text` | `NULL` | `CHECK (rejection_reason IS NULL OR status = 'rechazada')` | Motivo opcional del rechazo, hasta 500 caracteres (validación de la aplicación). Lo ven los dos roles. |
 | `created_at` | `timestamptz` | `NOT NULL` | — | Auditoría (D3.2). |
 | `updated_at` | `timestamptz` | `NOT NULL` | — | Auditoría (D3.2). |
 
@@ -287,9 +289,9 @@ Como hay un único estudio, el rango es la única dimensión y **no hace falta l
 - **Sin solapes, en dos capas:** el Service comprueba primero y devuelve un 422 legible (la «alerta» de HU-22). La exclusión de PostgreSQL es la última barrera ante escrituras concurrentes; su violación (`23P01`) también se traduce a 422 (D3.1), no a 500.
 - Solo las sesiones `confirmada` ocupan el calendario. Una solicitud puede solaparse con otra hasta que el productor la confirma; confirmarla aplica la regla.
 
-**Ciclo de vida.** El productor registra directamente en `confirmada` (HU-22). El artista solicita en `solicitada` (HU-23), y el productor la confirma o la cancela. Cancelar marca `status = 'cancelada'` y `cancelled_at` tras una confirmación explícita en la interfaz (HU-22). No hay borrado: las sesiones pasadas y canceladas se quedan en el historial (AC de HU-23). El artista edita su solicitud mientras sigue en `solicitada`, y cancela cualquier sesión de sus producciones con al menos 36 horas de antelación. Solicita con al menos 4 horas (HU-23, enmienda del 2026-12-03). Las reglas de antelación no se aplican al productor.
+**Ciclo de vida.** El productor registra directamente en `confirmada` (HU-22). El artista solicita en `solicitada` (HU-23), y el productor la confirma o la rechaza (`rechazada`, con `rejected_at` y un motivo opcional; enmienda del 2026-12-03). El productor no cancela una solicitud. `cancelada` y `rechazada` son estados finales: no se editan ni se cancelan. Una `rechazada` no ocupa su franja, así que el artista puede volver a solicitarla. Cancelar marca `status = 'cancelada'` y `cancelled_at` tras una confirmación explícita en la interfaz (HU-22). No hay borrado: las sesiones pasadas y canceladas se quedan en el historial (AC de HU-23). El artista edita su solicitud mientras sigue en `solicitada`, y cancela cualquier sesión de sus producciones con al menos 36 horas de antelación. Solicita con al menos 4 horas (HU-23, enmienda del 2026-12-03). Las reglas de antelación no se aplican al productor.
 
-**Autorización.** El productor crea, edita, confirma y cancela cualquier sesión. El artista ve las sesiones de las producciones a las que tiene acceso vigente, y de las demás sesiones `confirmada` solo el inicio y el fin. Con acceso vigente, crea solicitudes, edita las que siguen en `solicitada` y cancela con antelación (HU-21, HU-23; enmienda del 2026-12-03, `docs/specs/backend/HU-23.md` §3.9).
+**Autorización.** El productor crea, edita, confirma, rechaza (las `solicitada`) y cancela (las `confirmada`) cualquier sesión. El artista ve las sesiones de las producciones a las que tiene acceso vigente, y de las demás sesiones `confirmada` solo el inicio y el fin. Con acceso vigente, crea solicitudes, edita las que siguen en `solicitada` y cancela con antelación (HU-21, HU-23; enmienda del 2026-12-03, `docs/specs/backend/HU-23.md` §3.9).
 
 **Decisiones y alternativas.**
 
@@ -298,6 +300,7 @@ Como hay un único estudio, el rango es la única dimensión y **no hace falta l
 | `EXCLUDE` + Service | Validar solo en el Service | Dos escrituras concurrentes podrían solaparse (el mismo patrón que A2 de `TS-16`). La restricción es barata y declarativa. |
 | `production_id NOT NULL` | Sesiones sin producción | El AC de HU-22 exige un proyecto existente. Los bloqueos genéricos del estudio no tienen respaldo en RF-07. |
 | Cancelación como estado | Soft delete | HU-23 conserva el historial y la cancelación forma parte del dominio, no es un borrado. |
+| Rechazo como estado propio (`rechazada`) | Cancelar y guardar quién canceló (`cancelled_by`) | Decisión del equipo del 2026-12-03: el artista distingue a simple vista un rechazo de una cancelación suya, y el motivo solo tiene sentido en un rechazo. |
 | Solicitud en la misma tabla | Tabla `session_requests` aparte | Una solicitud es una sesión en otro estado y comparte todos los atributos. |
 
 **Migración.** `create_studio_sessions_table` en `TS-33` (HU-22, S6). La exclusión se crea con `DB::statement` dentro de la migración, porque el Schema Builder de Laravel no la expresa.
