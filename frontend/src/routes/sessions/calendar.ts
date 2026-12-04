@@ -128,7 +128,7 @@ export const stateKey = (display: Display | 'ocupado') => display.replace(' ', '
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** Solo las solicitudes pendientes llevan etiqueta: la confirmada y la cancelada ya se distinguen. */
+/** La confirmada y la cancelada se distinguen sin etiqueta; las demás la llevan. */
 export const tagOf = (display: Display) =>
   display === 'confirmada' || display === 'cancelada' ? null : capitalize(display)
 
@@ -138,6 +138,7 @@ export const LEGEND: Display[] = [
   'horario ocupado',
   'sin confirmar',
   'cancelada',
+  'rechazada',
 ]
 
 export const timeRange = (slot: Slot) =>

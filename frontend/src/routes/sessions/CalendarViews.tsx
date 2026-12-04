@@ -34,6 +34,7 @@ const STATE_CLASS: Record<string, string> = {
   'horario-ocupado': 'border-destructive bg-background',
   'sin-confirmar': 'border-primary bg-background opacity-60',
   cancelada: 'border-[#2e2e2e] bg-muted opacity-50',
+  rechazada: 'border-destructive bg-muted opacity-60',
   ocupado: BUSY_CLASS,
 }
 
@@ -60,7 +61,7 @@ function SessionCard({ session, display, onOpen, compact, className, style }: Ca
       className={cn(
         'flex w-full flex-col overflow-hidden rounded-[4px] border px-2 py-1 text-left text-xs hover:brightness-125',
         STATE_CLASS[key],
-        display === 'cancelada' && 'line-through',
+        (display === 'cancelada' || display === 'rechazada') && 'line-through',
         className,
       )}
     >
@@ -79,7 +80,9 @@ function SessionCard({ session, display, onOpen, compact, className, style }: Ca
               <span
                 className={cn(
                   'font-semibold',
-                  display === 'horario ocupado' ? 'text-destructive' : 'text-accent-foreground',
+                  display === 'horario ocupado' || display === 'rechazada'
+                    ? 'text-destructive'
+                    : 'text-accent-foreground',
                 )}
               >{`${tag} · `}</span>
             )}
