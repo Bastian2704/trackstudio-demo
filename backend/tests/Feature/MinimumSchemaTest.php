@@ -809,6 +809,9 @@ it('crea studio_sessions con el contrato exacto aprobado', function () {
         ['column_name' => 'cancelled_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'YES', 'character_maximum_length' => null],
         ['column_name' => 'created_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
         ['column_name' => 'updated_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        // Enmienda del rechazo (HU-23 backend §3.10): columnas añadidas al final por una migración aditiva.
+        ['column_name' => 'rejected_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'rejection_reason', 'data_type' => 'text', 'is_nullable' => 'YES', 'character_maximum_length' => null],
     ]);
 
     // ERD §3.8: el estado no tiene default; quien inserta decide si es confirmada o solicitada.
@@ -837,10 +840,12 @@ it('protege relaciones, checks, índices y exclusión de studio_sessions', funct
     $checks = collect(restriccionesPostgresql('studio_sessions', 'c'));
     $check = fn (string $condicion): ?string => $checks->first(fn (string $definicion): bool => str_contains($definicion, $condicion));
 
-    expect($checks)->toHaveCount(3)
+    expect($checks)->toHaveCount(5)
         ->and($check('ends_at > starts_at'))->toBeString()
-        ->and($check("'solicitada'"))->toBeString()->toContain("'confirmada'")->toContain("'cancelada'")
-        ->and($check('cancelled_at IS NOT NULL'))->toBeString()->toContain("'cancelada'");
+        ->and($check("'solicitada'"))->toBeString()->toContain("'confirmada'")->toContain("'cancelada'")->toContain("'rechazada'")
+        ->and($check('cancelled_at IS NOT NULL'))->toBeString()->toContain("'cancelada'")
+        ->and($check('rejected_at IS NOT NULL'))->toBeString()->toContain("'rechazada'")
+        ->and($check('rejection_reason IS NULL'))->toBeString()->toContain("'rechazada'");
 
     // Exclusión: rango semiabierto, solo entre confirmadas y sin una segunda dimensión (un único estudio).
     $exclusiones = collect(DB::select(
