@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { useRoles } from '@/hooks/useRole'
 import type { ApiErrorBody } from '@/lib/api'
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
@@ -42,6 +44,7 @@ import {
   cancelSession,
   confirmSession,
   fetchSessions,
+  rejectSession,
   type SessionStatus,
   type StudioSession,
 } from './sessionApi'
@@ -52,6 +55,7 @@ const STATUS_LABELS: Record<SessionStatus, string> = {
   confirmada: 'Confirmada',
   solicitada: 'Solicitada',
   cancelada: 'Cancelada',
+  rechazada: 'Rechazada',
 }
 
 // El artista solo cancela con esta antelación; el servidor aplica la misma regla.
@@ -94,7 +98,7 @@ function cancelTexts(session: StudioSession, artist: boolean) {
       }
     : {
         title: '¿Rechazar esta solicitud?',
-        description: 'La solicitud quedará en el historial como cancelada.',
+        description: 'El artista la verá como rechazada y podrá pedir otro horario.',
         action: 'Sí, rechazar',
         done: 'Solicitud rechazada.',
       }
@@ -120,6 +124,7 @@ export default function SessionCalendarPage() {
 
   const [open, setOpen] = useState<Open>(null)
   const [notice, setNotice] = useState<Notice>(null)
+  const [reason, setReason] = useState('')
 
   const query = useQuery({
     queryKey: ['studio-sessions', range.from, range.to],
@@ -141,6 +146,19 @@ export default function SessionCalendarPage() {
         text:
           validationMessage(error, ['status', 'starts_at']) ??
           'No se pudo cancelar la sesión. Inténtalo de nuevo.',
+      }),
+    onSettled: settle,
+  })
+
+  const rejectMutation = useMutation({
+    mutationFn: (session: StudioSession) => rejectSession(session.id, reason.trim() || null),
+    onSuccess: () => setNotice({ kind: 'status', text: 'Solicitud rechazada.' }),
+    onError: (error) =>
+      setNotice({
+        kind: 'error',
+        text:
+          validationMessage(error, ['status', 'reason']) ??
+          'No se pudo rechazar la solicitud. Inténtalo de nuevo.',
       }),
     onSettled: settle,
   })
@@ -173,7 +191,7 @@ export default function SessionCalendarPage() {
   const detail = (session: StudioSession) => {
     const display = displayOf(session, blockers, now)
     const startsIn = Date.parse(session.starts_at) - now
-    const active = session.status !== 'cancelada'
+    const active = session.status !== 'cancelada' && session.status !== 'rechazada'
     const conflict = display === 'horario ocupado' ? conflictOf(session, blockers) : undefined
 
     if (artist) {
@@ -224,6 +242,9 @@ export default function SessionCalendarPage() {
 
   const current = selected ? detail(selected) : null
   const confirmTexts = selected ? cancelTexts(selected, artist) : null
+  // El productor no cancela solicitudes: las rechaza, con motivo opcional.
+  const rejecting = !artist && selected?.status === 'solicitada'
+  const closing = cancelMutation.isPending || rejectMutation.isPending
 
   return (
     <div className="space-y-6">
@@ -324,6 +345,9 @@ export default function SessionCalendarPage() {
                       ? 'Sin confirmar'
                       : STATUS_LABELS[selected.status],
                   ],
+                  ...(selected.rejection_reason
+                    ? [['Motivo del rechazo', selected.rejection_reason]]
+                    : []),
                   [
                     'Registrada por',
                     selected.creator.role === 'productor' ? 'Productor' : selected.creator.name,
@@ -332,7 +356,13 @@ export default function SessionCalendarPage() {
                 ].map(([label, value]) => (
                   <div key={label} className="contents">
                     <dt className="text-muted-foreground">{label}</dt>
-                    <dd className={cn('break-words', label === 'Notas' && 'whitespace-pre-wrap')}>
+                    <dd
+                      className={cn(
+                        'break-words',
+                        (label === 'Notas' || label === 'Motivo del rechazo') &&
+                          'whitespace-pre-wrap',
+                      )}
+                    >
                       {value}
                     </dd>
                   </div>
@@ -344,7 +374,10 @@ export default function SessionCalendarPage() {
                   {current.cancel && (
                     <Button
                       variant="outline"
-                      onClick={() => setOpen({ kind: 'cancelar', session: selected })}
+                      onClick={() => {
+                        setReason('')
+                        setOpen({ kind: 'cancelar', session: selected })
+                      }}
                     >
                       {current.cancel}
                     </Button>
@@ -385,7 +418,7 @@ export default function SessionCalendarPage() {
               <AlertDialog
                 open={open.kind === 'cancelar'}
                 onOpenChange={(isOpen) => {
-                  if (!isOpen && !cancelMutation.isPending) {
+                  if (!isOpen && !closing) {
                     setOpen({ kind: 'detalle', session: selected })
                   }
                 }}
@@ -395,14 +428,29 @@ export default function SessionCalendarPage() {
                     <AlertDialogTitle>{confirmTexts.title}</AlertDialogTitle>
                     <AlertDialogDescription>{confirmTexts.description}</AlertDialogDescription>
                   </AlertDialogHeader>
+                  {rejecting && (
+                    <div className="space-y-2">
+                      <Label htmlFor="rejection-reason">Motivo (opcional)</Label>
+                      <Textarea
+                        id="rejection-reason"
+                        className="bg-muted"
+                        maxLength={500}
+                        disabled={closing}
+                        value={reason}
+                        onChange={(event) => setReason(event.target.value)}
+                      />
+                    </div>
+                  )}
                   <AlertDialogFooter>
-                    <AlertDialogCancel disabled={cancelMutation.isPending}>
-                      Volver
-                    </AlertDialogCancel>
+                    <AlertDialogCancel disabled={closing}>Volver</AlertDialogCancel>
                     <AlertDialogAction
                       variant="destructive"
-                      disabled={cancelMutation.isPending}
-                      onClick={() => cancelMutation.mutate(selected)}
+                      disabled={closing}
+                      onClick={() =>
+                        rejecting
+                          ? rejectMutation.mutate(selected)
+                          : cancelMutation.mutate(selected)
+                      }
                     >
                       {confirmTexts.action}
                     </AlertDialogAction>

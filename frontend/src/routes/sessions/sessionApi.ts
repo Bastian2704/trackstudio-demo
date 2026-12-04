@@ -1,6 +1,6 @@
 import { api } from '@/lib/api'
 
-export type SessionStatus = 'confirmada' | 'solicitada' | 'cancelada'
+export type SessionStatus = 'confirmada' | 'solicitada' | 'cancelada' | 'rechazada'
 
 export interface StudioSession {
   id: string
@@ -13,6 +13,8 @@ export interface StudioSession {
   created_by: string
   creator: { role: 'productor' | 'artista'; name: string | null }
   cancelled_at: string | null
+  rejected_at: string | null
+  rejection_reason: string | null
   created_at: string
   updated_at: string
 }
@@ -60,6 +62,11 @@ export async function updateSession(id: string, input: SessionInput): Promise<St
 
 export async function cancelSession(id: string): Promise<StudioSession> {
   const res = await api.post<{ data: StudioSession }>(`${URL}/${id}/cancel`)
+  return res.data.data
+}
+
+export async function rejectSession(id: string, reason: string | null): Promise<StudioSession> {
+  const res = await api.post<{ data: StudioSession }>(`${URL}/${id}/reject`, { reason })
   return res.data.data
 }
 

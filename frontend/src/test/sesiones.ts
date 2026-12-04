@@ -53,6 +53,8 @@ export function sesion(n: number, cambios: Partial<StudioSession> = {}): StudioS
     created_by: '9d3a0000-0000-4000-8000-000000000001',
     creator: { role: 'productor', name: null },
     cancelled_at: null,
+    rejected_at: null,
+    rejection_reason: null,
     created_at: '2026-12-02T15:00:00+00:00',
     updated_at: '2026-12-02T15:00:00+00:00',
     ...cambios,
