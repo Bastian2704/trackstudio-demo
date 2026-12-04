@@ -26,7 +26,7 @@ import {
 } from '@/test/sesiones'
 
 /*
- * TS-34 (HU-23) — spec frontend HU-23 §4, tests 1 a 11, 20 y 23 (artista).
+ * TS-34 (HU-23) — spec frontend HU-23 §4, tests 1 a 11, 20, 23 y 27 (artista).
  *
  * Contrato: spec backend HU-23 §3.3 (`busy`), §3.4 (solicitud), §3.5
  * (edición) y §3.6 (cancelación con 36 h). El claim y el correo del pie se
@@ -301,6 +301,7 @@ describe('SessionCalendarPage (artista) — leyenda (§3.9)', () => {
       ['Horario ocupado', 'horario-ocupado'],
       ['Sin confirmar', 'sin-confirmar'],
       ['Cancelada', 'cancelada'],
+      ['Rechazada', 'rechazada'],
       ['Ocupado', 'ocupado'],
     ])
   })
@@ -472,4 +473,38 @@ describe('SessionCalendarPage (artista) — cancelación', () => {
       expect(acciones(detalle)).toEqual([])
     },
   )
+})
+
+describe('SessionCalendarPage (artista) — solicitud rechazada (§3.10)', () => {
+  it.each([
+    { caso: 'con motivo', motivo: 'Ese día no hay ingeniero.' },
+    { caso: 'sin motivo', motivo: null },
+  ])('el artista ve su solicitud rechazada y el motivo: $caso', async ({ motivo }) => {
+    simularSesiones({
+      sesiones: [
+        solicitud(1, {
+          status: 'rechazada',
+          rejected_at: '2026-12-02T16:00:00+00:00',
+          rejection_reason: motivo,
+        }),
+      ],
+    })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const tarjeta = await screen.findByRole('button', { name: `${TARJETA} (rechazada)` })
+    expect(tarjeta.getAttribute('data-estado')).toBe('rechazada')
+    expect(tarjeta.textContent).toContain('Rechazada · Luna Rivera')
+
+    const detalle = await abrirDetalle(user, `${TARJETA} (rechazada)`)
+
+    expect(within(detalle).getByText('Rechazada')).toBeTruthy()
+    if (motivo) {
+      expect(within(detalle).getByText('Motivo del rechazo')).toBeTruthy()
+      expect(within(detalle).getByText(motivo)).toBeTruthy()
+    } else {
+      expect(within(detalle).queryByText('Motivo del rechazo')).toBeNull()
+    }
+    expect(acciones(detalle)).toEqual([])
+    expect(within(detalle).queryByText(new RegExp(PIE_36_H))).toBeNull()
+  })
 })
