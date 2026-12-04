@@ -159,30 +159,43 @@ export interface DayPiece<T extends Slot> {
 /**
  * Las piezas de cada franja dentro de un día de Ecuador, recortadas a ese día
  * (una franja de madrugada aparece en los dos). Las que se cruzan se reparten
- * en carriles para que todas se vean.
+ * en carriles para que todas se vean. Espera las franjas ordenadas por inicio.
  */
 export function piecesOfDay<T extends Slot>(items: T[], day: string): DayPiece<T>[] {
   const dayStart = Date.parse(startOfEcuadorDay(day))
   const dayEnd = dayStart + DAY_MS
-  const laneEnds: number[] = []
+  const pieces: DayPiece<T>[] = []
+  // Un grupo son las piezas que se cruzan, directamente o encadenadas; cada grupo
+  // reparte su propio ancho, así una tarjeta sola no se encoge por otras del día.
+  let group: DayPiece<T>[] = []
+  let laneEnds: number[] = []
+  let groupEnd = -Infinity
+  const closeGroup = () => group.forEach((piece) => (piece.lanes = laneEnds.length))
 
-  // Límite: todas las piezas del día comparten el número de carriles, aunque
-  // solo dos se crucen; basta mientras los cruces sean raros.
-  const pieces = items.flatMap((item) => {
+  for (const item of items) {
     const start = Math.max(Date.parse(item.starts_at), dayStart)
     const end = Math.min(Date.parse(item.ends_at), dayEnd)
-    if (end <= start) return []
+    if (end <= start) continue
+    if (start >= groupEnd) {
+      closeGroup()
+      group = []
+      laneEnds = []
+    }
     let lane = laneEnds.findIndex((laneEnd) => laneEnd <= start)
     if (lane === -1) lane = laneEnds.length
     laneEnds[lane] = end
-    return [{ item, start, end, lane }]
-  })
+    groupEnd = Math.max(groupEnd, end)
+    const piece = {
+      item,
+      top: ((start - dayStart) / DAY_MS) * 100,
+      height: ((end - start) / DAY_MS) * 100,
+      lane,
+      lanes: 0,
+    }
+    group.push(piece)
+    pieces.push(piece)
+  }
+  closeGroup()
 
-  return pieces.map(({ item, start, end, lane }) => ({
-    item,
-    top: ((start - dayStart) / DAY_MS) * 100,
-    height: ((end - start) / DAY_MS) * 100,
-    lane,
-    lanes: laneEnds.length,
-  }))
+  return pieces
 }

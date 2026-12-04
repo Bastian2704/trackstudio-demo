@@ -25,7 +25,8 @@ import {
 
 /*
  * TS-33 (HU-22) — spec frontend HU-22 §4, tests 1 a 25, 28 y 29.
- * TS-34 (HU-23) — spec frontend HU-23 §4, tests 12 a 15, 18, 19, 21 y 22 (productor);
+ * TS-34 (HU-23) — spec frontend HU-23 §4, tests 12 a 15, 18, 19, 21 y 22 (productor),
+ * y el #8b de HU-22 (carriles por grupo);
  * los del artista están en SessionCalendarArtist.test.tsx.
  *
  * Contrato de /api/v1/studio-sessions: spec backend HU-22 §3.5-§3.8, §3.10 y
@@ -416,6 +417,25 @@ describe('SessionCalendarPage — calendario', () => {
     // Se reparten la columna para que las dos se puedan pulsar.
     expect([cancelada.style.width, nueva.style.width]).toEqual(['50%', '50%'])
     expect(cancelada.style.left).not.toBe(nueva.style.left)
+  })
+
+  it('una tarjeta que no se cruza ocupa todo el ancho', async () => {
+    simularSesiones(
+      conSesiones(
+        sesion(1, { status: 'cancelada', cancelled_at: '2026-12-02T16:00:00+00:00' }),
+        sesion(2, deProduccion(MAREAS)),
+        sesion(3, { starts_at: '2026-12-10T23:00:00+00:00', ends_at: '2026-12-11T01:00:00+00:00' }),
+      ),
+    )
+    renderCalendario('/sesiones?vista=dia&fecha=2026-12-10')
+
+    const sola = await screen.findByRole('button', {
+      name: '18:00–20:00 Álbum Raíces · Luna Rivera',
+    })
+    const nueva = screen.getByRole('button', { name: '14:00–16:00 EP Mareas · Sol Vega' })
+
+    expect([sola.style.width, sola.style.left]).toEqual(['100%', '0%'])
+    expect(nueva.style.width).toBe('50%')
   })
 
   it('avisa si el periodo no tiene sesiones', async () => {
