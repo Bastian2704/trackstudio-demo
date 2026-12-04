@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 use App\Models\Production;
+use App\Models\StudioSession;
+use App\Services\StudioSessionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 uses(RefreshDatabase::class);
 
@@ -15,7 +18,7 @@ uses(RefreshDatabase::class);
 | TS-34 — Rechazar una solicitud: POST /api/v1/studio-sessions/{session}/reject
 |--------------------------------------------------------------------------
 |
-| Spec: docs/specs/backend/HU-23.md §3.10 y §4 (#26–#32), enmienda del
+| Spec: docs/specs/backend/HU-23.md §3.10 y §4 (#26–#32 y #38), enmienda del
 | 2026-12-03. Solo el productor rechaza, solo una `solicitada`, con motivo
 | opcional; la franja rechazada queda libre para volver a pedirla.
 |
@@ -181,4 +184,16 @@ it('el artista ve su solicitud rechazada con el motivo', function () {
         ->assertJsonPath('data.0.status', 'rechazada')
         ->assertJsonPath('data.0.rejection_reason', 'Ese día no hay ingeniero.')
         ->assertJsonPath('busy', []);
+});
+
+// Carrera: el modelo se leyó en `solicitada` y otra petición la confirmó antes de rechazarla.
+it('no rechaza una solicitud que otra petición ya confirmó', function () {
+    [, $id] = solicitudPorRechazar();
+    $leida = StudioSession::query()->findOrFail($id);
+    app(StudioSessionService::class)->confirmSession(StudioSession::query()->findOrFail($id));
+    $antes = filaRechazable($id);
+
+    expect(fn () => app(StudioSessionService::class)->rejectSession($leida, 'Motivo.'))
+        ->toThrow(ValidationException::class, 'Solo se puede rechazar una solicitud.');
+    expect(filaRechazable($id))->toEqual($antes);
 });

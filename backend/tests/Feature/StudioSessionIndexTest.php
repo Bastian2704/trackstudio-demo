@@ -261,6 +261,7 @@ it('el artista ve como ocupadas solo las confirmadas ajenas', function () {
     crearSesion($ajena, '2026-12-08T14:00:00-05:00', '2026-12-08T16:00:00-05:00');
     crearSesion($ajena, '2026-12-09T14:00:00-05:00', '2026-12-09T16:00:00-05:00', 'solicitada');
     crearSesion($ajena, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'cancelada');
+    crearSesion($ajena, '2026-12-11T14:00:00-05:00', '2026-12-11T16:00:00-05:00', 'rechazada');
     // Fuera del rango por sus bordes: termina justo en `from` o empieza justo en `to`.
     crearSesion($ajena, '2026-12-06T22:00:00-05:00', '2026-12-07T00:00:00-05:00');
     crearSesion($ajena, '2026-12-14T00:00:00-05:00', '2026-12-14T02:00:00-05:00');
