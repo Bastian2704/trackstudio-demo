@@ -33,6 +33,7 @@ Backend: 1123 tests (1120 passed y 3 skipped); Pint y PHPStan limpios. Frontend:
 3. **El motivo del rechazo es opcional** (hasta 500 caracteres) y lo ven los dos roles.
 4. **Volver a pedir una franja rechazada está permitido:** una `rechazada` no ocupa el calendario.
 5. **El productor no cancela solicitudes: las rechaza** (propuesta del agente aceptada con la enmienda). `cancelada` y `rechazada` son estados finales.
+6. **El responsive del calendario va en una Task nueva, `TS-103`**, y no en `TS-34`, que queda como está. En el teléfono **se mantiene la vista Semana**; falta decidir cómo (§9).
 
 ## 4. Trampas y hallazgos
 
@@ -60,8 +61,26 @@ Backend: 1123 tests (1120 passed y 3 skipped); Pint y PHPStan limpios. Frontend:
 
 1. **Equipo:** probar con dos artistas: dos solicitudes a la misma hora (carriles al 50 % solo entre ellas), rechazar con y sin motivo y volver a pedir la misma franja.
 2. **Agente, C3 (`ts-23.08`):** las mutaciones de v60 §7 más estas: quitar el `CHECK` de `rejected_at`; dejar que el productor cancele una `solicitada`; contar las `rechazada` en el solape; quitar `max:500`; no recortar el motivo en el cliente; tratar `rechazada` como activa en el detalle; volver a contar carriles por día; quitar `data-estado` de los bloques.
-3. **Después:** integración (`ts-23.09`): PR a `develop` con CI verde y prueba en staging (ensayo del gate el 2026-12-10).
+3. **Responsive → `TS-103`** (Task nueva, fuera de `TS-34`). Ver §9.
+4. **Después:** integración (`ts-23.09`): PR a `develop` con CI verde y prueba en staging (ensayo del gate el 2026-12-10).
 
 ## 8. Cómo retomar el entorno
 
 Igual que en v60 §8, más `./vendor/bin/sail artisan migrate` en el backend.
+
+## 9. Revisión de responsive (para `TS-103`)
+
+Medida montando `SessionCalendarPage` dentro de `AppShell`, con la API simulada en el borde de axios, en el `chrome-headless-shell` de la caché de Playwright (`~/.cache/ms-playwright/chromium_headless_shell-1248`). Brave headless no baja de ~485 px y las MCP de navegador buscan Chrome en `/opt/google/chrome`, que no está instalado. El arnés fue temporal y se borró.
+
+| Ancho | Resultado |
+| --- | --- |
+| 320 px | `scrollWidth` 373: se salen el menú y «Nueva sesión». |
+| 360 px | `scrollWidth` 373: se sale el menú. Es el caso de la captura del equipo. |
+| 393 px | Sin desborde, pero el Mes y la Semana no se leen («16…», columnas de ~38 px). La vista Día se ve bien. |
+| 768 px | La barra lateral de 256 px deja ~450 px para 7 días: tarjetas como «1.» o «S». |
+
+- **Causa del scroll horizontal:** el encabezado de `AppShell` (`px-8`, `gap-6`, «Track Studio» sin salto de línea, «Cerrar sesión» y el menú) mide como mínimo 373 px. No es del calendario: afecta a toda la app.
+- **Referencias:** Apple Calendar (mes con puntos y la lista del día elegido debajo; semana solo en horizontal), Google Calendar (agenda por defecto, 3 días, mes con barras) y Outlook (agenda, día, 3 días y mes con agenda).
+- **Decidido por el equipo:** Task aparte y **mantener la vista Semana en el teléfono**. Opciones para elegir en `TS-103`: rejilla de 7 días con scroll horizontal interno y la columna de horas fija; tira de 7 días para elegir el día con su rejilla debajo; o columnas compactas solo con bloques de color.
+- **Posible decisión para `TS-103`:** mostrar la barra lateral desde `lg` (1024 px) en lugar de `md`.
+- **Propuestas abiertas:** encabezado compacto (`px-4`, «Cerrar sesión» solo con icono), mes con puntos y lista del día, cabeceras de una letra y título más pequeño. Falta medir el detalle y el formulario en el teléfono.
