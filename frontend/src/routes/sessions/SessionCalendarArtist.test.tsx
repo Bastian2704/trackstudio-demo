@@ -26,7 +26,7 @@ import {
 } from '@/test/sesiones'
 
 /*
- * TS-34 (HU-23) — spec frontend HU-23 §4, tests 1 a 11 y 20 (artista).
+ * TS-34 (HU-23) — spec frontend HU-23 §4, tests 1 a 11, 20 y 23 (artista).
  *
  * Contrato: spec backend HU-23 §3.3 (`busy`), §3.4 (solicitud), §3.5
  * (edición) y §3.6 (cancelación con 36 h). El claim y el correo del pie se
@@ -277,6 +277,32 @@ describe('SessionCalendarPage (artista) — calendario', () => {
       await waitFor(() => expect(rangos(peticiones)).toHaveLength(1))
       expect(screen.queryByText('No hay sesiones en este periodo.')).toBeNull()
     }
+  })
+})
+
+describe('SessionCalendarPage (artista) — leyenda (§3.9)', () => {
+  it('muestra la leyenda con «Ocupado» y marca los bloques', async () => {
+    simularSesiones({ busy: [OCUPADO_14_16] })
+    renderCalendario('/sesiones?vista=semana&fecha=2026-12-09')
+
+    const bloque = await screen.findByRole('note', { name: 'Ocupado 14:00–16:00' })
+    const items = within(screen.getByRole('list', { name: 'Leyenda' }))
+      .getAllByRole('listitem')
+      .map((item) => {
+        const muestra = item.querySelector('[data-estado]')
+        expect(muestra?.getAttribute('aria-hidden')).toBe('true')
+        return [item.textContent?.trim(), muestra?.getAttribute('data-estado')]
+      })
+
+    expect(bloque.getAttribute('data-estado')).toBe('ocupado')
+    expect(items).toEqual([
+      ['Confirmada', 'confirmada'],
+      ['Solicitada', 'solicitada'],
+      ['Horario ocupado', 'horario-ocupado'],
+      ['Sin confirmar', 'sin-confirmar'],
+      ['Cancelada', 'cancelada'],
+      ['Ocupado', 'ocupado'],
+    ])
   })
 })
 

@@ -25,7 +25,7 @@ import {
 
 /*
  * TS-33 (HU-22) — spec frontend HU-22 §4, tests 1 a 25, 28 y 29.
- * TS-34 (HU-23) — spec frontend HU-23 §4, tests 12 a 15, 18 y 19 (productor);
+ * TS-34 (HU-23) — spec frontend HU-23 §4, tests 12 a 15, 18, 19, 21 y 22 (productor);
  * los del artista están en SessionCalendarArtist.test.tsx.
  *
  * Contrato de /api/v1/studio-sessions: spec backend HU-22 §3.5-§3.8, §3.10 y
@@ -1157,4 +1157,109 @@ describe('SessionCalendarPage — solicitudes del artista', () => {
       expect(within(detalle).getByRole('button', { name: 'Confirmar solicitud' })).toBeTruthy()
     },
   )
+})
+
+/*
+ * TS-34 (HU-23) — estados de las tarjetas y leyenda (spec frontend HU-23 §3.9,
+ * tests 21 y 22). El fondo opaco no se prueba: jsdom no calcula estilos.
+ */
+const LEYENDA_PRODUCTOR = [
+  ['Confirmada', 'confirmada'],
+  ['Solicitada', 'solicitada'],
+  ['Horario ocupado', 'horario-ocupado'],
+  ['Sin confirmar', 'sin-confirmar'],
+  ['Cancelada', 'cancelada'],
+]
+
+/** Texto y `data-estado` de cada elemento de la leyenda, con su muestra oculta. */
+function leyenda() {
+  return within(screen.getByRole('list', { name: 'Leyenda' }))
+    .getAllByRole('listitem')
+    .map((item) => {
+      const muestra = item.querySelector('[data-estado]')
+      expect(muestra?.getAttribute('aria-hidden')).toBe('true')
+      return [item.textContent?.trim(), muestra?.getAttribute('data-estado')]
+    })
+}
+
+const CASOS_DE_ESTADO = [
+  {
+    caso: 'confirmada',
+    sesiones: [sesion(1)],
+    fecha: '2026-12-10',
+    tarjeta: TARJETA,
+    estado: 'confirmada',
+    etiqueta: null,
+  },
+  {
+    caso: 'solicitada',
+    sesiones: [solicitud(1)],
+    fecha: '2026-12-10',
+    tarjeta: `${TARJETA} (solicitada)`,
+    estado: 'solicitada',
+    etiqueta: 'Solicitada · Luna Rivera',
+  },
+  {
+    caso: 'horario ocupado',
+    sesiones: [
+      sesion(1),
+      solicitud(2, {
+        ...deProduccion(MAREAS),
+        starts_at: '2026-12-10T20:00:00+00:00',
+        ends_at: '2026-12-10T22:00:00+00:00',
+      }),
+    ],
+    fecha: '2026-12-10',
+    tarjeta: '15:00–17:00 EP Mareas · Sol Vega (horario ocupado)',
+    estado: 'horario-ocupado',
+    etiqueta: 'Horario ocupado · Sol Vega',
+  },
+  {
+    caso: 'sin confirmar',
+    sesiones: [solicitud(1, VENCIDA)],
+    fecha: '2026-12-01',
+    tarjeta: `${TARJETA} (sin confirmar)`,
+    estado: 'sin-confirmar',
+    etiqueta: 'Sin confirmar · Luna Rivera',
+  },
+  {
+    caso: 'cancelada',
+    sesiones: [sesion(1, { status: 'cancelada', cancelled_at: '2026-12-02T16:00:00+00:00' })],
+    fecha: '2026-12-10',
+    tarjeta: `${TARJETA} (cancelada)`,
+    estado: 'cancelada',
+    etiqueta: null,
+  },
+]
+
+describe('SessionCalendarPage — estados y leyenda', () => {
+  it.each(
+    CASOS_DE_ESTADO.flatMap((c) => (['mes', 'dia'] as const).map((vista) => ({ ...c, vista }))),
+  )(
+    'marca el estado de cada tarjeta y lo dice a simple vista: $caso en $vista',
+    async ({ sesiones, fecha, tarjeta, estado, etiqueta, vista }) => {
+      fijarReloj()
+      simularSesiones(conSesiones(...sesiones))
+      renderCalendario(`/sesiones?vista=${vista}&fecha=${fecha}`)
+
+      const laTarjeta = await screen.findByRole('button', { name: tarjeta })
+
+      expect(laTarjeta.getAttribute('data-estado')).toBe(estado)
+      expect(laTarjeta.hasAttribute('data-state')).toBe(false)
+      if (etiqueta) {
+        expect(laTarjeta.textContent).toContain(etiqueta)
+      } else {
+        expect(laTarjeta.textContent).not.toMatch(/Solicitada|Horario ocupado|Sin confirmar/)
+      }
+    },
+  )
+
+  it('muestra la leyenda de estados', async () => {
+    simularSesiones()
+    renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    await screen.findByRole('list', { name: 'Leyenda' })
+
+    expect(leyenda()).toEqual(LEYENDA_PRODUCTOR)
+  })
 })
