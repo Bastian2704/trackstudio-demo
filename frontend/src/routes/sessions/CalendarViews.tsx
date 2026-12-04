@@ -3,12 +3,18 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import {
+  capitalize,
   dayNumber,
   fullDay,
   HOURS,
+  LEGEND,
   piecesOfDay,
+  sessionLabel,
   shortWeekday,
+  stateKey,
+  tagOf,
   timeRange,
+  type Display,
   type View,
 } from './calendar'
 import type { BusySlot, StudioSession } from './sessionApi'
@@ -17,9 +23,23 @@ const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado
 const HOUR_PX = 48
 const SCROLL_TO_HOUR = 8
 
+// Todos los fondos son opacos: uno translúcido deja pasar las líneas de la rejilla
+// y la franja parece acabar en la primera hora.
+const BUSY_CLASS =
+  'border-dashed border-[#2e2e2e] bg-background [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.05)_6px_12px)]'
+
+const STATE_CLASS: Record<string, string> = {
+  confirmada: 'border-primary bg-[color-mix(in_srgb,var(--primary)_25%,var(--background))]',
+  solicitada: 'border-primary bg-background',
+  'horario-ocupado': 'border-destructive bg-background',
+  'sin-confirmar': 'border-primary bg-background opacity-60',
+  cancelada: 'border-[#2e2e2e] bg-muted opacity-50',
+  ocupado: BUSY_CLASS,
+}
+
 interface CardProps {
   session: StudioSession
-  label: string
+  display: Display
   onOpen: (session: StudioSession) => void
   /** Una sola línea, para sesiones cortas en semana y día. */
   compact?: boolean
@@ -27,17 +47,20 @@ interface CardProps {
   style?: CSSProperties
 }
 
-function SessionCard({ session, label, onOpen, compact, className, style }: CardProps) {
-  const cancelled = session.status === 'cancelada'
+function SessionCard({ session, display, onOpen, compact, className, style }: CardProps) {
+  const key = stateKey(display)
+  const tag = tagOf(display)
   return (
     <button
       type="button"
-      aria-label={label}
+      aria-label={sessionLabel(session, display)}
+      data-estado={key}
       onClick={() => onOpen(session)}
       style={style}
       className={cn(
-        'flex w-full flex-col overflow-hidden rounded-[4px] border border-[#2e2e2e] bg-muted px-2 py-1 text-left text-xs hover:bg-accent',
-        cancelled && 'line-through opacity-50',
+        'flex w-full flex-col overflow-hidden rounded-[4px] border px-2 py-1 text-left text-xs hover:brightness-125',
+        STATE_CLASS[key],
+        display === 'cancelada' && 'line-through',
         className,
       )}
     >
@@ -52,6 +75,14 @@ function SessionCard({ session, label, onOpen, compact, className, style }: Card
             {`${ecuadorTime(session.starts_at)} ${session.production.name}`}
           </span>
           <span className="block truncate text-muted-foreground">
+            {tag && (
+              <span
+                className={cn(
+                  'font-semibold',
+                  display === 'horario ocupado' ? 'text-destructive' : 'text-accent-foreground',
+                )}
+              >{`${tag} · `}</span>
+            )}
             {session.production.artist.name}
           </span>
         </>
@@ -75,9 +106,11 @@ function BusyBlock({ slot, layout, className, style }: BusyProps) {
     <div
       role="note"
       aria-label={`Ocupado ${range}`}
+      data-estado="ocupado"
       style={style}
       className={cn(
-        'flex w-full flex-col overflow-hidden rounded-[4px] border border-dashed border-[#2e2e2e] px-2 py-1 text-xs text-muted-foreground',
+        'flex w-full flex-col overflow-hidden rounded-[4px] border px-2 py-1 text-xs text-muted-foreground',
+        BUSY_CLASS,
         className,
       )}
     >
@@ -107,8 +140,8 @@ interface ViewProps {
   days: string[]
   sessions: StudioSession[]
   busy: BusySlot[]
-  /** Nombre accesible de cada tarjeta, con su estado visible. */
-  labelOf: (session: StudioSession) => string
+  /** El estado que muestra cada tarjeta: puede haber vencido o chocar con otra sesión. */
+  stateOf: (session: StudioSession) => Display
   /** «Nueva sesión» o «Solicitar sesión», según quién crea. */
   createLabel: string
   onOpen: (session: StudioSession) => void
@@ -117,6 +150,30 @@ interface ViewProps {
 }
 
 const SLOT_CLASS = 'absolute cursor-pointer hover:bg-accent/40'
+
+export function Legend({ withBusy }: { withBusy: boolean }) {
+  const items = withBusy ? [...LEGEND, 'ocupado' as const] : LEGEND
+  return (
+    <ul
+      aria-label="Leyenda"
+      className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+    >
+      {items.map((display) => {
+        const key = stateKey(display)
+        return (
+          <li key={key} className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              data-estado={key}
+              className={cn('size-3 rounded-[2px] border', STATE_CLASS[key])}
+            />
+            {capitalize(display)}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 export default function CalendarView(props: ViewProps) {
   return props.view === 'mes' ? <MonthView {...props} /> : <TimeGrid {...props} />
@@ -128,7 +185,7 @@ function MonthView({
   days,
   sessions,
   busy,
-  labelOf,
+  stateOf,
   createLabel,
   onOpen,
   onCreate,
@@ -171,7 +228,7 @@ function MonthView({
                 <SessionCard
                   key={e.id}
                   session={e}
-                  label={labelOf(e)}
+                  display={stateOf(e)}
                   onOpen={onOpen}
                   className="relative"
                 />
@@ -191,7 +248,7 @@ function TimeGrid({
   days,
   sessions,
   busy,
-  labelOf,
+  stateOf,
   createLabel,
   onOpen,
   onCreate,
@@ -261,7 +318,7 @@ function TimeGrid({
                 <SessionCard
                   key={entry.id}
                   session={entry}
-                  label={labelOf(entry)}
+                  display={stateOf(entry)}
                   onOpen={onOpen}
                   compact={compact}
                   className="absolute min-h-6"

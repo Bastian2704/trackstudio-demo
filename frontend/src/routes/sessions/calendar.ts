@@ -123,6 +123,23 @@ export function displayOf(session: StudioSession, blockers: Slot[], now: number)
   return conflictOf(session, blockers) ? 'horario ocupado' : 'solicitada'
 }
 
+/** Valor de `data-estado`: el estado visible, con guion en lugar de espacio. */
+export const stateKey = (display: Display | 'ocupado') => display.replace(' ', '-')
+
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+/** Solo las solicitudes pendientes llevan etiqueta: la confirmada y la cancelada ya se distinguen. */
+export const tagOf = (display: Display) =>
+  display === 'confirmada' || display === 'cancelada' ? null : capitalize(display)
+
+export const LEGEND: Display[] = [
+  'confirmada',
+  'solicitada',
+  'horario ocupado',
+  'sin confirmar',
+  'cancelada',
+]
+
 export const timeRange = (slot: Slot) =>
   `${ecuadorTime(slot.starts_at)}–${ecuadorTime(slot.ends_at)}`
 

@@ -31,14 +31,13 @@ import {
   parseView,
   periodTitle,
   rangeOf,
-  sessionLabel,
   shift,
   timeRange,
   visibleDays,
   VIEWS,
   type View,
 } from './calendar'
-import CalendarView from './CalendarViews'
+import CalendarView, { Legend } from './CalendarViews'
 import {
   cancelSession,
   confirmSession,
@@ -167,7 +166,7 @@ export default function SessionCalendarPage() {
   const blockers = [...sessions.filter((s) => s.status === 'confirmada'), ...busy]
   // «Ahora» es cuando llegaron los datos: el render queda puro y cada recarga lo actualiza.
   const now = query.dataUpdatedAt
-  const labelOf = (s: StudioSession) => sessionLabel(s, displayOf(s, blockers, now))
+  const stateOf = (s: StudioSession) => displayOf(s, blockers, now)
   const selected = open && open.kind !== 'nueva' ? open.session : null
 
   // Qué muestra el detalle según el rol, el estado y cuánto falta para la sesión.
@@ -284,13 +283,14 @@ export default function SessionCalendarPage() {
         <ErrorAlert>No se pudo cargar el calendario.</ErrorAlert>
       ) : (
         <>
+          <Legend withBusy={artist} />
           <CalendarView
             view={view}
             day={day}
             days={days}
             sessions={sessions}
             busy={busy}
-            labelOf={labelOf}
+            stateOf={stateOf}
             createLabel={createLabel}
             onOpen={(session) => setOpen({ kind: 'detalle', session })}
             onCreate={(d, hour) => setOpen({ kind: 'nueva', initial: formValuesAt(d, hour) })}
