@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?string $notes
  * @property string $created_by
  * @property ?CarbonImmutable $cancelled_at
+ * @property ?CarbonImmutable $rejected_at
+ * @property ?string $rejection_reason
  */
 #[Fillable([
     'production_id',
@@ -30,6 +32,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'notes',
     'created_by',
     'cancelled_at',
+    'rejected_at',
+    'rejection_reason',
 ])]
 class StudioSession extends Model
 {
@@ -46,6 +50,7 @@ class StudioSession extends Model
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
+            'rejected_at' => 'immutable_datetime',
         ];
     }
 

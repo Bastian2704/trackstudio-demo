@@ -34,6 +34,8 @@ interface SessionFormDialogProps {
   session?: StudioSession
   /** Valores con los que arranca el alta. */
   initial?: SessionFormValues
+  /** El artista no registra sesiones: las solicita al productor. */
+  request?: boolean
   onClose: () => void
   onSaved: (notice: string) => void
 }
@@ -41,10 +43,22 @@ interface SessionFormDialogProps {
 export default function SessionFormDialog({
   session,
   initial = EMPTY_FORM,
+  request = false,
   onClose,
   onSaved,
 }: SessionFormDialogProps) {
   const editing = session !== undefined
+  const texts = request
+    ? {
+        title: editing ? 'Editar solicitud' : 'Solicitar sesión',
+        submit: editing ? 'Guardar cambios' : 'Enviar solicitud',
+        saved: editing ? 'Cambios guardados.' : 'Solicitud enviada.',
+      }
+    : {
+        title: editing ? 'Editar sesión' : 'Nueva sesión',
+        submit: editing ? 'Guardar cambios' : 'Registrar',
+        saved: editing ? 'Cambios guardados.' : 'Sesión registrada.',
+      }
   const queryClient = useQueryClient()
   const [formError, setFormError] = useState<string | null>(null)
   // En el alta, la fecha de fin copia la de inicio hasta que el usuario la toca.
@@ -66,7 +80,7 @@ export default function SessionFormDialog({
         : createSession(toSessionInput(values)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['studio-sessions'] })
-      onSaved(editing ? 'Cambios guardados.' : 'Sesión registrada.')
+      onSaved(texts.saved)
     },
   })
 
@@ -99,7 +113,7 @@ export default function SessionFormDialog({
           mapped = true
         }
       }
-      // starts_at es el solape; status, editar una sesión que ya se canceló.
+      // starts_at: solape o falta de antelación; status: la sesión ya no se puede editar.
       const general = body.errors?.starts_at?.[0] ?? body.errors?.status?.[0]
       if (general) setFormError(general)
       else if (!mapped) setFormError('Revisa los datos de la sesión.')
@@ -135,7 +149,12 @@ export default function SessionFormDialog({
       }}
     >
       <DialogContent>
-        <DialogTitle>{editing ? 'Editar sesión' : 'Nueva sesión'}</DialogTitle>
+        <DialogTitle>{texts.title}</DialogTitle>
+        {request && (
+          <p className="text-sm text-muted-foreground">
+            Solicita con al menos 4 horas de antelación. El productor confirmará la sesión.
+          </p>
+        )}
         <form noValidate onSubmit={(event) => void submit(event)} className="space-y-4">
           {formError && <ErrorAlert>{formError}</ErrorAlert>}
           {productions.isError && <ErrorAlert>No se pudieron cargar las producciones.</ErrorAlert>}
@@ -227,7 +246,7 @@ export default function SessionFormDialog({
               Cerrar
             </Button>
             <Button type="submit" disabled={isSubmitting || productions.isError}>
-              {editing ? 'Guardar cambios' : 'Registrar'}
+              {texts.submit}
             </Button>
           </div>
         </form>
