@@ -163,6 +163,21 @@ it('no edita una sesión cancelada', function () {
     expect(filaDeLaSesion($id))->toEqual($antes);
 });
 
+// Enmienda del rechazo (HU-23 backend §3.5 y §3.10, #35).
+it('no edita una solicitud rechazada', function (string $rol) {
+    $production = artistaConAcceso();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'rechazada', usuarioDelToken());
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken($rol));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, ['notes' => 'Otra vez.']))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.status.0', 'No se puede editar una solicitud rechazada.');
+
+    expect(filaDeLaSesion($id))->toEqual($antes);
+})->with(['productor', 'artista']);
+
 it('no mueve la sesión a la producción de un artista inactivo', function () {
     $production = Production::factory()->create();
     $inactiva = Production::factory()->create();

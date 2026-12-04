@@ -52,6 +52,32 @@ it('el productor cancela la sesión', function () {
         ->and(CarbonImmutable::parse($fila->starts_at)->utc()->toDateTimeString())->toBe('2026-12-10 19:00:00');
 });
 
+// Enmienda del rechazo (HU-23 backend §3.6 y §3.10, #33 y #34).
+it('el productor no cancela una solicitud', function () {
+    $id = crearSesion(Production::factory()->create(), '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada');
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeCancelacion($id))
+        ->assertUnprocessable()
+        ->assertJsonPath('code', 'VALIDATION_ERROR')
+        ->assertJsonPath('errors.status.0', 'Una solicitud se rechaza, no se cancela.');
+
+    expect(DB::table('studio_sessions')->where('id', $id)->value('status'))->toBe('solicitada');
+});
+
+it('no cancela una solicitud rechazada', function (string $rol) {
+    $production = artistaConAcceso();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'rechazada', usuarioDelToken());
+    $antes = DB::table('studio_sessions')->where('id', $id)->sole();
+    impersonarToken(claimsDeToken($rol));
+
+    $this->postJson(urlDeCancelacion($id))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.status.0', 'No se puede cancelar una solicitud rechazada.');
+
+    expect(DB::table('studio_sessions')->where('id', $id)->sole())->toEqual($antes);
+})->with(['productor', 'artista']);
+
 it('libera el horario al cancelar', function () {
     $production = Production::factory()->create();
     $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
