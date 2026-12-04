@@ -1055,6 +1055,13 @@ describe('SessionCalendarPage — solicitudes del artista', () => {
       mensaje: 'Solo se puede confirmar una solicitud.',
     },
     {
+      caso: '422 errors.production_id',
+      respuesta: problema(422, 'VALIDATION_ERROR', {
+        errors: { production_id: ['El artista de la producción está inactivo.'] },
+      }),
+      mensaje: 'El artista de la producción está inactivo.',
+    },
+    {
       caso: '500',
       respuesta: problema(500, 'INTERNAL_ERROR'),
       mensaje: 'No se pudo confirmar la solicitud. Inténtalo de nuevo.',
@@ -1094,7 +1101,14 @@ describe('SessionCalendarPage — solicitudes del artista', () => {
     expect(within(confirmacion).getByLabelText<HTMLTextAreaElement>(MOTIVO).value).toBe('')
     expect(escrituras(peticiones)).toHaveLength(0)
 
-    await user.click(within(confirmacion).getByRole('button', { name: 'Sí, rechazar' }))
+    // Lo escrito y descartado con «Volver» no reaparece al reabrir.
+    await user.type(within(confirmacion).getByLabelText(MOTIVO), 'Borrador')
+    await user.click(within(confirmacion).getByRole('button', { name: 'Volver' }))
+    await user.click(within(detalle).getByRole('button', { name: 'Rechazar solicitud' }))
+    const reabierta = await screen.findByRole('alertdialog', { name: '¿Rechazar esta solicitud?' })
+    expect(within(reabierta).getByLabelText<HTMLTextAreaElement>(MOTIVO).value).toBe('')
+
+    await user.click(within(reabierta).getByRole('button', { name: 'Sí, rechazar' }))
 
     await waitFor(() => expect(textoEnRol('status', 'Solicitud rechazada.')).toBe(true))
     expect(textoEnRol('status', 'Sesión cancelada.')).toBe(false)
@@ -1258,6 +1272,14 @@ describe('SessionCalendarPage — solicitudes del artista', () => {
       ocupado: false,
     },
     {
+      caso: 'la otra está rechazada',
+      otra: solicitud(1, RECHAZADA),
+      starts_at: '2026-12-10T20:00:00+00:00',
+      ends_at: '2026-12-10T22:00:00+00:00',
+      horario: '15:00–17:00',
+      ocupado: false,
+    },
+    {
       caso: 'la otra también es una solicitud',
       otra: solicitud(1),
       starts_at: '2026-12-10T20:00:00+00:00',
@@ -1390,7 +1412,9 @@ describe('SessionCalendarPage — estados y leyenda', () => {
       if (etiqueta) {
         expect(laTarjeta.textContent).toContain(etiqueta)
       } else {
-        expect(laTarjeta.textContent).not.toMatch(/Solicitada|Horario ocupado|Sin confirmar/)
+        expect(laTarjeta.textContent).not.toMatch(
+          /(Confirmada|Solicitada|Horario ocupado|Sin confirmar|Cancelada|Rechazada) · /,
+        )
       }
     },
   )
