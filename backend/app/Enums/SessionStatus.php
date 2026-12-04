@@ -9,4 +9,5 @@ enum SessionStatus: string
     case Solicitada = 'solicitada';
     case Confirmada = 'confirmada';
     case Cancelada = 'cancelada';
+    case Rechazada = 'rechazada';
 }
