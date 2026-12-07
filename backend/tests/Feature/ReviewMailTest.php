@@ -323,7 +323,10 @@ it('el aviso de decisión distingue aprobación y cambios', function (string $de
 ]);
 
 it('escapa el texto del artista', function () {
-    $version = versionConNombres(['label' => '<script>alert(1)</script>']);
+    $version = versionConNombres([
+        'label' => '<script>alert(1)</script>',
+        'description' => '<script>alert(3)</script>',
+    ]);
     $review = VersionReview::query()->findOrFail(
         decidirVersion($version, 'cambios_pedidos', '<script>alert(2)</script>'),
     );
@@ -333,6 +336,7 @@ it('escapa el texto del artista', function () {
 
     $revision->assertDontSeeInHtml('<script>', false);
     $revision->assertSeeInHtml('&lt;script&gt;alert(1)', false);
+    $revision->assertSeeInHtml('&lt;script&gt;alert(3)', false);
     $decision->assertDontSeeInHtml('<script>', false);
     $decision->assertSeeInHtml('&lt;script&gt;alert(2)', false);
 });
