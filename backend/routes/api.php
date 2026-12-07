@@ -258,3 +258,17 @@ Route::post('/studio-sessions/{session}/cancel', [StudioSessionController::class
         'auth:auth0-api',
         'can:cancel,session',
     ]);
+
+Route::post('/studio-sessions/{session}/confirm', [StudioSessionController::class, 'confirm'])
+    ->whereUuid('session')
+    ->middleware([
+        'auth:auth0-api',
+        'can:confirm,session',
+    ]);
+
+Route::post('/studio-sessions/{session}/reject', [StudioSessionController::class, 'reject'])
+    ->whereUuid('session')
+    ->middleware([
+        'auth:auth0-api',
+        'can:reject,session',
+    ]);

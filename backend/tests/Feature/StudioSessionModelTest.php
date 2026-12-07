@@ -7,7 +7,10 @@ use App\Models\Production;
 use App\Models\StudioSession;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 uses(RefreshDatabase::class);
 
@@ -55,10 +58,45 @@ it('castea la fecha de cancelación de una sesión cancelada', function () {
         ->and($sesion->cancelled_at->toIso8601String())->toBe('2026-12-02T15:00:00+00:00');
 });
 
-it('cubre los tres estados del ERD', function () {
+it('cubre los cuatro estados del ERD', function () {
     expect(array_map(fn (SessionStatus $estado): string => $estado->value, SessionStatus::cases()))
-        ->toBe(['solicitada', 'confirmada', 'cancelada']);
+        ->toBe(['solicitada', 'confirmada', 'cancelada', 'rechazada']);
 });
+
+// TS-34, enmienda del rechazo (HU-23 backend §3.10, #36).
+it('castea el rechazo y su motivo', function () {
+    $id = crearSesion(Production::factory()->create(), '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'rechazada');
+    DB::table('studio_sessions')->where('id', $id)->update(['rejection_reason' => 'Sin ingeniero ese día.']);
+
+    $sesion = StudioSession::query()->findOrFail($id);
+
+    expect($sesion->status)->toBe(SessionStatus::Rechazada)
+        ->and($sesion->rejected_at)->toBeInstanceOf(CarbonImmutable::class)
+        ->and($sesion->rejected_at->toIso8601String())->toBe('2026-12-02T15:00:00+00:00')
+        ->and($sesion->rejection_reason)->toBe('Sin ingeniero ese día.');
+});
+
+it('la base exige la coherencia del rechazo', function (string $status, ?string $rechazo, ?string $motivo) {
+    $production = Production::factory()->create();
+
+    expect(fn () => DB::table('studio_sessions')->insert([
+        'id' => (string) Str::uuid(),
+        'production_id' => $production->id,
+        'starts_at' => '2026-12-10T14:00:00-05:00',
+        'ends_at' => '2026-12-10T16:00:00-05:00',
+        'status' => $status,
+        'created_by' => User::factory()->create()->id,
+        'cancelled_at' => null,
+        'rejected_at' => $rechazo,
+        'rejection_reason' => $motivo,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]))->toThrow(QueryException::class, '23514');
+})->with([
+    'rechazada sin fecha de rechazo' => ['rechazada', null, null],
+    'fecha de rechazo en una solicitada' => ['solicitada', '2026-12-02T15:00:00+00:00', null],
+    'motivo en una confirmada' => ['confirmada', null, 'Motivo.'],
+]);
 
 // D6.8: factories para todos los modelos.
 it('la factory crea una sesión confirmada válida', function () {

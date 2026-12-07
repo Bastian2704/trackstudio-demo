@@ -6,6 +6,7 @@ interface ImportMetaEnv {
   readonly VITE_AUTH0_CLIENT_ID: string
   readonly VITE_AUTH0_AUDIENCE: string
   readonly VITE_AUTH0_ROLE_CLAIM: string
+  readonly VITE_STUDIO_CONTACT_EMAIL?: string
 }
 
 interface ImportMeta {

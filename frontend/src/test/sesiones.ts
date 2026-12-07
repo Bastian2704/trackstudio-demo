@@ -55,13 +55,28 @@ export function sesion(n: number, cambios: Partial<StudioSession> = {}): StudioS
     created_by: '9d3a0000-0000-4000-8000-000000000001',
     creator: { role: 'productor', name: null },
     cancelled_at: null,
+    rejected_at: null,
+    rejection_reason: null,
     created_at: '2026-12-02T15:00:00+00:00',
     updated_at: '2026-12-02T15:00:00+00:00',
     ...cambios,
   }
 }
 
-/** 200 de GET /api/v1/studio-sessions: colección sin paginar (backend §3.5). */
-export function respuestaDeCalendario(sesiones: StudioSession[]) {
-  return { status: 200, data: { data: sesiones } }
+/** Un bloque `busy` (backend HU-23 §3.3): solo el horario de una confirmada ajena. */
+export interface Ocupado {
+  starts_at: string
+  ends_at: string
+}
+
+export function ocupado(inicio: string, fin: string): Ocupado {
+  return { starts_at: inicio, ends_at: fin }
+}
+
+/**
+ * 200 de GET /api/v1/studio-sessions: colección sin paginar (backend HU-22
+ * §3.5) con la clave `busy` de HU-23 §3.3, vacía para el productor.
+ */
+export function respuestaDeCalendario(sesiones: StudioSession[], busy: Ocupado[] = []) {
+  return { status: 200, data: { data: sesiones, busy } }
 }

@@ -954,7 +954,7 @@ function urlDeSeries(string $versionId): string
 */
 
 /** Claves exactas de `StudioSessionResource` (spec §3.10). */
-const CAMPOS_DE_SESION = ['id', 'production_id', 'production', 'starts_at', 'ends_at', 'status', 'notes', 'created_by', 'creator', 'cancelled_at', 'created_at', 'updated_at'];
+const CAMPOS_DE_SESION = ['id', 'production_id', 'production', 'starts_at', 'ends_at', 'status', 'notes', 'created_by', 'creator', 'cancelled_at', 'rejected_at', 'rejection_reason', 'created_at', 'updated_at'];
 
 /** Reloj fijo de los tests de sesiones: miércoles 2 de diciembre, 10:00 en UTC-5. */
 const INSTANTE_DE_SESIONES = '2026-12-02 15:00:00';
@@ -1037,7 +1037,30 @@ function crearSesion(
         'cancelled_at' => $status === 'cancelada' ? now() : null,
         'created_at' => now(),
         'updated_at' => now(),
+        // Solo con la columna en juego: así las demás filas no dependen de la migración del rechazo.
+        ...($status === 'rechazada' ? ['rejected_at' => now()] : []),
     ]);
 
     return $id;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-34 / HU-23 (docs/specs/backend/HU-23.md §4)
+|--------------------------------------------------------------------------
+*/
+
+/** Mensajes de antelación del artista (spec §3.1). Una sola copia de cada uno. */
+const MENSAJE_DE_ANTELACION_SOLICITUD = 'Las sesiones se solicitan con al menos 4 horas de antelación.';
+
+const MENSAJE_DE_ANTELACION_CANCELACION = 'Solo puedes cancelar con al menos 36 horas de antelación. Para cancelar antes, contacta con el estudio.';
+
+function urlDeConfirmacion(string $sessionId): string
+{
+    return "/api/v1/studio-sessions/{$sessionId}/confirm";
+}
+
+function urlDeRechazo(string $sessionId): string
+{
+    return "/api/v1/studio-sessions/{$sessionId}/reject";
 }

@@ -40,6 +40,8 @@ final class StudioSessionResource extends JsonResource
                 'name' => $artista?->name,
             ],
             'cancelled_at' => $session->cancelled_at?->toIso8601String(),
+            'rejected_at' => $session->rejected_at?->toIso8601String(),
+            'rejection_reason' => $session->rejection_reason,
             'created_at' => $session->created_at?->toIso8601String(),
             'updated_at' => $session->updated_at?->toIso8601String(),
         ];

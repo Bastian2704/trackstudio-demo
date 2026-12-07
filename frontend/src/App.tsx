@@ -80,11 +80,11 @@ function App() {
             <Route path="/producciones/:id" element={<ProductionDetailPage />} />
             <Route path="/canciones/:id" element={<SongDetailPage />} />
             <Route path="/canciones/:id/comparar" element={<VersionComparePage />} />
+            <Route path="/sesiones" element={<SessionCalendarPage />} />
           </Route>
           <Route element={<RequireRole allowed={['productor']} />}>
             <Route path="/productor" element={<ProducerOnly />} />
             <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/sesiones" element={<SessionCalendarPage />} />
             <Route path="/artistas" element={<ArtistListPage />}>
               <Route path="nuevo" element={<ArtistCreatePage />} />
             </Route>

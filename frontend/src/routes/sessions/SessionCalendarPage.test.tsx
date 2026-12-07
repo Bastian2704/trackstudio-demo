@@ -25,6 +25,9 @@ import {
 
 /*
  * TS-33 (HU-22) — spec frontend HU-22 §4, tests 1 a 25, 28 y 29.
+ * TS-34 (HU-23) — spec frontend HU-23 §4, tests 12 a 15, 18, 19 y 21 a 26 (productor),
+ * y el #8b de HU-22 (carriles por grupo);
+ * los del artista están en SessionCalendarArtist.test.tsx.
  *
  * Contrato de /api/v1/studio-sessions: spec backend HU-22 §3.5-§3.8, §3.10 y
  * §3.12; el selector usa GET /api/v1/productions con `per_page` (§3.13).
@@ -55,6 +58,8 @@ interface Respuestas {
   producciones?: Responder
   guardar?: Responder
   cancelar?: Responder
+  confirmar?: Responder
+  rechazar?: Responder
 }
 
 /** Enruta cada petición a su respuesta; lo que el caso no declara responde bien. */
@@ -75,6 +80,23 @@ function simularSesiones(respuestas: Respuestas = {}) {
             data: sesion(1, { status: 'cancelada', cancelled_at: '2026-12-02T16:00:00+00:00' }),
           },
         }))
+      )(p)
+    }
+    if (p.url.endsWith('/reject')) {
+      return (
+        respuestas.rechazar ??
+        (() => ({
+          status: 200,
+          data: {
+            data: sesion(1, { status: 'rechazada', rejected_at: '2026-12-02T16:00:00+00:00' }),
+          },
+        }))
+      )(p)
+    }
+    if (p.url.endsWith('/confirm')) {
+      return (
+        respuestas.confirmar ??
+        (() => ({ status: 200, data: { data: sesion(1, { status: 'confirmada' }) } }))
       )(p)
     }
     if (p.method === 'POST' || p.method === 'PUT') {
@@ -407,6 +429,25 @@ describe('SessionCalendarPage — calendario', () => {
     // Se reparten la columna para que las dos se puedan pulsar.
     expect([cancelada.style.width, nueva.style.width]).toEqual(['50%', '50%'])
     expect(cancelada.style.left).not.toBe(nueva.style.left)
+  })
+
+  it('una tarjeta que no se cruza ocupa todo el ancho', async () => {
+    simularSesiones(
+      conSesiones(
+        sesion(1, { status: 'cancelada', cancelled_at: '2026-12-02T16:00:00+00:00' }),
+        sesion(2, deProduccion(MAREAS)),
+        sesion(3, { starts_at: '2026-12-10T23:00:00+00:00', ends_at: '2026-12-11T01:00:00+00:00' }),
+      ),
+    )
+    renderCalendario('/sesiones?vista=dia&fecha=2026-12-10')
+
+    const sola = await screen.findByRole('button', {
+      name: '18:00–20:00 Álbum Raíces · Luna Rivera',
+    })
+    const nueva = screen.getByRole('button', { name: '14:00–16:00 EP Mareas · Sol Vega' })
+
+    expect([sola.style.width, sola.style.left]).toEqual(['100%', '0%'])
+    expect(nueva.style.width).toBe('50%')
   })
 
   it('avisa si el periodo no tiene sesiones', async () => {
@@ -916,4 +957,474 @@ describe('SessionCalendarPage — detalle, formulario y cancelación', () => {
       expect(campo('Fecha de fin').value).toBe(finTrasMoverInicio)
     },
   )
+})
+
+/*
+ * TS-34 (HU-23) — el productor ante una solicitud del artista (spec frontend
+ * HU-23 §3.2 y §3.6). El reloj queda fijo el miércoles 2 de diciembre, así la
+ * solicitud del jueves 10 es futura y la del martes 1 ya pasó.
+ */
+const AHORA = '2026-12-02T15:00:00Z'
+const AVISO_VENCIDA =
+  'Esta solicitud ya pasó sin confirmarse. Confírmala si la sesión se realizó o recházala si no.'
+
+function solicitud(n: number, cambios: Partial<StudioSession> = {}) {
+  return sesion(n, {
+    status: 'solicitada',
+    creator: { role: 'artista', name: 'Vera Solís' },
+    ...cambios,
+  })
+}
+
+/** Terminó ayer sin que nadie la confirmara. */
+const VENCIDA = { starts_at: '2026-12-01T19:00:00+00:00', ends_at: '2026-12-01T21:00:00+00:00' }
+
+const MOTIVO = 'Motivo (opcional)'
+
+const RECHAZADA = {
+  status: 'rechazada' as const,
+  rejected_at: '2026-12-02T16:00:00+00:00',
+  rejection_reason: 'Ese día no hay ingeniero.',
+}
+
+function fijarReloj() {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(AHORA))
+}
+
+describe('SessionCalendarPage — solicitudes del artista', () => {
+  it('confirma una solicitud', async () => {
+    fijarReloj()
+    const peticiones = simularSesiones(conSesiones(solicitud(1)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+
+    expect(within(detalle).getByRole('button', { name: 'Rechazar solicitud' })).toBeTruthy()
+    expect(within(detalle).queryByRole('button', { name: 'Editar' })).toBeNull()
+    expect(within(detalle).queryByRole('button', { name: 'Cancelar sesión' })).toBeNull()
+
+    await user.click(within(detalle).getByRole('button', { name: 'Confirmar solicitud' }))
+
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud confirmada.')).toBe(true))
+    expect(escrituras(peticiones)).toEqual([
+      { method: 'POST', url: `${URL_SESIONES}/${idDeSesion(1)}/confirm`, body: undefined },
+    ])
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+  })
+
+  it('no confirma dos veces mientras confirma', async () => {
+    fijarReloj()
+    let completar: (respuesta: RespuestaSimulada) => void = () => undefined
+    const peticiones = simularSesiones({
+      ...conSesiones(solicitud(1)),
+      confirmar: () =>
+        new Promise<RespuestaSimulada>((resolve) => {
+          completar = resolve
+        }),
+    })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+    const confirmar = () =>
+      within(detalle).getByRole<HTMLButtonElement>('button', { name: 'Confirmar solicitud' })
+
+    await user.click(confirmar())
+    await waitFor(() => expect(escrituras(peticiones)).toHaveLength(1))
+
+    expect(confirmar().disabled).toBe(true)
+    await user.click(confirmar())
+    expect(escrituras(peticiones)).toHaveLength(1)
+
+    completar({ status: 200, data: { data: sesion(1) } })
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud confirmada.')).toBe(true))
+  })
+
+  it.each<{ caso: string; respuesta: RespuestaSimulada; mensaje: string }>([
+    {
+      caso: '422 errors.starts_at de solape',
+      respuesta: problema(422, 'VALIDATION_ERROR', { errors: { starts_at: [MENSAJE_SOLAPE] } }),
+      mensaje: MENSAJE_SOLAPE,
+    },
+    {
+      caso: '422 errors.status',
+      respuesta: problema(422, 'VALIDATION_ERROR', {
+        errors: { status: ['Solo se puede confirmar una solicitud.'] },
+      }),
+      mensaje: 'Solo se puede confirmar una solicitud.',
+    },
+    {
+      caso: '422 errors.production_id',
+      respuesta: problema(422, 'VALIDATION_ERROR', {
+        errors: { production_id: ['El artista de la producción está inactivo.'] },
+      }),
+      mensaje: 'El artista de la producción está inactivo.',
+    },
+    {
+      caso: '500',
+      respuesta: problema(500, 'INTERNAL_ERROR'),
+      mensaje: 'No se pudo confirmar la solicitud. Inténtalo de nuevo.',
+    },
+  ])('un error al confirmar cierra el detalle y avisa: $caso', async ({ respuesta, mensaje }) => {
+    fijarReloj()
+    const peticiones = simularSesiones({
+      ...conSesiones(solicitud(1)),
+      confirmar: () => respuesta,
+    })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+
+    await user.click(within(detalle).getByRole('button', { name: 'Confirmar solicitud' }))
+
+    await waitFor(() => expect(textoEnRol('alert', mensaje)).toBe(true))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(textoEnRol('status', 'Solicitud confirmada.')).toBe(false)
+    await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+  })
+
+  it('rechaza una solicitud tras confirmar', async () => {
+    fijarReloj()
+    const peticiones = simularSesiones(conSesiones(solicitud(1)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+
+    await user.click(within(detalle).getByRole('button', { name: 'Rechazar solicitud' }))
+    const confirmacion = await screen.findByRole('alertdialog', {
+      name: '¿Rechazar esta solicitud?',
+    })
+    expect(
+      within(confirmacion).getByText(
+        'El artista la verá como rechazada y podrá pedir otro horario.',
+      ),
+    ).toBeTruthy()
+    expect(within(confirmacion).getByLabelText<HTMLTextAreaElement>(MOTIVO).value).toBe('')
+    expect(escrituras(peticiones)).toHaveLength(0)
+
+    // Lo escrito y descartado con «Volver» no reaparece al reabrir.
+    await user.type(within(confirmacion).getByLabelText(MOTIVO), 'Borrador')
+    await user.click(within(confirmacion).getByRole('button', { name: 'Volver' }))
+    await user.click(within(detalle).getByRole('button', { name: 'Rechazar solicitud' }))
+    const reabierta = await screen.findByRole('alertdialog', { name: '¿Rechazar esta solicitud?' })
+    expect(within(reabierta).getByLabelText<HTMLTextAreaElement>(MOTIVO).value).toBe('')
+
+    await user.click(within(reabierta).getByRole('button', { name: 'Sí, rechazar' }))
+
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud rechazada.')).toBe(true))
+    expect(textoEnRol('status', 'Sesión cancelada.')).toBe(false)
+    expect(escrituras(peticiones)).toEqual([
+      { method: 'POST', url: `${URL_SESIONES}/${idDeSesion(1)}/reject`, body: { reason: null } },
+    ])
+  })
+
+  it.each([
+    {
+      caso: 'con motivo',
+      escrito: 'Ese día no hay ingeniero.',
+      enviado: 'Ese día no hay ingeniero.',
+    },
+    {
+      caso: 'con espacios alrededor',
+      escrito: '  Ese día no hay ingeniero.  ',
+      enviado: 'Ese día no hay ingeniero.',
+    },
+    { caso: 'solo espacios', escrito: '   ', enviado: null },
+  ])('rechaza con motivo: $caso', async ({ escrito, enviado }) => {
+    fijarReloj()
+    const peticiones = simularSesiones(conSesiones(solicitud(1)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+
+    await user.click(within(detalle).getByRole('button', { name: 'Rechazar solicitud' }))
+    const confirmacion = await screen.findByRole('alertdialog', {
+      name: '¿Rechazar esta solicitud?',
+    })
+    const campo = within(confirmacion).getByLabelText<HTMLTextAreaElement>(MOTIVO)
+    expect(campo.maxLength).toBe(500)
+    await user.type(campo, escrito)
+    await user.click(within(confirmacion).getByRole('button', { name: 'Sí, rechazar' }))
+
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud rechazada.')).toBe(true))
+    expect(escrituras(peticiones)).toEqual([
+      { method: 'POST', url: `${URL_SESIONES}/${idDeSesion(1)}/reject`, body: { reason: enviado } },
+    ])
+  })
+
+  it.each<{ caso: string; respuesta: RespuestaSimulada; mensaje: string }>([
+    {
+      caso: '422 errors.status',
+      respuesta: problema(422, 'VALIDATION_ERROR', {
+        errors: { status: ['Solo se puede rechazar una solicitud.'] },
+      }),
+      mensaje: 'Solo se puede rechazar una solicitud.',
+    },
+    {
+      caso: '422 errors.reason',
+      respuesta: problema(422, 'VALIDATION_ERROR', {
+        errors: { reason: ['El motivo no puede superar 500 caracteres.'] },
+      }),
+      mensaje: 'El motivo no puede superar 500 caracteres.',
+    },
+    {
+      caso: '500',
+      respuesta: problema(500, 'INTERNAL_ERROR'),
+      mensaje: 'No se pudo rechazar la solicitud. Inténtalo de nuevo.',
+    },
+  ])('un error al rechazar cierra y avisa: $caso', async ({ respuesta, mensaje }) => {
+    fijarReloj()
+    const peticiones = simularSesiones({ ...conSesiones(solicitud(1)), rechazar: () => respuesta })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirDetalle(user, `${TARJETA} (solicitada)`)
+
+    await user.click(within(detalle).getByRole('button', { name: 'Rechazar solicitud' }))
+    const confirmacion = await screen.findByRole('alertdialog', {
+      name: '¿Rechazar esta solicitud?',
+    })
+    await user.click(within(confirmacion).getByRole('button', { name: 'Sí, rechazar' }))
+
+    await waitFor(() => expect(textoEnRol('alert', mensaje)).toBe(true))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(textoEnRol('status', 'Solicitud rechazada.')).toBe(false)
+    await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+  })
+
+  it('una rechazada no tiene acciones para el productor', async () => {
+    fijarReloj()
+    simularSesiones(conSesiones(solicitud(1, RECHAZADA)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirDetalle(user, `${TARJETA} (rechazada)`)
+
+    expect(within(detalle).getByText('Rechazada')).toBeTruthy()
+    expect(within(detalle).getByText('Ese día no hay ingeniero.')).toBeTruthy()
+    expect(
+      within(detalle)
+        .queryAllByRole('button')
+        .map((b) => b.textContent ?? '')
+        .filter((nombre) => /editar|cancelar|confirmar|rechazar/i.test(nombre)),
+    ).toEqual([])
+  })
+
+  it('confirma una solicitud que ya pasó', async () => {
+    fijarReloj()
+    const peticiones = simularSesiones(conSesiones(solicitud(1, VENCIDA)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirDetalle(user, `${TARJETA} (sin confirmar)`)
+
+    expect(within(detalle).getByText('Sin confirmar')).toBeTruthy()
+    expect(within(detalle).getByText(AVISO_VENCIDA)).toBeTruthy()
+    await user.click(within(detalle).getByRole('button', { name: 'Confirmar solicitud' }))
+
+    await waitFor(() => expect(textoEnRol('status', 'Solicitud confirmada.')).toBe(true))
+    expect(escrituras(peticiones)).toEqual([
+      { method: 'POST', url: `${URL_SESIONES}/${idDeSesion(1)}/confirm`, body: undefined },
+    ])
+  })
+
+  it.each<{
+    caso: string
+    otra: StudioSession
+    starts_at: string
+    ends_at: string
+    horario: string
+    ocupado: boolean
+  }>([
+    {
+      caso: 'se cruza a medias',
+      otra: sesion(1),
+      starts_at: '2026-12-10T20:00:00+00:00',
+      ends_at: '2026-12-10T22:00:00+00:00',
+      horario: '15:00–17:00',
+      ocupado: true,
+    },
+    {
+      caso: 'cae dentro',
+      otra: sesion(1),
+      starts_at: '2026-12-10T19:30:00+00:00',
+      ends_at: '2026-12-10T20:30:00+00:00',
+      horario: '14:30–15:30',
+      ocupado: true,
+    },
+    {
+      caso: 'contigua después',
+      otra: sesion(1),
+      starts_at: '2026-12-10T21:00:00+00:00',
+      ends_at: '2026-12-10T23:00:00+00:00',
+      horario: '16:00–18:00',
+      ocupado: false,
+    },
+    {
+      caso: 'contigua antes',
+      otra: sesion(1),
+      starts_at: '2026-12-10T17:00:00+00:00',
+      ends_at: '2026-12-10T19:00:00+00:00',
+      horario: '12:00–14:00',
+      ocupado: false,
+    },
+    {
+      caso: 'la otra está cancelada',
+      otra: sesion(1, { status: 'cancelada', cancelled_at: '2026-12-02T16:00:00+00:00' }),
+      starts_at: '2026-12-10T20:00:00+00:00',
+      ends_at: '2026-12-10T22:00:00+00:00',
+      horario: '15:00–17:00',
+      ocupado: false,
+    },
+    {
+      caso: 'la otra está rechazada',
+      otra: solicitud(1, RECHAZADA),
+      starts_at: '2026-12-10T20:00:00+00:00',
+      ends_at: '2026-12-10T22:00:00+00:00',
+      horario: '15:00–17:00',
+      ocupado: false,
+    },
+    {
+      caso: 'la otra también es una solicitud',
+      otra: solicitud(1),
+      starts_at: '2026-12-10T20:00:00+00:00',
+      ends_at: '2026-12-10T22:00:00+00:00',
+      horario: '15:00–17:00',
+      ocupado: false,
+    },
+  ])(
+    'avisa al productor de una solicitud con el horario ocupado: $caso',
+    async ({ otra, starts_at, ends_at, horario, ocupado }) => {
+      fijarReloj()
+      simularSesiones(
+        conSesiones(otra, solicitud(2, { ...deProduccion(MAREAS), starts_at, ends_at })),
+      )
+      const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+      const marca = ocupado ? ' (horario ocupado)' : ' (solicitada)'
+
+      const detalle = await abrirDetalle(user, `${horario} EP Mareas · Sol Vega${marca}`)
+
+      if (ocupado) {
+        expect(
+          within(detalle).getByText(
+            'Choca con una sesión confirmada de 14:00 a 16:00. Recházala para que el artista pida otro horario.',
+          ),
+        ).toBeTruthy()
+      } else {
+        expect(within(detalle).queryByText(/Choca con/)).toBeNull()
+      }
+      expect(within(detalle).getByRole('button', { name: 'Confirmar solicitud' })).toBeTruthy()
+    },
+  )
+})
+
+/*
+ * TS-34 (HU-23) — estados de las tarjetas y leyenda (spec frontend HU-23 §3.9,
+ * tests 21 y 22). El fondo opaco no se prueba: jsdom no calcula estilos.
+ */
+const LEYENDA_PRODUCTOR = [
+  ['Confirmada', 'confirmada'],
+  ['Solicitada', 'solicitada'],
+  ['Horario ocupado', 'horario-ocupado'],
+  ['Sin confirmar', 'sin-confirmar'],
+  ['Cancelada', 'cancelada'],
+  ['Rechazada', 'rechazada'],
+]
+
+/** Texto y `data-estado` de cada elemento de la leyenda, con su muestra oculta. */
+function leyenda() {
+  return within(screen.getByRole('list', { name: 'Leyenda' }))
+    .getAllByRole('listitem')
+    .map((item) => {
+      const muestra = item.querySelector('[data-estado]')
+      expect(muestra?.getAttribute('aria-hidden')).toBe('true')
+      return [item.textContent?.trim(), muestra?.getAttribute('data-estado')]
+    })
+}
+
+const CASOS_DE_ESTADO = [
+  {
+    caso: 'confirmada',
+    sesiones: [sesion(1)],
+    fecha: '2026-12-10',
+    tarjeta: TARJETA,
+    estado: 'confirmada',
+    etiqueta: null,
+  },
+  {
+    caso: 'solicitada',
+    sesiones: [solicitud(1)],
+    fecha: '2026-12-10',
+    tarjeta: `${TARJETA} (solicitada)`,
+    estado: 'solicitada',
+    etiqueta: 'Solicitada · Luna Rivera',
+  },
+  {
+    caso: 'horario ocupado',
+    sesiones: [
+      sesion(1),
+      solicitud(2, {
+        ...deProduccion(MAREAS),
+        starts_at: '2026-12-10T20:00:00+00:00',
+        ends_at: '2026-12-10T22:00:00+00:00',
+      }),
+    ],
+    fecha: '2026-12-10',
+    tarjeta: '15:00–17:00 EP Mareas · Sol Vega (horario ocupado)',
+    estado: 'horario-ocupado',
+    etiqueta: 'Horario ocupado · Sol Vega',
+  },
+  {
+    caso: 'sin confirmar',
+    sesiones: [solicitud(1, VENCIDA)],
+    fecha: '2026-12-01',
+    tarjeta: `${TARJETA} (sin confirmar)`,
+    estado: 'sin-confirmar',
+    etiqueta: 'Sin confirmar · Luna Rivera',
+  },
+  {
+    caso: 'cancelada',
+    sesiones: [sesion(1, { status: 'cancelada', cancelled_at: '2026-12-02T16:00:00+00:00' })],
+    fecha: '2026-12-10',
+    tarjeta: `${TARJETA} (cancelada)`,
+    estado: 'cancelada',
+    etiqueta: null,
+  },
+  {
+    caso: 'rechazada',
+    sesiones: [solicitud(1, RECHAZADA)],
+    fecha: '2026-12-10',
+    tarjeta: `${TARJETA} (rechazada)`,
+    estado: 'rechazada',
+    etiqueta: 'Rechazada · Luna Rivera',
+  },
+]
+
+describe('SessionCalendarPage — estados y leyenda', () => {
+  it.each(
+    CASOS_DE_ESTADO.flatMap((c) => (['mes', 'dia'] as const).map((vista) => ({ ...c, vista }))),
+  )(
+    'marca el estado de cada tarjeta y lo dice a simple vista: $caso en $vista',
+    async ({ sesiones, fecha, tarjeta, estado, etiqueta, vista }) => {
+      fijarReloj()
+      simularSesiones(conSesiones(...sesiones))
+      renderCalendario(`/sesiones?vista=${vista}&fecha=${fecha}`)
+
+      const laTarjeta = await screen.findByRole('button', { name: tarjeta })
+
+      expect(laTarjeta.getAttribute('data-estado')).toBe(estado)
+      expect(laTarjeta.hasAttribute('data-state')).toBe(false)
+      if (etiqueta) {
+        expect(laTarjeta.textContent).toContain(etiqueta)
+      } else {
+        expect(laTarjeta.textContent).not.toMatch(
+          /(Confirmada|Solicitada|Horario ocupado|Sin confirmar|Cancelada|Rechazada) · /,
+        )
+      }
+    },
+  )
+
+  it('muestra la leyenda de estados', async () => {
+    simularSesiones()
+    renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    await screen.findByRole('list', { name: 'Leyenda' })
+
+    expect(leyenda()).toEqual(LEYENDA_PRODUCTOR)
+  })
 })

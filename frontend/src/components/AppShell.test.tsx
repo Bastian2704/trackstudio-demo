@@ -79,14 +79,16 @@ describe('AppShell', () => {
 
   /*
    * TS-32 (HU-21) — spec frontend HU-21 §3.8 y §4 test 17.
+   * TS-34 (HU-23) — spec frontend HU-23 §4 test 17: «Sesiones» después.
    */
-  it('el artista solo ve Producciones', () => {
+  it('el artista ve Producciones y Sesiones, en ese orden', () => {
     renderShell(artista, '/me')
 
     const nav = screen.getByRole('navigation', { name: 'Principal' })
     const enlaces = within(nav).getAllByRole('link')
-    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Producciones'])
+    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Producciones', 'Sesiones'])
     expect(enlaces[0].getAttribute('href')).toBe('/producciones')
+    expect(enlaces[1].getAttribute('href')).toBe('/sesiones')
     expect(screen.queryByRole('link', { name: 'Artistas' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Dashboard' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Abrir menú' })).toBeTruthy()
