@@ -26,6 +26,10 @@ import { comentarioListado, listaDeComentarios } from '@/test/comentarios'
  * §3.6): la marca salta y los comentarios propios se eliminan con
  * confirmación. Contrato de DELETE /api/v1/comments/{comment} e `is_mine`:
  * spec backend HU-19 §3.1, §3.5 y §3.6.
+ *
+ * TS-74 — ts-45.03, spec frontend TS-74 §4 test 6 y §4.1 (§3.5): el encabezado
+ * cuenta con «{n} · por marca de tiempo» (el plural pasa a CommentForm) y
+ * «Reintentar» va dentro del aviso de error.
  */
 const VERSION: Version = {
   id: '9d3e0000-0000-4000-8000-000000000003',
@@ -70,6 +74,11 @@ function renderLista() {
 
 const listado = () => screen.getByRole('region', { name: 'Comentarios' })
 const elementos = () => within(listado()).getAllByRole('listitem')
+/** El conteo del encabezado: «3» y, desde `sm`, « · por marca de tiempo» en otro span. */
+const conteo = (texto: string) =>
+  within(listado()).queryByText(
+    (_contenido, elemento) => elemento?.tagName === 'P' && elemento.textContent === texto,
+  )
 
 describe('CommentList', () => {
   it('lista los comentarios en el orden recibido', async () => {
@@ -116,7 +125,7 @@ describe('CommentList', () => {
       expect(hora?.textContent).toBe(formatDateTime(fecha))
     })
 
-    expect(within(listado()).getByText('3 comentarios')).toBeTruthy()
+    expect(conteo('3 · por marca de tiempo')).not.toBeNull()
   })
 
   it.each([
@@ -172,7 +181,8 @@ describe('CommentList', () => {
     simularApi(() => listaDeComentarios([comentarioListado()]))
     renderLista()
 
-    expect(await screen.findByText('1 comentario')).toBeTruthy()
+    await screen.findByText('Sube la voz en el coro')
+    expect(conteo('1 · por marca de tiempo')).not.toBeNull()
   })
 
   it.each<[string, RespuestaSimulada]>([
@@ -199,6 +209,18 @@ describe('CommentList', () => {
     expect(await screen.findByText('Sube la voz en el coro')).toBeTruthy()
     expect(peticiones).toHaveLength(2)
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('el error deja reintentar desde el aviso', async () => {
+    simularApi(() => problema(500, 'INTERNAL_ERROR'))
+    renderLista()
+
+    const aviso = await screen.findByRole('alert')
+
+    expect(aviso.textContent).toContain(
+      'No se pudieron cargar los comentarios. El audio sigue disponible.',
+    )
+    expect(within(aviso).getByRole('button', { name: 'Reintentar' })).toBeTruthy()
   })
 
   it('muestra los errores y reintenta (404, versión no disponible)', async () => {

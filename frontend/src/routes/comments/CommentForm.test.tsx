@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -12,13 +12,16 @@ import {
   type PeticionRegistrada,
   type RespuestaSimulada,
 } from '@/test/api'
-import { comentarioCreado } from '@/test/comentarios'
+import { comentarioCreado, comentarioListado, listaDeComentarios } from '@/test/comentarios'
 
 /*
  * TS-28 (HU-17) — ts-17.06, spec frontend HU-17 §4 tests 5 a 13.
  * TS-29 (HU-18) — ts-18.06, spec frontend HU-18 §4.2: la marca se fija al
  * pulsar «Comentar en {marca}» (§3.5). Reescritos #5-#7, #10, #12 y #13;
  * nuevos #17-#19. #8, #9 y #11 solo abren el formulario antes de escribir.
+ *
+ * TS-74 — ts-45.03, spec frontend TS-74 §4 test 5 (§3.4): el conteo junto al
+ * botón sale de la caché de commentsQuery, sin otra petición.
  *
  * Contrato de POST /api/v1/versions/{version}/comments: spec backend HU-17
  * §3.3-§3.7. La posición del audio la da `getCurrentTime`, que aquí devuelve
@@ -415,5 +418,31 @@ describe('CommentForm', () => {
     renderFormulario({ ...VERSION, duration_ms: duracion }, posicion)
 
     expect(screen.getByRole('button', { name: etiqueta })).toBeTruthy()
+  })
+
+  it.each([
+    [3, '3 comentarios'],
+    [1, '1 comentario'],
+    [0, null],
+  ])('cuenta los comentarios junto al botón (%i)', async (total, texto) => {
+    const peticiones = simularApi(() =>
+      listaDeComentarios(
+        Array.from({ length: total }, (_, i) => comentarioListado({ timestamp_ms: i * 1000 })),
+      ),
+    )
+    renderFormulario()
+
+    await waitFor(() => expect(peticiones).toHaveLength(1))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    expect(peticiones[0]).toEqual({ method: 'GET', url: URL_COMENTARIOS, body: undefined })
+    if (texto === null) {
+      expect(screen.queryByText(/^\d+ comentarios?$/)).toBeNull()
+    } else {
+      expect(screen.getByText(texto)).toBeTruthy()
+    }
+    expect(abrir()).toBeTruthy()
   })
 })
