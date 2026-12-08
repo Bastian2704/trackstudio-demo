@@ -16,6 +16,7 @@ import { comentarioListado, listaDeComentarios } from '@/test/comentarios'
  *
  * TS-74 — ts-45.03, spec frontend TS-74 §4.1: la barra queda solo con los
  * marcadores; el avance y la pista pasan al reproductor (VersionPlayer, test 4).
+ * Test 7 (§3.3): estado escuchado o pendiente de cada marcador.
  *
  * Se busca por data-testid (spec HU-18 §5): comment-timeline (capa de
  * marcadores) y comment-marker (cada grupo, en style.left).
@@ -45,13 +46,13 @@ afterEach(() => {
   restaurarApi()
 })
 
-function renderBarra(version: Version = VERSION) {
+function renderBarra(version: Version = VERSION, positionMs = 0) {
   const onSeek = vi.fn()
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
   render(
     <QueryClientProvider client={queryClient}>
-      <CommentTimeline version={version} onSeek={onSeek} />
+      <CommentTimeline version={version} positionMs={positionMs} onSeek={onSeek} />
     </QueryClientProvider>,
   )
 
@@ -119,6 +120,18 @@ describe('CommentTimeline', () => {
       expect(onSeek).toHaveBeenLastCalledWith(ms)
     }
     expect(onSeek).toHaveBeenCalledTimes(3)
+  })
+
+  it('marca los comentarios ya escuchados', async () => {
+    simularMarcas([0, 25000, 50000])
+    renderBarra(VERSION, 25000)
+
+    await waitFor(() => expect(marcadores()).toHaveLength(3))
+
+    expect(marcadores().map((m) => m.dataset.state)).toEqual(['played', 'played', 'upcoming'])
+    for (const marcador of marcadores()) {
+      expect(marcador.getAttribute('title')).toBe(marcador.getAttribute('aria-label'))
+    }
   })
 
   it('agrupa los marcadores cercanos', async () => {

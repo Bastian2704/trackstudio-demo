@@ -90,14 +90,18 @@ function simularUrls() {
 }
 
 /** `retry` imita el del queryClient global (1) cuando un test lo necesita. */
-function renderReproductor(retry: number | false = false, version: Version = VERSION) {
+function renderReproductor(
+  retry: number | false = false,
+  version: Version = VERSION,
+  autoPlay = true,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry }, mutations: { retry: false } },
   })
 
   const vista = render(
     <QueryClientProvider client={queryClient}>
-      <VersionPlayer version={version} />
+      <VersionPlayer version={version} autoPlay={autoPlay} />
     </QueryClientProvider>,
   )
 
@@ -812,6 +816,17 @@ describe('VersionPlayer — controles propios (TS-74)', () => {
 
     await waitFor(() => expect(posicion().getAttribute('aria-valuetext')).toBe('0:00 de 3:20'))
     expect(posicion().max).toBe('200')
+  })
+
+  it('con autoPlay en falso abre en pausa', async () => {
+    const { play } = simularReproduccion()
+    simularUrls()
+    renderReproductor(false, VERSION, false)
+
+    fireEvent.loadedMetadata(await audioConUrl(1))
+
+    expect(play).not.toHaveBeenCalled()
+    expect(within(region()).getByRole('button', { name: 'Reproducir' })).toBeTruthy()
   })
 
   it('el avance sigue a la posición', async () => {

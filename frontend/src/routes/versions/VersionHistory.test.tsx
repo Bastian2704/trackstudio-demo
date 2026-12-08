@@ -905,8 +905,63 @@ describe('VersionHistory — fidelidad visual (TS-73)', () => {
   })
 })
 
-// TS-74 — spec frontend TS-74 §4.2: los comentarios van en su propia tarjeta, y se van con el reproductor.
+// TS-74 — spec frontend TS-74 §4.2 (cierre) y §4 tests 9 y 10 (§3.8, la tarjeta abre en pausa).
 describe('VersionHistory — comentarios (TS-74)', () => {
+  const urlsPedidas = (peticiones: { url: string }[]) =>
+    peticiones.filter((p) => p.url.endsWith('/playback-url'))
+
+  it('la tarjeta abre la versión en pausa', async () => {
+    vi.mocked(useAuth0).mockReturnValue(contextoAuth0({ user: { [ROLE_CLAIM]: ['productor'] } }))
+    const { play } = simularReproduccion()
+    let n = 0
+    const peticiones = simularApi(({ url }) => {
+      if (url.endsWith('/playback-url')) return reproduccionSimulada(++n)
+      if (url.endsWith('/comments')) return listaDeComentarios([])
+      return pagina([version(3), version(2)])
+    })
+    const user = renderHistorial()
+
+    await user.click(await screen.findByText('v2'))
+    await waitFor(() =>
+      expect(document.querySelector('audio')?.getAttribute('src')).toBe(urlFirmada(1)),
+    )
+    fireEvent.loadedMetadata(document.querySelector('audio') as HTMLAudioElement)
+
+    const reproductor = screen.getByRole('region', { name: 'Reproductor' })
+    expect(within(reproductor).getByText('V2')).toBeTruthy()
+    expect(within(reproductor).getByRole('button', { name: 'Reproducir' })).toBeTruthy()
+    expect(play).not.toHaveBeenCalled()
+
+    // La misma tarjeta otra vez no reinicia el reproductor.
+    await user.click(screen.getByText('v2'))
+    expect(urlsPedidas(peticiones)).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Reproducir v2' }))
+    await waitFor(() =>
+      expect(document.querySelector('audio')?.getAttribute('src')).toBe(urlFirmada(2)),
+    )
+    fireEvent.loadedMetadata(document.querySelector('audio') as HTMLAudioElement)
+    expect(play).toHaveBeenCalledTimes(1)
+  })
+
+  it('los controles de la tarjeta no la abren', async () => {
+    vi.mocked(useAuth0).mockReturnValue(contextoAuth0({ user: { [ROLE_CLAIM]: ['artista'] } }))
+    const peticiones = simularApi(() => pagina([version(4)]))
+    const user = renderHistorial()
+
+    await user.click(await screen.findByRole('button', { name: 'Pedir cambios en v4' }))
+    await user.click(screen.getByRole('textbox', { name: '¿Qué hay que cambiar?' }))
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    // El diálogo vive en un portal: sus clics no deben subir a la tarjeta.
+    await user.click(screen.getByRole('button', { name: 'Aprobar v4' }))
+    const dialogo = await screen.findByRole('alertdialog', { name: '¿Aprobar v4?' })
+    await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByRole('region', { name: 'Reproductor' })).toBeNull()
+    expect(urlsPedidas(peticiones)).toHaveLength(0)
+  })
+
   it('al cerrar el reproductor también se van los comentarios', async () => {
     vi.mocked(useAuth0).mockReturnValue(contextoAuth0({ user: { [ROLE_CLAIM]: ['productor'] } }))
     simularReproduccion()
