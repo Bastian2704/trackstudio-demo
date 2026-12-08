@@ -18,9 +18,10 @@ import { reproduccionSimulada, simularReproduccion, urlFirmada } from '@/test/au
  * chequeo en cada versión, al final).
  * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.2 tests 11 y 12 (enlace
  * «Comparar», al final). El render va dentro de MemoryRouter por ese <Link>.
- * TS-73 (épica TS-67) — ts-44.03, spec frontend TS-73 §4 tests 1 y 2 (formato,
- * duración y versión que suena, al final) y las enmiendas de §4 a tres tests de
- * HU-15 (botón de icono y cabecera «V{n} · {etiqueta}» del reproductor).
+ * TS-73 (épica TS-67) — ts-44.03, spec frontend TS-73 §4 tests 1, 2 y 7
+ * (formato, duración, versión que suena y cierre del reproductor, al final) y
+ * las enmiendas de §4 a tres tests de HU-15 (botón de icono y cabecera
+ * «V{n} · {etiqueta}» del reproductor).
  *
  * Contrato de GET /api/v1/songs/{song}/versions: spec backend HU-14 §3.7 y
  * §3.8. El servidor ya devuelve solo `verificada`, de la más reciente a la más
@@ -868,5 +869,26 @@ describe('VersionHistory — fidelidad visual (TS-73)', () => {
     await user.click(screen.getByRole('button', { name: 'Reproducir v3' }))
     expect(tarjeta('v3').getAttribute('aria-current')).toBe('true')
     expect(tarjeta('v2').getAttribute('aria-current')).toBeNull()
+  })
+
+  it('cierra el reproductor', async () => {
+    simularReproduccion()
+    let n = 0
+    simularApi(({ url }) =>
+      url.endsWith('/playback-url') ? reproduccionSimulada(++n) : pagina([version(3), version(2)]),
+    )
+    const user = renderHistorial()
+
+    await user.click(await screen.findByRole('button', { name: 'Reproducir v2' }))
+    await waitFor(() => expect(document.querySelector('audio')).not.toBeNull())
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar reproductor' }))
+
+    expect(screen.queryByRole('region', { name: 'Reproductor' })).toBeNull()
+    expect(document.querySelector('audio')).toBeNull()
+    expect(document.querySelector('[aria-current]')).toBeNull()
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Historial de versiones' }),
+    )
   })
 })

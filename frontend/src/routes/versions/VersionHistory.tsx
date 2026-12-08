@@ -193,7 +193,15 @@ export default function VersionHistory({ songId }: { songId: string }) {
         )}
         {notice?.kind === 'alert' && <ErrorAlert>{notice.text}</ErrorAlert>}
         {selected && (
-          <VersionPlayer key={`${selected.version.id}-${selected.n}`} version={selected.version} />
+          <VersionPlayer
+            key={`${selected.version.id}-${selected.n}`}
+            version={selected.version}
+            onClose={() => {
+              setSelected(null)
+              // El botón de cerrar desaparece: el foco no se pierde, va al encabezado.
+              headingRef.current?.focus()
+            }}
+          />
         )}
         {body}
       </div>
