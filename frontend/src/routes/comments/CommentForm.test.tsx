@@ -72,9 +72,25 @@ function renderFormulario(version: Version = VERSION, positionMs = 0) {
   )
 }
 
-/** Responde 201 a cada comentario y devuelve las peticiones registradas. */
+/**
+ * El GET del conteo responde con la lista vacía y no se registra: los casos
+ * cuentan solo los envíos.
+ */
+function simularEnvios(
+  responder: (peticion: PeticionRegistrada) => RespuestaSimulada | Promise<RespuestaSimulada>,
+): PeticionRegistrada[] {
+  const envios: PeticionRegistrada[] = []
+  simularApi((peticion) => {
+    if (peticion.method === 'GET') return listaDeComentarios([])
+    envios.push(peticion)
+    return responder(peticion)
+  })
+  return envios
+}
+
+/** Responde 201 a cada comentario y devuelve los envíos registrados. */
 function simularComentarios(): PeticionRegistrada[] {
-  return simularApi((peticion) => comentarioCreado(peticion))
+  return simularEnvios((peticion) => comentarioCreado(peticion))
 }
 
 const abrir = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Comentar en / })
@@ -299,7 +315,7 @@ describe('CommentForm', () => {
   it('no envía dos veces', async () => {
     const user = userEvent.setup()
     let responder: (respuesta: RespuestaSimulada) => void = () => {}
-    const peticiones = simularApi(
+    const peticiones = simularEnvios(
       (peticion) =>
         new Promise<RespuestaSimulada>((resolve) => {
           responder = () => resolve(comentarioCreado(peticion))
