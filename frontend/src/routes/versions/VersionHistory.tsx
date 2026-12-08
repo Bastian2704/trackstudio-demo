@@ -21,7 +21,11 @@ import VersionPlayer from './VersionPlayer'
 
 export default function VersionHistory({ songId }: { songId: string }) {
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<{ version: Version; n: number } | null>(null)
+  const [selected, setSelected] = useState<{
+    version: Version
+    n: number
+    autoPlay: boolean
+  } | null>(null)
   const [notice, setNotice] = useState<ReviewNotice | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const isArtist = useHasRole('artista')
@@ -60,13 +64,22 @@ export default function VersionHistory({ songId }: { songId: string }) {
           const title = versionTitle(v)
 
           return (
+            // Atajo de ratón: con teclado se abre con «Reproducir».
             <li
               key={v.id}
               aria-current={playing ? 'true' : undefined}
               className={cn(
-                'flex gap-6 rounded-lg border bg-card p-5 max-lg:flex-col max-lg:gap-3 lg:items-center',
-                playing ? 'border-primary' : 'border-border',
+                'flex cursor-pointer gap-6 rounded-lg border bg-card p-5 max-lg:flex-col max-lg:gap-3 lg:items-center',
+                playing ? 'border-primary' : 'border-border hover:border-ring/60',
               )}
+              onClick={(event) => {
+                const target = event.target as Element
+                // Los clics de un diálogo llegan por el árbol de React aunque estén en un portal.
+                if (!event.currentTarget.contains(target)) return
+                if (target.closest('a, button, input, textarea, select, label, form')) return
+                if (playing) return
+                setSelected((prev) => ({ version: v, n: (prev?.n ?? 0) + 1, autoPlay: false }))
+              }}
             >
               {/* El título ya nombra la versión; el número grande es solo visual. */}
               <span
@@ -116,7 +129,9 @@ export default function VersionHistory({ songId }: { songId: string }) {
                   aria-label={`Reproducir ${title}`}
                   title={`Reproducir ${title}`}
                   className="size-10 rounded-full"
-                  onClick={() => setSelected((prev) => ({ version: v, n: (prev?.n ?? 0) + 1 }))}
+                  onClick={() =>
+                    setSelected((prev) => ({ version: v, n: (prev?.n ?? 0) + 1, autoPlay: true }))
+                  }
                 >
                   <Play aria-hidden="true" />
                 </Button>
@@ -196,6 +211,7 @@ export default function VersionHistory({ songId }: { songId: string }) {
           <VersionPlayer
             key={`${selected.version.id}-${selected.n}`}
             version={selected.version}
+            autoPlay={selected.autoPlay}
             onClose={() => {
               setSelected(null)
               // El botón de cerrar desaparece: el foco no se pierde, va al encabezado.

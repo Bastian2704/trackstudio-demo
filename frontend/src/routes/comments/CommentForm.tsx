@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
+import { MessageCircle } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 
@@ -11,7 +12,6 @@ import { Textarea } from '@/components/ui/textarea'
 import type { ApiErrorBody } from '@/lib/api'
 import type { Version } from '@/routes/versions/versionSchema'
 
-import { LABEL_CLASS } from '../artists/artistStyles'
 import { commentsQuery, createComment } from './commentApi'
 import {
   commentInputSchema,
@@ -36,6 +36,8 @@ export default function CommentForm({ version, getCurrentTime, positionMs }: Com
   // Solo tras cerrar el formulario vuelve el foco al botón: al montar, no se roba.
   const returnFocus = useRef(false)
   const queryClient = useQueryClient()
+  // Misma consulta que el listado: comparte caché, no hace otra petición.
+  const total = useQuery(commentsQuery(version.id)).data?.length ?? 0
 
   // Marca fijada al pulsar «Comentar en …»; null con el formulario cerrado.
   const [mark, setMark] = useState<number | null>(null)
@@ -128,9 +130,23 @@ export default function CommentForm({ version, getCurrentTime, positionMs }: Com
 
     return (
       <div className="space-y-2">
-        <Button ref={openButtonRef} type="button" variant="outline" onClick={open}>
-          Comentar en {formatTimestamp(labelMs)}
-        </Button>
+        <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch">
+          {total > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {`${total} ${total === 1 ? 'comentario' : 'comentarios'}`}
+            </p>
+          )}
+          <Button
+            ref={openButtonRef}
+            type="button"
+            variant="outline"
+            className="ml-auto rounded-[8px] border-input px-3.5 max-sm:ml-0"
+            onClick={open}
+          >
+            <MessageCircle aria-hidden="true" />
+            Comentar en {formatTimestamp(labelMs)}
+          </Button>
+        </div>
         {savedAt !== null && (
           <p role="status" className="text-sm">
             Comentario guardado en {formatTimestamp(savedAt)}.
@@ -147,15 +163,17 @@ export default function CommentForm({ version, getCurrentTime, positionMs }: Com
       aria-label="Nuevo comentario"
       noValidate
       onSubmit={(event) => void handleSubmit(save)(event)}
-      className="space-y-2"
+      className="space-y-2 rounded-[12px] border border-border p-6 max-sm:p-4"
     >
       {generalError && <ErrorAlert>{generalError}</ErrorAlert>}
 
-      <Label htmlFor={bodyId} className={LABEL_CLASS}>
+      <Label htmlFor={bodyId} className="text-sm font-semibold text-foreground">
         Nuevo comentario en {formatTimestamp(mark)}
       </Label>
       <Textarea
         id={bodyId}
+        placeholder="Escribe qué quieres cambiar en este punto…"
+        className="min-h-24 border-input bg-muted"
         aria-invalid={errors.body ? true : undefined}
         aria-describedby={counterId}
         {...bodyField}
@@ -166,11 +184,12 @@ export default function CommentForm({ version, getCurrentTime, positionMs }: Com
       />
       {errors.body && <p className="text-sm text-destructive">{errors.body.message}</p>}
 
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch">
         <p id={counterId} className="text-xs text-muted-foreground">
           {[...body].length} / 2000
         </p>
-        <div className="flex gap-2">
+        {/* En móvil, a lo ancho y con «Guardar comentario» arriba. */}
+        <div className="flex gap-2 max-sm:flex-col-reverse">
           <Button type="button" variant="outline" disabled={isSubmitting} onClick={close}>
             Cancelar
           </Button>

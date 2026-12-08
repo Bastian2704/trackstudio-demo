@@ -26,6 +26,11 @@ import { comentarioListado, listaDeComentarios } from '@/test/comentarios'
  * §3.6): la marca salta y los comentarios propios se eliminan con
  * confirmación. Contrato de DELETE /api/v1/comments/{comment} e `is_mine`:
  * spec backend HU-19 §3.1, §3.5 y §3.6.
+ *
+ * TS-74 — ts-45.03, spec frontend TS-74 §4 test 6 y §4.1 (§3.5): el encabezado
+ * cuenta con «{n} · por marca de tiempo» (el plural pasa a CommentForm) y
+ * «Reintentar» va dentro del aviso de error. Test 12 (§3.5): la fila entera
+ * salta a su punto.
  */
 const VERSION: Version = {
   id: '9d3e0000-0000-4000-8000-000000000003',
@@ -70,6 +75,11 @@ function renderLista() {
 
 const listado = () => screen.getByRole('region', { name: 'Comentarios' })
 const elementos = () => within(listado()).getAllByRole('listitem')
+/** El conteo del encabezado: «3» y, desde `sm`, « · por marca de tiempo» en otro span. */
+const conteo = (texto: string) =>
+  within(listado()).queryByText(
+    (_contenido, elemento) => elemento?.tagName === 'P' && elemento.textContent === texto,
+  )
 
 describe('CommentList', () => {
   it('lista los comentarios en el orden recibido', async () => {
@@ -116,7 +126,7 @@ describe('CommentList', () => {
       expect(hora?.textContent).toBe(formatDateTime(fecha))
     })
 
-    expect(within(listado()).getByText('3 comentarios')).toBeTruthy()
+    expect(conteo('3 · por marca de tiempo')).not.toBeNull()
   })
 
   it.each([
@@ -172,7 +182,8 @@ describe('CommentList', () => {
     simularApi(() => listaDeComentarios([comentarioListado()]))
     renderLista()
 
-    expect(await screen.findByText('1 comentario')).toBeTruthy()
+    await screen.findByText('Sube la voz en el coro')
+    expect(conteo('1 · por marca de tiempo')).not.toBeNull()
   })
 
   it.each<[string, RespuestaSimulada]>([
@@ -199,6 +210,18 @@ describe('CommentList', () => {
     expect(await screen.findByText('Sube la voz en el coro')).toBeTruthy()
     expect(peticiones).toHaveLength(2)
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('el error deja reintentar desde el aviso', async () => {
+    simularApi(() => problema(500, 'INTERNAL_ERROR'))
+    renderLista()
+
+    const aviso = await screen.findByRole('alert')
+
+    expect(aviso.textContent).toContain(
+      'No se pudieron cargar los comentarios. El audio sigue disponible.',
+    )
+    expect(within(aviso).getByRole('button', { name: 'Reintentar' })).toBeTruthy()
   })
 
   it('muestra los errores y reintenta (404, versión no disponible)', async () => {
@@ -285,6 +308,24 @@ describe('CommentList — saltar y eliminar (HU-19)', () => {
     expect(onSeek).toHaveBeenCalledTimes(1)
     expect(onSeek).toHaveBeenCalledWith(82500)
     expect(document.activeElement).toBe(marca)
+  })
+
+  it('pulsar un comentario salta a su punto', async () => {
+    simularApi(() => listaDeComentarios(tresComentarios()))
+    const { onSeek, user } = renderLista()
+
+    await user.click(await screen.findByText('Sube la voz en el coro.'))
+
+    expect(onSeek).toHaveBeenCalledTimes(1)
+    expect(onSeek).toHaveBeenCalledWith(82500)
+
+    await user.click(papelera('1:22'))
+    // El diálogo vive en un portal: un clic en su texto no debe subir a la fila.
+    await user.click(
+      within(dialogo()).getByText('El comentario se borrará y no se puede deshacer.'),
+    )
+
+    expect(onSeek).toHaveBeenCalledTimes(1)
   })
 
   it('solo los propios tienen papelera', async () => {

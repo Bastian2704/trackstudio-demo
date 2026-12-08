@@ -2,7 +2,7 @@ import { useAuth0 } from '@auth0/auth0-react'
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import VersionPlayer from '@/routes/versions/VersionPlayer'
 import type { Version } from '@/routes/versions/versionSchema'
@@ -34,6 +34,8 @@ import { comentarioCreado, comentarioListado, listaDeComentarios } from '@/test/
  * en el reproductor, al final).
  * TS-73 (épica TS-67) — ts-44.03, spec frontend TS-73 §4 test 4 (cabecera
  * «Sonando», al final).
+ * TS-74 (épica TS-67) — ts-45.03, spec frontend TS-74 §4 tests 1 a 4
+ * (controles propios y pista única, al final) y §4.1 (sin `controls`).
  *
  * Contrato de GET /api/v1/versions/{version}/playback-url: spec backend HU-16
  * §3.5 y §3.6. jsdom no carga audio: los eventos del <audio> se disparan a mano
@@ -88,14 +90,18 @@ function simularUrls() {
 }
 
 /** `retry` imita el del queryClient global (1) cuando un test lo necesita. */
-function renderReproductor(retry: number | false = false, version: Version = VERSION) {
+function renderReproductor(
+  retry: number | false = false,
+  version: Version = VERSION,
+  autoPlay = true,
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry }, mutations: { retry: false } },
   })
 
   const vista = render(
     <QueryClientProvider client={queryClient}>
-      <VersionPlayer version={version} />
+      <VersionPlayer version={version} autoPlay={autoPlay} />
     </QueryClientProvider>,
   )
 
@@ -135,7 +141,8 @@ describe('VersionPlayer', () => {
     responder(reproduccionSimulada(1))
     const elemento = await audioConUrl(1)
 
-    expect(elemento.hasAttribute('controls')).toBe(true)
+    // TS-74: los controles son propios; el <audio> sigue en el DOM sin los nativos.
+    expect(elemento.hasAttribute('controls')).toBe(false)
     expect(elemento.getAttribute('preload')).toBe('metadata')
     expect(elemento.hasAttribute('crossorigin')).toBe(false)
     expect(screen.queryByText('Cargando audio…')).toBeNull()
@@ -740,5 +747,98 @@ describe('VersionPlayer — cabecera (TS-73)', () => {
     // Sin etiqueta, el respaldo «v3» repetiría el número.
     expect(within(region).queryByText(/·\s*v3$/)).toBeNull()
     await audioConUrl(1)
+  })
+})
+
+describe('VersionPlayer — controles propios (TS-74)', () => {
+  const region = () => screen.getByRole('region', { name: 'Reproductor' })
+  const posicion = () =>
+    within(region()).getByRole<HTMLInputElement>('slider', { name: 'Posición' })
+  const avance = () => screen.getByTestId('playback-progress')
+
+  /** Audio 1 cargado (213 450 ms en la versión). */
+  async function cargado(version: Version = VERSION) {
+    const dobles = simularReproduccion()
+    simularUrls()
+    renderReproductor(false, version)
+
+    const elemento = await audioConUrl(1)
+    fireEvent.loadedMetadata(elemento)
+    return { elemento, ...dobles }
+  }
+
+  it('pausa y reanuda con el botón propio', async () => {
+    const user = userEvent.setup()
+    const { elemento, play, pause } = await cargado()
+
+    fireEvent.play(elemento)
+    await user.click(within(region()).getByRole('button', { name: 'Pausar' }))
+
+    expect(pause).toHaveBeenCalledTimes(1)
+    expect(pause.mock.contexts[0]).toBe(elemento)
+
+    fireEvent.pause(elemento)
+    play.mockClear()
+    await user.click(within(region()).getByRole('button', { name: 'Reproducir' }))
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(play.mock.contexts[0]).toBe(elemento)
+    expect(within(region()).queryByRole('button', { name: 'Pausar' })).toBeNull()
+  })
+
+  it('la posición se ve y se cambia con la pista', async () => {
+    const { elemento, play } = await cargado()
+
+    expect(posicion().getAttribute('aria-valuetext')).toBe('0:00 de 3:33')
+    expect(posicion().max).toBe('214')
+
+    elemento.currentTime = 83.5
+    fireEvent.timeUpdate(elemento)
+
+    expect(posicion().getAttribute('aria-valuetext')).toBe('1:23 de 3:33')
+    expect(within(region()).getByText('1:23')).toBeTruthy()
+    expect(within(region()).getByText('3:33')).toBeTruthy()
+
+    // En pausa, mover la pista no la reanuda.
+    fireEvent.pause(elemento)
+    play.mockClear()
+    fireEvent.change(posicion(), { target: { value: '120' } })
+
+    expect(elemento.currentTime).toBe(120)
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('sin duración en la versión usa la del audio', async () => {
+    const duracion = vi.spyOn(HTMLMediaElement.prototype, 'duration', 'get').mockReturnValue(200)
+    onTestFinished(() => duracion.mockRestore())
+
+    await cargado({ ...VERSION, duration_ms: null })
+
+    await waitFor(() => expect(posicion().getAttribute('aria-valuetext')).toBe('0:00 de 3:20'))
+    expect(posicion().max).toBe('200')
+  })
+
+  it('con autoPlay en falso abre en pausa', async () => {
+    const { play } = simularReproduccion()
+    simularUrls()
+    renderReproductor(false, VERSION, false)
+
+    fireEvent.loadedMetadata(await audioConUrl(1))
+
+    expect(play).not.toHaveBeenCalled()
+    expect(within(region()).getByRole('button', { name: 'Reproducir' })).toBeTruthy()
+  })
+
+  it('el avance sigue a la posición', async () => {
+    const { elemento } = await cargado()
+
+    expect(avance().closest('[aria-hidden="true"]')).not.toBeNull()
+    expect(avance().style.width).toBe('0%')
+
+    elemento.currentTime = 83
+    fireEvent.timeUpdate(elemento)
+
+    // 83 000 / 213 450 ≈ 38,88 %
+    expect(parseFloat(avance().style.width)).toBeCloseTo(38.88, 1)
   })
 })
