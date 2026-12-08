@@ -26,7 +26,7 @@ export default function VersionHistory({ songId }: { songId: string }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const isArtist = useHasRole('artista')
 
-  // Tras decidir, los botones desaparecen: el foco va al encabezado (spec TS-92 §3.5).
+  // Tras decidir, los botones desaparecen: el foco va al encabezado.
   useEffect(() => {
     if (notice) headingRef.current?.focus()
   }, [notice])
