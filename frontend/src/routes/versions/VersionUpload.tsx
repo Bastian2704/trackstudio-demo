@@ -182,9 +182,11 @@ const PROGRESS_CLASS =
 export default function VersionUpload({
   songId,
   requiresReason = false,
+  onBusyChange,
 }: {
   songId: string
   requiresReason?: boolean
+  onBusyChange?: (busy: boolean) => void
 }) {
   const queryClient = useQueryClient()
 
@@ -349,6 +351,10 @@ export default function VersionUpload({
   }
 
   const busy = validating || mutation.isPending
+
+  useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
 
   return (
     <section className={cn(PANEL_CLASS, 'space-y-5 p-6 max-sm:p-4')}>
