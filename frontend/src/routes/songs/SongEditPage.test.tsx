@@ -38,6 +38,10 @@ import {
  * TS-25 (HU-14) — ts-14.06, spec frontend HU-14 §4 tests 15 y 16: historial
  * de versiones en la página. La precarga responde al historial con una página
  * vacía; la subida necesita la duración simulada (HU-14 §3.4).
+ *
+ * TS-73 (épica TS-67) — ts-44.03, spec frontend TS-73 §4 tests 5 y 6 (subida en
+ * un diálogo desde la cabecera, al final) y las enmiendas de §4 a los tests que
+ * suben o leen el formulario: ahora lo abren antes con «Subir nueva versión».
  */
 const PRODUCTION_ID = '9d3c6a52-1f2b-4c3d-8e4f-5a6b7c8d9e0f'
 const ID = '9d3d7b63-2a3c-4d4e-9f5a-6b7c8d9e0f1a'
@@ -128,6 +132,11 @@ function textoEnRol(rol: 'alert' | 'status', texto: string) {
 async function esperarPrecarga() {
   await screen.findByLabelText('Nombre')
   await waitFor(() => expect(nombre().value).toBe('Intro'))
+}
+
+async function abrirSubida(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: 'Subir nueva versión' }))
+  return screen.getByRole('dialog', { name: 'Subir versión' })
 }
 
 async function abrirDialogo(user: ReturnType<typeof userEvent.setup>) {
@@ -454,8 +463,9 @@ describe('SongEditPage — subida de versiones', () => {
     const user = userEvent.setup({ applyAccept: false })
 
     await esperarPrecarga()
-    expect(screen.getByRole('heading', { name: 'Subir versión' })).toBeTruthy()
     expect(nombre()).toBeTruthy()
+    await abrirSubida(user)
+    expect(screen.getByRole('heading', { name: 'Subir versión' })).toBeTruthy()
 
     await user.upload(
       screen.getByLabelText('Archivo de audio'),
@@ -477,6 +487,7 @@ describe('SongEditPage — subida de versiones', () => {
     expect(await screen.findByRole('heading', { name: 'Canción no encontrada' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Subir versión' })).toBeNull()
     expect(screen.queryByLabelText('Archivo de audio')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Subir nueva versión' })).toBeNull()
   })
 })
 
@@ -508,6 +519,7 @@ describe('SongEditPage — historial de versiones (HU-14)', () => {
     expect(await screen.findByText('Todavía no hay versiones verificadas.')).toBeTruthy()
     expect(historial()).toHaveLength(1)
 
+    await abrirSubida(user)
     await user.upload(
       screen.getByLabelText('Archivo de audio'),
       archivoDeAudio({ name: 'toma.wav', type: 'audio/wav', cabecera: 'wav' }),
@@ -518,6 +530,9 @@ describe('SongEditPage — historial de versiones (HU-14)', () => {
 
     await waitFor(() => expect(textoEnRol('status', 'Versión v1 verificada.')).toBe(true))
     await waitFor(() => expect(historial()).toHaveLength(2))
+    // El diálogo es modal: el historial de detrás se lee al cerrarlo.
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const items = await screen.findAllByRole('listitem')
     expect(items.map((item) => item.querySelector('time') !== null)).toEqual([true])
     expect(screen.getByText('v1')).toBeTruthy()
@@ -555,8 +570,10 @@ describe('SongEditPage — motivo de la versión (TS-90)', () => {
         return conPrecarga(() => ({ status: 500 }))(peticion)
       })
       renderEdicion()
+      const user = userEvent.setup()
 
       await esperarPrecarga()
+      await abrirSubida(user)
       expect(await screen.findByRole('radiogroup', { name: leyenda })).toBeTruthy()
       // La consulta se comparte con el historial: un solo GET (§3.2).
       expect(
@@ -564,4 +581,53 @@ describe('SongEditPage — motivo de la versión (TS-90)', () => {
       ).toHaveLength(1)
     },
   )
+})
+
+describe('SongEditPage — la canción en una pantalla (TS-73)', () => {
+  it('la subida se abre en un diálogo', async () => {
+    simularApi(conPrecarga(() => ({ status: 500 })))
+    renderEdicion()
+    const user = userEvent.setup()
+
+    await esperarPrecarga()
+    expect(screen.queryByRole('heading', { name: 'Subir versión' })).toBeNull()
+    expect(screen.queryByLabelText('Archivo de audio')).toBeNull()
+
+    const dialogo = await abrirSubida(user)
+    expect(dialogo).toBeTruthy()
+    expect(screen.getByLabelText('Archivo de audio')).toBeTruthy()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('button', { name: 'Subir nueva versión' })).toBeTruthy()
+  })
+
+  it('el diálogo no se cierra mientras sube', async () => {
+    simularDuracion(12.5)
+    const s3 = simularS3()
+    simularApi(
+      conPrecarga((peticion) =>
+        peticion.method === 'POST' && peticion.url === `${URL_CANCION}/versions`
+          ? firmaSimulada(1, ID)
+          : { status: 500 },
+      ),
+    )
+    renderEdicion()
+    const user = userEvent.setup({ applyAccept: false })
+
+    await esperarPrecarga()
+    await abrirSubida(user)
+    await user.upload(
+      screen.getByLabelText('Archivo de audio'),
+      archivoDeAudio({ name: 'toma.wav', type: 'audio/wav', cabecera: 'wav' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Subir versión' }))
+    await waitFor(() => expect(s3).toHaveLength(1))
+    expect(screen.getByRole('progressbar', { name: 'Progreso de la subida' })).toBeTruthy()
+
+    // S3 no responde: la subida sigue en curso.
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Subir versión' })).toBeTruthy()
+    expect(screen.getByRole('progressbar', { name: 'Progreso de la subida' })).toBeTruthy()
+  })
 })
