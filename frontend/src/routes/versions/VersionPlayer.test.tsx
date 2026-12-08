@@ -32,6 +32,8 @@ import { comentarioCreado, comentarioListado, listaDeComentarios } from '@/test/
  * con la URL caducada o en plena renovación.
  * TS-91 — ts-amp-analisis.06, spec frontend TS-91 §4.5 test 28 (chequeo técnico
  * en el reproductor, al final).
+ * TS-73 (épica TS-67) — ts-44.03, spec frontend TS-73 §4 test 4 (cabecera
+ * «Sonando», al final).
  *
  * Contrato de GET /api/v1/versions/{version}/playback-url: spec backend HU-16
  * §3.5 y §3.6. jsdom no carga audio: los eventos del <audio> se disparan a mano
@@ -721,5 +723,22 @@ describe('VersionPlayer — chequeo técnico (TS-91)', () => {
 
     const seccion = screen.getByRole('region', { name: 'Chequeo técnico' })
     expect(seccion.textContent).toContain('Sin análisis')
+  })
+})
+
+describe('VersionPlayer — cabecera (TS-73)', () => {
+  it.each([
+    { label: 'Master final', nombre: 'V3 · Master final' },
+    { label: null, nombre: 'V3' },
+  ])('la cabecera dice qué suena: $nombre', async ({ label, nombre }) => {
+    simularUrls()
+    renderReproductor(false, { ...VERSION, label })
+
+    const region = screen.getByRole('region', { name: 'Reproductor' })
+    expect(within(region).getByText('Sonando')).toBeTruthy()
+    expect(within(region).getByText(nombre)).toBeTruthy()
+    // Sin etiqueta, el respaldo «v3» repetiría el número.
+    expect(within(region).queryByText(/·\s*v3$/)).toBeNull()
+    await audioConUrl(1)
   })
 })
