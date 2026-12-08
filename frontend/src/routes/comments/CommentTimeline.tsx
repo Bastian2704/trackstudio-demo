@@ -7,17 +7,15 @@ import { formatTimestamp, groupMarkers } from './commentSchema'
 
 interface CommentTimelineProps {
   version: Version
-  /** Posición del audio en ms, redondeada al segundo. */
-  positionMs: number
   onSeek: (ms: number) => void
 }
 
 /**
- * Barra de 0 a `duration_ms` con el avance y un marcador por grupo de
+ * Capa sobre la pista del reproductor con un marcador por grupo de
  * comentarios. Cada marcador es un botón que salta a su comentario; un grupo
  * salta al primero.
  */
-export default function CommentTimeline({ version, positionMs, onSeek }: CommentTimelineProps) {
+export default function CommentTimeline({ version, onSeek }: CommentTimelineProps) {
   const query = useQuery(commentsQuery(version.id))
   const duration = version.duration_ms
 
@@ -31,19 +29,11 @@ export default function CommentTimeline({ version, positionMs, onSeek }: Comment
     : []
 
   return (
-    <div data-testid="comment-timeline" className="relative h-6">
-      {/* El avance ya lo anuncia el <audio>: la pista solo se ve. */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-muted"
-      >
-        <div
-          data-testid="comment-progress"
-          className="h-full rounded-full bg-ring"
-          style={{ width: `${Math.min(positionMs / duration, 1) * 100}%` }}
-        />
-      </div>
-
+    // Sin eventos en la capa: los clics entre marcadores llegan a la pista de debajo.
+    <div
+      data-testid="comment-timeline"
+      className="pointer-events-none absolute inset-x-0 bottom-1/2"
+    >
       {groups.map((group) => {
         const ms = Math.round(group.fraction * duration)
         const mark = formatTimestamp(ms)
@@ -58,7 +48,7 @@ export default function CommentTimeline({ version, positionMs, onSeek }: Comment
                 ? `Ir a los ${group.count} comentarios desde ${mark}`
                 : `Ir al comentario en ${mark}`
             }
-            className="absolute top-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="pointer-events-auto absolute bottom-0 flex size-6 -translate-x-1/2 items-end justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{ left: `${group.fraction * 100}%` }}
             onClick={() => onSeek(ms)}
           >
