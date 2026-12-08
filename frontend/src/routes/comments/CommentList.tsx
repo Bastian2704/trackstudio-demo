@@ -16,7 +16,9 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import type { ApiErrorBody } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { formatDateTime } from '@/lib/dates'
+import { PANEL_CLASS } from '@/routes/artists/artistStyles'
 import type { Version } from '@/routes/versions/versionSchema'
 
 import { commentsQuery, deleteComment } from './commentApi'
@@ -76,9 +78,22 @@ export default function CommentList({ version, onSeek }: CommentListProps) {
 
   if (query.isPending) {
     body = (
-      <p role="status" className="text-sm text-muted-foreground">
-        Cargando comentarios…
-      </p>
+      <>
+        <p role="status" className="text-sm text-muted-foreground">
+          Cargando comentarios…
+        </p>
+        <div aria-hidden="true" className="space-y-4">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex items-start gap-4">
+              <div className="h-6 w-14 animate-pulse rounded bg-muted" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </>
     )
   } else if (query.isError) {
     const notFound =
@@ -88,12 +103,17 @@ export default function CommentList({ version, onSeek }: CommentListProps) {
     body = notFound ? (
       <ErrorAlert>Esta versión ya no está disponible.</ErrorAlert>
     ) : (
-      <div className="space-y-2">
-        <ErrorAlert>No se pudieron cargar los comentarios.</ErrorAlert>
-        <Button type="button" variant="outline" onClick={() => void query.refetch()}>
+      <ErrorAlert>
+        No se pudieron cargar los comentarios. El audio sigue disponible.
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-3"
+          onClick={() => void query.refetch()}
+        >
           Reintentar
         </Button>
-      </div>
+      </ErrorAlert>
     )
   } else if (query.data.length === 0) {
     body = (
@@ -106,7 +126,7 @@ export default function CommentList({ version, onSeek }: CommentListProps) {
     )
   } else {
     body = (
-      <ol className="divide-y divide-border">
+      <ol className="divide-y divide-border border-b border-border">
         {query.data.map((comment) => {
           const mark = formatTimestamp(comment.timestamp_ms)
 
@@ -151,7 +171,7 @@ export default function CommentList({ version, onSeek }: CommentListProps) {
   const total = query.isSuccess ? query.data.length : 0
 
   return (
-    <section aria-labelledby={headingId} className="space-y-2">
+    <section aria-labelledby={headingId} className={cn(PANEL_CLASS, 'space-y-3 p-6 max-sm:p-4')}>
       <div className="flex items-baseline justify-between gap-3">
         <h3
           id={headingId}
@@ -163,7 +183,8 @@ export default function CommentList({ version, onSeek }: CommentListProps) {
         </h3>
         {total > 0 && (
           <p className="text-xs text-muted-foreground">
-            {`${total} ${total === 1 ? 'comentario' : 'comentarios'}`}
+            {total}
+            <span className="max-sm:hidden"> · por marca de tiempo</span>
           </p>
         )}
       </div>
