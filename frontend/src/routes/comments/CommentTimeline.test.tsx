@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,7 +16,8 @@ import { comentarioListado, listaDeComentarios } from '@/test/comentarios'
  *
  * TS-74 — ts-45.03, spec frontend TS-74 §4.1: la barra queda solo con los
  * marcadores; el avance y la pista pasan al reproductor (VersionPlayer, test 4).
- * Test 7 (§3.3): estado escuchado o pendiente de cada marcador.
+ * Test 7 (§3.3): estado escuchado o pendiente de cada marcador. Test 11
+ * (§3.9): el globo con los comentarios del marcador.
  *
  * Se busca por data-testid (spec HU-18 §5): comment-timeline (capa de
  * marcadores) y comment-marker (cada grupo, en style.left).
@@ -129,9 +130,39 @@ describe('CommentTimeline', () => {
     await waitFor(() => expect(marcadores()).toHaveLength(3))
 
     expect(marcadores().map((m) => m.dataset.state)).toEqual(['played', 'played', 'upcoming'])
-    for (const marcador of marcadores()) {
-      expect(marcador.getAttribute('title')).toBe(marcador.getAttribute('aria-label'))
-    }
+    // La etiqueta con el segundo va justo después de su marcador, oculta al lector.
+    expect(marcadores().map((m) => m.nextElementSibling?.textContent)).toEqual([
+      '0:00',
+      '0:25',
+      '0:50',
+    ])
+    expect(marcadores()[0].nextElementSibling?.getAttribute('aria-hidden')).toBe('true')
+  })
+
+  it('el marcador abre el globo con sus comentarios', async () => {
+    simularApi(() =>
+      listaDeComentarios([
+        comentarioListado({ timestamp_ms: 10000, body: 'Sube la voz' }),
+        comentarioListado({ timestamp_ms: 10500, body: 'Baja el bajo' }),
+        comentarioListado({ timestamp_ms: 50000, body: 'Corta el final' }),
+      ]),
+    )
+    const { onSeek, user } = renderBarra()
+
+    const grupo = await screen.findByRole('button', { name: 'Ir a los 2 comentarios desde 0:10' })
+    await user.click(grupo)
+
+    expect(onSeek).toHaveBeenCalledWith(10000)
+    const globo = await screen.findByRole('dialog', { name: '0:10 · 2 comentarios' })
+    expect(within(globo).getByText('Sube la voz')).toBeTruthy()
+    expect(within(globo).getByText('Baja el bajo')).toBeTruthy()
+    expect(within(globo).queryByText('Corta el final')).toBeNull()
+    expect(within(globo).getAllByText('0:10')).toHaveLength(2)
+
+    await user.click(within(globo).getByRole('button', { name: 'Cerrar' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(grupo))
   })
 
   it('agrupa los marcadores cercanos', async () => {

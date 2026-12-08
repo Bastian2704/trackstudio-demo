@@ -29,7 +29,8 @@ import { comentarioListado, listaDeComentarios } from '@/test/comentarios'
  *
  * TS-74 — ts-45.03, spec frontend TS-74 §4 test 6 y §4.1 (§3.5): el encabezado
  * cuenta con «{n} · por marca de tiempo» (el plural pasa a CommentForm) y
- * «Reintentar» va dentro del aviso de error.
+ * «Reintentar» va dentro del aviso de error. Test 12 (§3.5): la fila entera
+ * salta a su punto.
  */
 const VERSION: Version = {
   id: '9d3e0000-0000-4000-8000-000000000003',
@@ -307,6 +308,20 @@ describe('CommentList — saltar y eliminar (HU-19)', () => {
     expect(onSeek).toHaveBeenCalledTimes(1)
     expect(onSeek).toHaveBeenCalledWith(82500)
     expect(document.activeElement).toBe(marca)
+  })
+
+  it('pulsar un comentario salta a su punto', async () => {
+    simularApi(() => listaDeComentarios(tresComentarios()))
+    const { onSeek, user } = renderLista()
+
+    await user.click(await screen.findByText('Sube la voz en el coro.'))
+
+    expect(onSeek).toHaveBeenCalledTimes(1)
+    expect(onSeek).toHaveBeenCalledWith(82500)
+
+    await user.click(papelera('1:22'))
+
+    expect(onSeek).toHaveBeenCalledTimes(1)
   })
 
   it('solo los propios tienen papelera', async () => {
