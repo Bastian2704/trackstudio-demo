@@ -18,8 +18,9 @@ import { reproduccionSimulada, simularReproduccion, urlFirmada } from '@/test/au
  * chequeo en cada versión, al final).
  * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.2 tests 11 y 12 (enlace
  * «Comparar», al final). El render va dentro de MemoryRouter por ese <Link>.
- * TS-73 (épica TS-67) — ts-44.03, spec frontend TS-73 §4 tests 1, 2 y 7
- * (formato, duración, versión que suena y cierre del reproductor, al final) y
+ * TS-73 (épica TS-67) — ts-44.03, spec frontend TS-73 §4 tests 1, 2, 7
+ * y 8 (formato, duración, versión que suena, cierre del reproductor y contador,
+ * al final) y
  * las enmiendas de §4 a tres tests de HU-15 (botón de icono y cabecera
  * «V{n} · {etiqueta}» del reproductor).
  *
@@ -890,5 +891,15 @@ describe('VersionHistory — fidelidad visual (TS-73)', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('heading', { name: 'Historial de versiones' }),
     )
+  })
+
+  it.each([
+    [1, '1 versión'],
+    [16, '16 versiones'],
+  ])('la cabecera cuenta las versiones (%i)', async (total, texto) => {
+    simularApi(() => pagina([version(total)], { total }))
+    renderHistorial()
+
+    expect(await screen.findByText(texto)).toBeTruthy()
   })
 })
