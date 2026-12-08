@@ -131,7 +131,18 @@ export default function CommentList({ version, onSeek }: CommentListProps) {
           const mark = formatTimestamp(comment.timestamp_ms)
 
           return (
-            <li key={comment.id} className="flex items-start gap-4 py-3">
+            // Atajo de ratón: con teclado se salta con la marca.
+            <li
+              key={comment.id}
+              className="flex cursor-pointer items-start gap-4 py-3 transition-colors hover:bg-muted/40"
+              onClick={(event) => {
+                const target = event.target as Element
+                // Los clics del diálogo de borrado llegan por el árbol de React aunque estén en un portal.
+                if (!event.currentTarget.contains(target)) return
+                if (target.closest('a, button, input, textarea, select, label, form')) return
+                onSeek(comment.timestamp_ms)
+              }}
+            >
               <button
                 type="button"
                 aria-label={`Ir a ${mark}`}
