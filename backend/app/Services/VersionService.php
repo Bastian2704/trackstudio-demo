@@ -285,8 +285,9 @@ final class VersionService
     }
 
     /**
-     * Aviso al artista dueño con acceso vigente y no inactivo (TS-94 §3.2,
-     * misma condición que `Production::scopeAccessibleBy`). No exige cuenta.
+     * Avisa al artista dueño solo si puede abrir la versión: acceso vigente y
+     * no inactivo, la misma condición que `Production::scopeAccessibleBy`.
+     * No exige cuenta: el correo es el que el productor registró.
      */
     private function notifyArtist(Version $version): void
     {
@@ -305,7 +306,7 @@ final class VersionService
         }
     }
 
-    /** Aviso al productor configurado (TS-94 §3.3, D6.4 enmienda de 2026-12-07). */
+    /** Avisa al productor del estudio; sin dirección configurada, lo registra y no envía. */
     private function notifyProducer(VersionReview $review): void
     {
         $to = trim((string) config('app.studio_producer_email'));
@@ -325,7 +326,7 @@ final class VersionService
 
     /**
      * Envía fuera de la transacción: un fallo no deshace la acción ni cambia
-     * la respuesta; se registra sin la dirección y se reporta a Sentry (TS-94 §3.4).
+     * la respuesta; se registra sin la dirección y se reporta a Sentry.
      */
     private function send(string $event, Version $version, string $to, Mailable $mail): void
     {

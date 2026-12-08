@@ -51,6 +51,7 @@ Backend: 1179 tests (1176 pasan y 3 se saltan); Pint y PHPStan limpios. Falta `.
 - **`STUDIO_PRODUCER_EMAIL` en Railway** (staging y producción): del equipo y antes del gate R2 del 2026-12-10. Sin ella, la decisión se guarda igual, pero el aviso al productor se omite con `review_mail.skipped`.
 - **v60 §6** (`VITE_STUDIO_CONTACT_EMAIL`, `TS-33` `.09`) y **la prueba con dos artistas** (v61 §7.1): como en v62.
 - **ABIERTOS del ADR:** 5.8, 8.5 y 11.5; D7.10 PARCIAL. Ninguno bloquea.
+- **Markdown en el texto del artista** (review del PR): `{{ $body }}` escapa el HTML, pero la plantilla de `VersionReviewedMail` pasa después por el renderizador de Markdown, así que `[texto](https://…)` llega al productor como enlace clicable. Riesgo bajo: el único destinatario es el productor y quien escribe es un artista invitado. No se arregla en este PR; se retoma en `TS-39` o cuando se trate el ADR 8.5.
 
 ## 7. Próximos pasos
 

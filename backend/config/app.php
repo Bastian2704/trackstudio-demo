@@ -54,7 +54,7 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
-    // TS-94 destinatario del aviso de decisión.
+    // Destinatario del aviso cuando el artista decide sobre una versión.
     'studio_producer_email' => env('STUDIO_PRODUCER_EMAIL'),
 
     /*
