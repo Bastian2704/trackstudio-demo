@@ -953,9 +953,11 @@ describe('VersionHistory — comentarios (TS-74)', () => {
     await user.click(screen.getByRole('textbox', { name: '¿Qué hay que cambiar?' }))
     await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
-    // El diálogo vive en un portal: sus clics no deben subir a la tarjeta.
+    // El diálogo vive en un portal: sus clics no deben subir a la tarjeta, ni
+    // siquiera los que no caen en un control.
     await user.click(screen.getByRole('button', { name: 'Aprobar v4' }))
     const dialogo = await screen.findByRole('alertdialog', { name: '¿Aprobar v4?' })
+    await user.click(within(dialogo).getByRole('heading', { name: '¿Aprobar v4?' }))
     await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
 
     expect(screen.queryByRole('region', { name: 'Reproductor' })).toBeNull()

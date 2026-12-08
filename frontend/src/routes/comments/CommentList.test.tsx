@@ -320,6 +320,10 @@ describe('CommentList — saltar y eliminar (HU-19)', () => {
     expect(onSeek).toHaveBeenCalledWith(82500)
 
     await user.click(papelera('1:22'))
+    // El diálogo vive en un portal: un clic en su texto no debe subir a la fila.
+    await user.click(
+      within(dialogo()).getByText('El comentario se borrará y no se puede deshacer.'),
+    )
 
     expect(onSeek).toHaveBeenCalledTimes(1)
   })
