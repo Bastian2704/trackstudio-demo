@@ -5,13 +5,16 @@ import { isAxiosError } from 'axios'
 import ErrorAlert from '@/components/ErrorAlert'
 import { useHasRole } from '@/hooks/useRole'
 import type { ApiErrorBody } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { CHIP_CLASS } from '@/routes/artists/artistStyles'
 import CommentForm from '@/routes/comments/CommentForm'
 import CommentList from '@/routes/comments/CommentList'
 import CommentTimeline from '@/routes/comments/CommentTimeline'
 
+import ReviewStatusBadge from './ReviewStatusBadge'
 import { TechnicalCheck } from './TechnicalCheck'
 import { fetchPlaybackUrl } from './versionApi'
-import { type Version, versionTitle } from './versionSchema'
+import { changeCategoryLabel, type Version, versionTitle } from './versionSchema'
 
 let mounts = 0
 
@@ -79,6 +82,7 @@ export default function VersionPlayer({ version }: { version: Version }) {
           // monta otro <audio> para que el navegador vuelva a cargar.
           key={query.dataUpdatedAt}
           ref={audioRef}
+          className="w-full"
           controls
           src={query.data.url}
           controlsList="nodownload"
@@ -138,9 +142,28 @@ export default function VersionPlayer({ version }: { version: Version }) {
     )
   }
 
+  // Sin etiqueta, versionTitle da «v{n}», que repetiría el número.
+  const heading = version.label
+    ? `V${version.version_number} · ${version.label}`
+    : `V${version.version_number}`
+
   return (
-    <section aria-label="Reproductor" className="space-y-2">
-      <p className="text-sm">Reproduciendo: {title}</p>
+    <section
+      aria-label="Reproductor"
+      className="space-y-4 rounded-lg border border-border bg-card p-5 max-sm:p-4"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <p className="text-[11px] font-semibold tracking-[1px] text-muted-foreground uppercase">
+          Sonando
+        </p>
+        <p className="min-w-0 text-lg font-medium break-words max-sm:basis-full">{heading}</p>
+        {version.change_category && (
+          <span className={cn(CHIP_CLASS, 'bg-accent text-accent-foreground')}>
+            {changeCategoryLabel(version.change_category)}
+          </span>
+        )}
+        {version.review_status && <ReviewStatusBadge status={version.review_status} />}
+      </div>
       {body}
     </section>
   )

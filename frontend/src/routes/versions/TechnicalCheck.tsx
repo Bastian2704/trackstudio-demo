@@ -21,8 +21,8 @@ const STATE_LABEL: Record<CheckState, string> = {
 
 const STATE_ICON = { ok: Check, warning: TriangleAlert, not_applicable: CircleMinus }
 const STATE_COLOR = {
-  ok: 'text-emerald-500',
-  warning: 'text-amber-400',
+  ok: 'text-success',
+  warning: 'text-warning',
   not_applicable: 'text-muted-foreground',
 }
 
@@ -62,7 +62,7 @@ function Card({
 
   return (
     <li
-      className={`space-y-1 rounded-lg border p-3 ${state === 'warning' ? 'border-amber-400' : ''}`}
+      className={`space-y-1 rounded-[8px] border bg-background/40 p-4 ${state === 'warning' ? 'border-warning' : 'border-border'}`}
     >
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icon aria-hidden className={`size-3 ${STATE_COLOR[state]}`} />
@@ -160,7 +160,7 @@ export function TechnicalCheck({ version }: { version: Version }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-3 rounded-xl border p-4">
+    <section aria-labelledby={headingId} className="space-y-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 id={headingId} className="font-semibold">
           Chequeo técnico
