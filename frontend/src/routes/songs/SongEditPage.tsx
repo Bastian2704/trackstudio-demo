@@ -71,7 +71,7 @@ export default function SongEditPage() {
   if (query.isError) {
     const notFound = query.error.response?.data?.code === 'RESOURCE_NOT_FOUND'
     return (
-      <main className="mx-auto max-w-lg space-y-6">
+      <main className="space-y-8">
         <h1 className={TITLE_CLASS}>{notFound ? 'Canción no encontrada' : 'Editar canción'}</h1>
         {!notFound && <ErrorAlert>No se pudo cargar la canción.</ErrorAlert>}
       </main>
@@ -79,7 +79,7 @@ export default function SongEditPage() {
   }
 
   return (
-    <main className="mx-auto max-w-lg space-y-6">
+    <main className="space-y-8">
       {query.isSuccess && (
         <Link to={`/producciones/${query.data.production_id}/editar`} className={BACK_LINK_CLASS}>
           <ChevronLeft aria-hidden="true" className="size-4" />
@@ -99,7 +99,7 @@ export default function SongEditPage() {
         <p className="text-sm text-muted-foreground">Cargando…</p>
       ) : (
         <>
-          <section className={cn(PANEL_CLASS, 'p-6')}>
+          <section className={cn(PANEL_CLASS, 'max-w-lg p-6')}>
             <SongForm
               withStatus
               values={{ name: query.data.name, status: query.data.status }}
@@ -107,7 +107,9 @@ export default function SongEditPage() {
               onSubmit={(input) => updateMutation.mutateAsync(input)}
             />
           </section>
-          <VersionUpload songId={id} requiresReason={(versionsQuery.data?.meta.total ?? 0) > 0} />
+          <div className="max-w-lg">
+            <VersionUpload songId={id} requiresReason={(versionsQuery.data?.meta.total ?? 0) > 0} />
+          </div>
           <VersionHistory songId={id} />
           <AlertDialog
             open={confirmOpen}
