@@ -150,7 +150,7 @@ export default function VersionPlayer({ version }: { version: Version }) {
   return (
     <section
       aria-label="Reproductor"
-      className="space-y-4 rounded-lg border border-border bg-card p-5 max-sm:p-4"
+      className="space-y-4 rounded-lg border border-border bg-popover p-5 max-sm:p-4 xl:sticky xl:top-4 xl:z-10"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="text-[11px] font-semibold tracking-[1px] text-muted-foreground uppercase">
