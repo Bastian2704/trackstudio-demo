@@ -73,10 +73,10 @@ export default function CommentTimeline({ version, positionMs, onSeek }: Comment
               </span>
             </Popover.Trigger>
 
-            {/* Visible solo al pasar el ratón o con el foco: siempre a la vista se pisarían. */}
+            {/* Solo al pasar el ratón o con el foco: siempre a la vista se pisarían. En táctil no hay ratón: la marca va en el globo. */}
             <span
               aria-hidden="true"
-              className="absolute bottom-full mb-1 -translate-x-1/2 rounded-md bg-ring/10 px-1.5 py-0.5 text-[11px] font-medium text-ring tabular-nums opacity-0 transition-opacity peer-hover:opacity-100 peer-focus-visible:opacity-100 peer-data-[popup-open]:opacity-0"
+              className="absolute bottom-full mb-1 -translate-x-1/2 rounded-md bg-ring/10 px-1.5 py-0.5 text-[11px] font-medium text-ring tabular-nums opacity-0 transition-opacity peer-hover:opacity-100 peer-focus-visible:opacity-100 peer-data-[popup-open]:opacity-0 max-sm:hidden"
               style={{ left }}
             >
               {mark}
