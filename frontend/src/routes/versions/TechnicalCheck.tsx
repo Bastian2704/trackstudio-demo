@@ -160,7 +160,7 @@ export function TechnicalCheck({ version }: { version: Version }) {
   }
 
   return (
-    <section aria-labelledby={headingId} className="space-y-3 border-t border-border pt-4">
+    <section aria-labelledby={headingId} className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <h3 id={headingId} className="font-semibold">
           Chequeo técnico
