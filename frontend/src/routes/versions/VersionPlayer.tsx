@@ -24,9 +24,11 @@ let mounts = 0
 export default function VersionPlayer({
   version,
   onClose,
+  autoPlay = true,
 }: {
   version: Version
   onClose?: () => void
+  autoPlay?: boolean
 }) {
   const title = versionTitle(version)
   const [mount] = useState(() => ++mounts)
@@ -39,7 +41,7 @@ export default function VersionPlayer({
     retry: false,
   })
 
-  const wantsToPlay = useRef(true)
+  const wantsToPlay = useRef(autoPlay)
   const resumeAt = useRef<number | null>(null)
   const renewing = useRef(false)
   const [failed, setFailed] = useState(false)
@@ -196,7 +198,9 @@ export default function VersionPlayer({
                 className="pointer-events-none absolute top-1/2 size-3.5 -translate-1/2 rounded-full bg-white ring-ring peer-focus-visible:ring-2"
                 style={{ left: `${progress}%` }}
               />
-              {canComment && <CommentTimeline version={version} onSeek={seekTo} />}
+              {canComment && (
+                <CommentTimeline version={version} positionMs={positionMs} onSeek={seekTo} />
+              )}
             </div>
             <span className="text-sm text-muted-foreground tabular-nums max-sm:order-3 max-sm:ml-auto">
               {duration}
