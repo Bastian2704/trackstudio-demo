@@ -18,6 +18,11 @@ import { reproduccionSimulada, simularReproduccion, urlFirmada } from '@/test/au
  * chequeo en cada versión, al final).
  * TS-93 — ts-amp-ab.06, spec frontend TS-93 §4.2 tests 11 y 12 (enlace
  * «Comparar», al final). El render va dentro de MemoryRouter por ese <Link>.
+ * TS-73 (épica TS-67) — ts-44.03, spec frontend TS-73 §4 tests 1, 2, 7
+ * y 8 (formato, duración, versión que suena, cierre del reproductor y contador,
+ * al final) y
+ * las enmiendas de §4 a tres tests de HU-15 (botón de icono y cabecera
+ * «V{n} · {etiqueta}» del reproductor).
  *
  * Contrato de GET /api/v1/songs/{song}/versions: spec backend HU-14 §3.7 y
  * §3.8. El servidor ya devuelve solo `verificada`, de la más reciente a la más
@@ -229,8 +234,10 @@ describe('VersionHistory', () => {
       const master = await screen.findByRole('button', { name: 'Reproducir Master final' })
       const v2 = screen.getByRole('button', { name: 'Reproducir v2' })
 
-      expect(normalizar(master.textContent).trim()).toBe('Reproducir')
-      expect(normalizar(v2.textContent).trim()).toBe('Reproducir')
+      // TS-73 §3.4: botón de icono; el nombre sale del aria-label y el title lo repite.
+      expect(normalizar(master.textContent).trim()).toBe('')
+      expect(master.getAttribute('title')).toBe('Reproducir Master final')
+      expect(v2.getAttribute('title')).toBe('Reproducir v2')
       expect(peticiones.map((p) => p.url)).toEqual([URL_HISTORIAL])
       expect(audios()).toHaveLength(0)
     })
@@ -244,14 +251,12 @@ describe('VersionHistory', () => {
 
       await user.click(await screen.findByRole('button', { name: 'Reproducir Master final' }))
       await waitFor(() => expect(audios()[0]?.getAttribute('src')).toBe(urlFirmada(1)))
-      expect(
-        within(reproductor() as HTMLElement).getByText('Reproduciendo: Master final'),
-      ).toBeTruthy()
+      expect(within(reproductor() as HTMLElement).getByText('V3 · Master final')).toBeTruthy()
 
       await user.click(screen.getByRole('button', { name: 'Reproducir v2' }))
       await waitFor(() => expect(audios()[0]?.getAttribute('src')).toBe(urlFirmada(2)))
       expect(audios()).toHaveLength(1)
-      expect(within(reproductor() as HTMLElement).getByText('Reproduciendo: v2')).toBeTruthy()
+      expect(within(reproductor() as HTMLElement).getByText('V2')).toBeTruthy()
 
       await user.click(screen.getByRole('button', { name: 'Reproducir Master final' }))
       await waitFor(() => expect(audios()[0]?.getAttribute('src')).toBe(urlFirmada(3)))
@@ -311,7 +316,7 @@ describe('VersionHistory', () => {
       expect(await screen.findByText('Mostrando 16–16 de 16 versiones')).toBeTruthy()
       expect(audios()).toHaveLength(1)
       expect(audios()[0].getAttribute('src')).toBe(urlFirmada(1))
-      expect(within(reproductor() as HTMLElement).getByText('Reproduciendo: v16')).toBeTruthy()
+      expect(within(reproductor() as HTMLElement).getByText('V16')).toBeTruthy()
       expect(peticiones.filter((p) => p.url.endsWith('/playback-url'))).toHaveLength(1)
     })
 
@@ -817,5 +822,84 @@ describe('VersionHistory — comparar (TS-93)', () => {
 
     await screen.findAllByRole('listitem')
     expect(enlaces()).toHaveLength(0)
+  })
+})
+
+describe('VersionHistory — fidelidad visual (TS-73)', () => {
+  const tarjeta = (nombre: string) =>
+    screen.getByRole('button', { name: `Reproducir ${nombre}` }).closest('li') as HTMLElement
+
+  it('cada tarjeta muestra el formato y la duración', async () => {
+    simularApi(() =>
+      pagina([
+        version(2, { content_type: 'audio/wav', duration_ms: 213450 }),
+        version(1, { content_type: 'audio/mpeg', duration_ms: null }),
+      ]),
+    )
+    renderHistorial()
+    await screen.findByRole('button', { name: 'Reproducir v2' })
+
+    const v2 = tarjeta('v2')
+    expect(within(v2).getByText('WAV')).toBeTruthy()
+    expect(within(v2).getByText('3:33')).toBeTruthy()
+
+    // Sin duración no se pinta ningún «m:ss» ni «null».
+    const v1 = tarjeta('v1')
+    expect(within(v1).getByText('MP3')).toBeTruthy()
+    expect(within(v1).queryByText(/^\d+:\d{2}$/)).toBeNull()
+    expect(v1.textContent).not.toContain('null')
+  })
+
+  it('marca la versión que suena', async () => {
+    simularReproduccion()
+    let n = 0
+    simularApi(({ url }) =>
+      url.endsWith('/playback-url') ? reproduccionSimulada(++n) : pagina([version(3), version(2)]),
+    )
+    const user = renderHistorial()
+    await screen.findByRole('button', { name: 'Reproducir v3' })
+
+    // Antes de reproducir, ninguna está marcada.
+    expect(tarjeta('v3').getAttribute('aria-current')).toBeNull()
+    expect(tarjeta('v2').getAttribute('aria-current')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Reproducir v2' }))
+    expect(tarjeta('v2').getAttribute('aria-current')).toBe('true')
+    expect(tarjeta('v3').getAttribute('aria-current')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Reproducir v3' }))
+    expect(tarjeta('v3').getAttribute('aria-current')).toBe('true')
+    expect(tarjeta('v2').getAttribute('aria-current')).toBeNull()
+  })
+
+  it('cierra el reproductor', async () => {
+    simularReproduccion()
+    let n = 0
+    simularApi(({ url }) =>
+      url.endsWith('/playback-url') ? reproduccionSimulada(++n) : pagina([version(3), version(2)]),
+    )
+    const user = renderHistorial()
+
+    await user.click(await screen.findByRole('button', { name: 'Reproducir v2' }))
+    await waitFor(() => expect(document.querySelector('audio')).not.toBeNull())
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar reproductor' }))
+
+    expect(screen.queryByRole('region', { name: 'Reproductor' })).toBeNull()
+    expect(document.querySelector('audio')).toBeNull()
+    expect(document.querySelector('[aria-current]')).toBeNull()
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Historial de versiones' }),
+    )
+  })
+
+  it.each([
+    [1, '1 versión'],
+    [16, '16 versiones'],
+  ])('la cabecera cuenta las versiones (%i)', async (total, texto) => {
+    simularApi(() => pagina([version(total)], { total }))
+    renderHistorial()
+
+    expect(await screen.findByText(texto)).toBeTruthy()
   })
 })

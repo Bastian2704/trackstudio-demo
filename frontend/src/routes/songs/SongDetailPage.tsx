@@ -45,7 +45,7 @@ export default function SongDetailPage() {
     : { to: '/producciones', label: 'Volver a producciones' }
 
   return (
-    <main className="mx-auto max-w-lg space-y-6">
+    <main className="space-y-8">
       <Link to={back.to} className={BACK_LINK_CLASS}>
         <ChevronLeft aria-hidden="true" className="size-4" />
         {back.label}

@@ -22,3 +22,7 @@ export const COLUMN_LABEL =
 export const ROW_ACTION =
   'max-lg:h-9 max-lg:w-full max-lg:gap-1 max-lg:rounded-[4px] max-lg:border max-lg:border-border max-lg:bg-muted max-lg:text-[11px] max-lg:font-semibold max-lg:tracking-[0.55px]'
 export const PAGE_BUTTON = 'rounded-[2px] bg-transparent'
+
+// Chips pequeños de las versiones (formato, categoría, estado de revisión)
+export const CHIP_CLASS =
+  'inline-flex items-center gap-1.5 rounded-[4px] px-2 py-0.5 text-[11px] font-semibold'

@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import type { ApiErrorBody } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { INPUT_CLASS, LABEL_CLASS, PANEL_CLASS } from '@/routes/artists/artistStyles'
 
 import { startAnalysis } from './startAnalysis'
 import { confirmVersion, createVersion, S3UploadError, uploadToS3, VerifyError } from './versionApi'
@@ -171,12 +173,20 @@ interface UploadInput {
   }
 }
 
+// El botón nativo del selector de archivo, con el aspecto de un botón con borde.
+const FILE_BUTTON_CLASS =
+  'py-1.5 file:mr-3 file:h-7 file:rounded-[8px] file:border file:border-border file:px-3 file:text-sm file:font-semibold file:text-foreground'
+const PROGRESS_CLASS =
+  'h-1.5 w-full overflow-hidden rounded-full accent-primary [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary'
+
 export default function VersionUpload({
   songId,
   requiresReason = false,
+  onBusyChange,
 }: {
   songId: string
   requiresReason?: boolean
+  onBusyChange?: (busy: boolean) => void
 }) {
   const queryClient = useQueryClient()
 
@@ -342,9 +352,13 @@ export default function VersionUpload({
 
   const busy = validating || mutation.isPending
 
+  useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
+
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Subir versión</h2>
+    <section className={cn(PANEL_CLASS, 'space-y-5 p-6 max-sm:p-4')}>
+      <h2 className="text-xl/7 font-semibold">Subir versión</h2>
 
       {error && <ErrorAlert>{error}</ErrorAlert>}
 
@@ -355,13 +369,16 @@ export default function VersionUpload({
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="version-file">Archivo de audio</Label>
+        <Label htmlFor="version-file" className={LABEL_CLASS}>
+          Archivo de audio
+        </Label>
 
         <Input
           key={inputKey}
           id="version-file"
           type="file"
           accept=".wav,.mp3,audio/wav,audio/mpeg"
+          className={cn(INPUT_CLASS, FILE_BUTTON_CLASS)}
           aria-describedby="version-file-help"
           disabled={busy}
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
@@ -384,7 +401,7 @@ export default function VersionUpload({
             aria-label="Progreso de la subida"
             max={100}
             value={progress}
-            className="w-full"
+            className={PROGRESS_CLASS}
           />
 
           <p className="text-sm">Subiendo… {progress} %</p>
@@ -397,7 +414,7 @@ export default function VersionUpload({
             aria-label="Progreso del análisis"
             max={100}
             value={analysisProgress}
-            className="w-full"
+            className={PROGRESS_CLASS}
           />
 
           <p className="text-sm">
@@ -433,7 +450,7 @@ export default function VersionUpload({
             .join(' ') || undefined
         }
       >
-        <legend className="text-sm font-medium">
+        <legend className={LABEL_CLASS}>
           {requiresReason ? (
             <>
               ¿Qué cambió?<span aria-hidden="true"> *</span>
@@ -496,7 +513,7 @@ export default function VersionUpload({
       </fieldset>
 
       <div className="space-y-2">
-        <Label htmlFor="version-description">
+        <Label htmlFor="version-description" className={LABEL_CLASS}>
           {reasonRequired ? (
             <>
               ¿Qué cambió y por qué?<span aria-hidden="true"> *</span>
@@ -508,6 +525,7 @@ export default function VersionUpload({
 
         <Textarea
           id="version-description"
+          className="min-h-24 bg-muted"
           value={description}
           maxLength={1000}
           disabled={busy}
@@ -530,10 +548,13 @@ export default function VersionUpload({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="version-label">Etiqueta (opcional)</Label>
+        <Label htmlFor="version-label" className={LABEL_CLASS}>
+          Etiqueta (opcional)
+        </Label>
 
         <Input
           id="version-label"
+          className={INPUT_CLASS}
           value={label}
           maxLength={100}
           disabled={busy}
@@ -541,9 +562,16 @@ export default function VersionUpload({
         />
       </div>
 
-      <Button type="button" disabled={busy} onClick={() => void submit()}>
-        Subir versión
-      </Button>
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          className="h-10 px-6 max-sm:w-full"
+          disabled={busy}
+          onClick={() => void submit()}
+        >
+          Subir versión
+        </Button>
+      </div>
     </section>
   )
 }
