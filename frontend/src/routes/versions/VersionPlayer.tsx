@@ -162,24 +162,27 @@ export default function VersionPlayer({
     <section aria-label="Reproductor" className="rounded-lg border border-border bg-card">
       {/* Solo la barra queda fija: el chequeo y los comentarios pasan por debajo al bajar. */}
       <div className="sticky top-0 z-10 space-y-3 rounded-t-lg border-b border-border bg-popover p-5 max-sm:p-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="text-[11px] font-semibold tracking-[1px] text-muted-foreground uppercase">
-            Sonando
-          </p>
-          <p className="min-w-0 text-lg font-medium break-words max-sm:basis-full">{heading}</p>
-          {version.change_category && (
-            <span className={cn(CHIP_CLASS, 'bg-accent text-accent-foreground')}>
-              {changeCategoryLabel(version.change_category)}
-            </span>
-          )}
-          {version.review_status && <ReviewStatusBadge status={version.review_status} />}
+        {/* La X va fuera del bloque que salta de línea: siempre en la esquina superior derecha. */}
+        <div className="flex items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="text-[11px] font-semibold tracking-[1px] text-muted-foreground uppercase">
+              Sonando
+            </p>
+            <p className="min-w-0 text-lg font-medium break-words max-sm:basis-full">{heading}</p>
+            {version.change_category && (
+              <span className={cn(CHIP_CLASS, 'bg-accent text-accent-foreground')}>
+                {changeCategoryLabel(version.change_category)}
+              </span>
+            )}
+            {version.review_status && <ReviewStatusBadge status={version.review_status} />}
+          </div>
           {onClose && (
             <Button
               variant="ghost"
               size="icon"
               aria-label="Cerrar reproductor"
               title="Cerrar reproductor"
-              className="ml-auto size-10"
+              className="-mt-2 -mr-2 size-10 shrink-0"
               onClick={onClose}
             >
               <X aria-hidden="true" />
