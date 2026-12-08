@@ -137,8 +137,6 @@ export default function CommentList({ version, onSeek }: CommentListProps) {
               className="flex cursor-pointer items-start gap-4 py-3 transition-colors hover:bg-muted/40"
               onClick={(event) => {
                 const target = event.target as Element
-                // Los clics del diálogo de borrado llegan por el árbol de React aunque estén en un portal.
-                if (!event.currentTarget.contains(target)) return
                 if (target.closest('a, button, input, textarea, select, label, form')) return
                 onSeek(comment.timestamp_ms)
               }}
