@@ -303,6 +303,8 @@ Al crear el artista se genera un token único con expiración; el correo (Resend
 > - **Un fallo de envío no deshace la acción:** la decisión o la verificación ya quedaron guardadas. El error se registra en el log y en Sentry (D9.3), sin reintento. La respuesta HTTP no cambia. Un aviso que no llegó no invalida un dato del dominio, y reintentar sin cola obligaría a guardar el estado del envío.
 > - Plantillas, asunto y textos: spec de `TS-94`. El corte de alcance del S6 (correos primero, propuesta §8) deja esta parte sin implementar sin afectar al flujo.
 
+> **Enmienda de 2026-12-07 (`TS-94`, decisión del equipo): destinatario del aviso de decisión.** El aviso ya no va a `users.email` de `versions.uploaded_by`, sino a la dirección configurada en el backend, `STUDIO_PRODUCER_EMAIL` (`config('app.studio_producer_email')`). El motivo es que `users.email` nunca se llena: la identidad local nace solo de `auth0_sub` y el access token no garantiza el claim `email`. Con un solo productor (varios productores se descartó el 2026-11-23), basta una variable del entorno. El equipo la define en Railway (`CLAUDE.md` §0.6) y no va al repo (D2.2). Si no está definida, no se envía y queda registrado, igual que en la regla anterior para `users.email` nulo. El resto de esta ampliación no cambia. Detalle en [`docs/specs/backend/TS-94.md`](../specs/backend/TS-94.md) §3 y §7.
+
 → *ISO 25010: seguridad (autenticidad). Cubre: RF-01, RF-06.*
 
 ### D6.5 — Acceso a producciones vía pivote `production_access`

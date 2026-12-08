@@ -6,11 +6,14 @@ namespace App\Services;
 
 use App\Contracts\AudioStorageContract;
 use App\Contracts\HashVerifierContract;
+use App\Contracts\MailerContract;
 use App\Enums\ArtistStatus;
 use App\Enums\AudioContentType;
 use App\Enums\ErrorCode;
 use App\Enums\UploadStatus;
 use App\Exceptions\ApiProblemException;
+use App\Mail\VersionInReviewMail;
+use App\Mail\VersionReviewedMail;
 use App\Models\Song;
 use App\Models\User;
 use App\Models\Version;
@@ -19,8 +22,11 @@ use Auth0\Laravel\Users\StatelessUserContract;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 final class VersionService
 {
@@ -28,7 +34,8 @@ final class VersionService
 
     public function __construct(
         private AudioStorageContract $storage,
-        private HashVerifierContract $verifier
+        private HashVerifierContract $verifier,
+        private MailerContract $mailer
     ) {}
 
     /**
@@ -109,13 +116,15 @@ final class VersionService
      * El análisis solo se guarda al verificar; un reintento sobre una
      * versión ya verificada no lo reemplaza.
      *
+     * Solo la llamada que verifica avisa al artista, después del commit.
+     *
      * @param  array{etag: string, duration_ms: int, analysis?: ?array<string, mixed>}  $datos
      */
     public function confirmVersion(Version $version, array $datos): Version
     {
         $etag = strtolower(trim($datos['etag'], '"'));
 
-        /** @var array{0: Version, 1: ?ApiProblemException} $resultado */
+        /** @var array{0: Version, 1: ?ApiProblemException, 2: bool} $resultado */
         $resultado = DB::transaction(function () use ($version, $etag, $datos): array {
             $locked = Version::query()
                 ->whereKey($version->getKey())
@@ -123,7 +132,7 @@ final class VersionService
                 ->firstOrFail();
 
             if ($locked->upload_status === UploadStatus::Verificada) {
-                return [$locked, null];
+                return [$locked, null, false];
             }
 
             if ($locked->upload_status === UploadStatus::Fallida) {
@@ -138,7 +147,7 @@ final class VersionService
                 return [$locked, new ApiProblemException(
                     ErrorCode::PresignedUrlExpired,
                     'La subida caducó antes de confirmarse. Sube el archivo de nuevo.',
-                )];
+                ), false];
             }
 
             $object = $this->verifier->inspect($locked->s3_key);
@@ -147,7 +156,7 @@ final class VersionService
                 return [$locked, new ApiProblemException(
                     ErrorCode::AudioHashMismatch,
                     'No se encontró el archivo subido. Inténtalo de nuevo en unos segundos.',
-                )];
+                ), false];
             }
 
             if ($object['etag'] !== $etag) {
@@ -156,7 +165,7 @@ final class VersionService
                 return [$locked, new ApiProblemException(
                     ErrorCode::AudioHashMismatch,
                     'El archivo almacenado no coincide con la subida. Sube el archivo de nuevo.',
-                )];
+                ), false];
             }
 
             $locked->update([
@@ -168,13 +177,17 @@ final class VersionService
                 'analysis' => $datos['analysis'] ?? null,
             ]);
 
-            return [$locked, null];
+            return [$locked, null, true];
         });
 
-        [$confirmed, $problem] = $resultado;
+        [$confirmed, $problem, $justVerified] = $resultado;
 
         if ($problem !== null) {
             throw $problem;
+        }
+
+        if ($justVerified) {
+            $this->notifyArtist($confirmed);
         }
 
         return $confirmed;
@@ -218,7 +231,7 @@ final class VersionService
 
         $usuario = User::firstOrCreate(['auth0_sub' => $artista->getAuthIdentifier()]);
 
-        return DB::transaction(function () use ($version, $datos, $usuario): VersionReview {
+        $review = DB::transaction(function () use ($version, $datos, $usuario): VersionReview {
             Song::query()->whereKey($version->song_id)->lockForUpdate()->firstOrFail();
 
             if ($version->review()->exists()) {
@@ -239,6 +252,10 @@ final class VersionService
                 throw $this->closedRound(self::ALREADY_DECIDED);
             }
         });
+
+        $this->notifyProducer($review);
+
+        return $review;
     }
 
     /**
@@ -265,6 +282,64 @@ final class VersionService
         abort_unless($version->upload_status === UploadStatus::Verificada, 404);
 
         return $version->analysis['series'] ?? null;
+    }
+
+    /**
+     * Avisa al artista dueño solo si puede abrir la versión: acceso vigente y
+     * no inactivo, la misma condición que `Production::scopeAccessibleBy`.
+     * No exige cuenta: el correo es el que el productor registró.
+     */
+    private function notifyArtist(Version $version): void
+    {
+        $production = $version->song()->firstOrFail()->production()->firstOrFail();
+        $artist = $production->artist;
+
+        $hasAccess = $artist !== null
+            && $artist->status !== ArtistStatus::Inactivo
+            && $production->accesses()
+                ->where('artist_id', $artist->id)
+                ->whereNull('revoked_at')
+                ->exists();
+
+        if ($hasAccess) {
+            $this->send('in_review', $version, $artist->email, new VersionInReviewMail($version));
+        }
+    }
+
+    /** Avisa al productor del estudio; sin dirección configurada, lo registra y no envía. */
+    private function notifyProducer(VersionReview $review): void
+    {
+        $to = trim((string) config('app.studio_producer_email'));
+
+        if ($to === '') {
+            Log::warning('review_mail.skipped', [
+                'event' => 'reviewed',
+                'version_id' => $review->version_id,
+                'reason' => 'producer_email_missing',
+            ]);
+
+            return;
+        }
+
+        $this->send('reviewed', $review->version, $to, new VersionReviewedMail($review));
+    }
+
+    /**
+     * Envía fuera de la transacción: un fallo no deshace la acción ni cambia
+     * la respuesta; se registra sin la dirección y se reporta a Sentry.
+     */
+    private function send(string $event, Version $version, string $to, Mailable $mail): void
+    {
+        try {
+            $this->mailer->send($to, $mail);
+        } catch (Throwable $e) {
+            Log::error('review_mail.failed', [
+                'event' => $event,
+                'version_id' => $version->id,
+                'exception' => $e::class,
+            ]);
+            report($e);
+        }
     }
 
     /**
