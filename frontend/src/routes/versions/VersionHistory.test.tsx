@@ -10,6 +10,7 @@ import { pagina, problema, restaurarApi, simularApi, type RespuestaSimulada } fr
 import { chequeo } from '@/test/analisis'
 import { contextoAuth0 } from '@/test/auth0'
 import { reproduccionSimulada, simularReproduccion, urlFirmada } from '@/test/audio'
+import { listaDeComentarios } from '@/test/comentarios'
 
 /*
  * TS-25 (HU-14) — ts-14.06, spec frontend HU-14 §4 tests 10 a 13.
@@ -901,5 +902,28 @@ describe('VersionHistory — fidelidad visual (TS-73)', () => {
     renderHistorial()
 
     expect(await screen.findByText(texto)).toBeTruthy()
+  })
+})
+
+// TS-74 — spec frontend TS-74 §4.2: los comentarios van en su propia tarjeta, y se van con el reproductor.
+describe('VersionHistory — comentarios (TS-74)', () => {
+  it('al cerrar el reproductor también se van los comentarios', async () => {
+    vi.mocked(useAuth0).mockReturnValue(contextoAuth0({ user: { [ROLE_CLAIM]: ['productor'] } }))
+    simularReproduccion()
+    let n = 0
+    simularApi(({ url }) => {
+      if (url.endsWith('/playback-url')) return reproduccionSimulada(++n)
+      if (url.endsWith('/comments')) return listaDeComentarios([])
+      return pagina([version(3), version(2)])
+    })
+    const user = renderHistorial()
+
+    await user.click(await screen.findByRole('button', { name: 'Reproducir v2' }))
+    expect(await screen.findByRole('region', { name: 'Comentarios' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Cerrar reproductor' }))
+
+    expect(screen.queryByRole('region', { name: 'Reproductor' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Comentarios' })).toBeNull()
   })
 })
