@@ -181,9 +181,9 @@ export default function SongEditPage() {
           >
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label="Cerrar"
-              className="absolute top-4 right-4"
+              className="absolute top-3 right-3 size-10"
               disabled={uploading}
               onClick={() => setUploadOpen(false)}
             >

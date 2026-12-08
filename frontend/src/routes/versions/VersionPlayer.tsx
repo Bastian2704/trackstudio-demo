@@ -42,7 +42,7 @@ export default function VersionPlayer({
   const resumeAt = useRef<number | null>(null)
   const renewing = useRef(false)
   const [failed, setFailed] = useState(false)
-  // Posición para la barra y el botón, redondeada al segundo (spec HU-18 §3.2).
+  // Posición para la barra y el botón, redondeada al segundo.
   const [positionMs, setPositionMs] = useState(0)
 
   const canComment = useHasRole('productor', 'artista')
@@ -176,10 +176,10 @@ export default function VersionPlayer({
           {onClose && (
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label="Cerrar reproductor"
               title="Cerrar reproductor"
-              className="ml-auto"
+              className="ml-auto size-10"
               onClick={onClose}
             >
               <X aria-hidden="true" />
