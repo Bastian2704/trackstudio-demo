@@ -6,7 +6,8 @@ import type { StudioSession } from '@/routes/sessions/sessionApi'
  *
  * `sesion(n)` es el `StudioSessionResource` de una `confirmada` (backend HU-22
  * §3.10 y §3.13), registrada por el productor, del jueves 10 de diciembre de
- * 2026 de 14:00 a 16:00 en UTC-5. El id se deriva de `n`, así cada test puede
+ * 2026 de 14:00 a 16:00 en UTC-5, sin respuesta del artista (backend TS-102
+ * §3.5). El id se deriva de `n`, así cada test puede
  * reconstruir la URL sin guardar el objeto.
  */
 export function idDeSesion(n: number) {
@@ -57,6 +58,7 @@ export function sesion(n: number, cambios: Partial<StudioSession> = {}): StudioS
     cancelled_at: null,
     rejected_at: null,
     rejection_reason: null,
+    artist_attendance: 'sin_responder',
     created_at: '2026-12-02T15:00:00+00:00',
     updated_at: '2026-12-02T15:00:00+00:00',
     ...cambios,
