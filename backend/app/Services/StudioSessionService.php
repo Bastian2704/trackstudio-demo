@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Enums\ArtistStatus;
 use App\Enums\Role;
+use App\Enums\SessionAttendance;
 use App\Enums\SessionStatus;
 use App\Models\Production;
 use App\Models\StudioSession;
@@ -77,7 +78,8 @@ final class StudioSessionService
     }
 
     /**
-     * El productor registra en `confirmada`; el artista solicita en `solicitada`.
+     * El productor registra en `confirmada`; el artista solicita en `solicitada` y, como la
+     * pidió él, ya cuenta como que asistirá.
      *
      * @param  array{production_id: string, starts_at: string, ends_at: string, notes?: ?string}  $datos
      */
@@ -103,6 +105,7 @@ final class StudioSessionService
         $session = $this->withoutOverlap(fn (): StudioSession => StudioSession::query()->create([
             ...$horario,
             'status' => $esArtista ? SessionStatus::Solicitada : SessionStatus::Confirmada,
+            'artist_attendance' => $esArtista ? SessionAttendance::Asistira : SessionAttendance::SinResponder,
             'created_by' => $usuario->id,
         ]));
 
@@ -145,7 +148,22 @@ final class StudioSessionService
                 $this->ensureSlotIsFree($horario['starts_at'], $horario['ends_at'], (string) $actual->getKey());
             }
 
-            $actual->update($horario);
+            $cambios = $horario;
+
+            // Al editar su solicitud, el artista dice cuándo puede ir. Si el productor mueve la
+            // sesión, la respuesta anterior deja de valer; las horas se comparan como instantes
+            // para que el mismo momento con otro offset no cuente como cambio.
+            if ($esArtista) {
+                $cambios['artist_attendance'] = SessionAttendance::Asistira;
+            } elseif (
+                ! $horario['starts_at']->eq($actual->starts_at)
+                || ! $horario['ends_at']->eq($actual->ends_at)
+                || $horario['production_id'] !== $actual->production_id
+            ) {
+                $cambios['artist_attendance'] = SessionAttendance::SinResponder;
+            }
+
+            $actual->update($cambios);
         });
 
         return $session->refresh()->load(self::relations());
@@ -218,6 +236,27 @@ final class StudioSessionService
             $this->ensureSlotIsFree($actual->starts_at, $actual->ends_at, (string) $actual->getKey());
 
             $actual->update(['status' => SessionStatus::Confirmada]);
+        });
+
+        return $session->refresh()->load(self::relations());
+    }
+
+    /** Sin antelación mínima: un aviso tardío es mejor que ninguno. */
+    public function respondAttendance(StudioSession $session, SessionAttendance $attendance): StudioSession
+    {
+        DB::transaction(function () use ($session, $attendance): void {
+            $actual = $this->lockedRow($session);
+
+            // Una solicitud ya cuenta como «asistirá»; para retirarla está la cancelación.
+            if ($actual->status !== SessionStatus::Confirmada) {
+                throw ValidationException::withMessages(['status' => 'Solo se responde a una sesión confirmada.']);
+            }
+
+            if ($actual->starts_at->lte(now())) {
+                throw ValidationException::withMessages(['starts_at' => 'La sesión ya empezó.']);
+            }
+
+            $actual->update(['artist_attendance' => $attendance]);
         });
 
         return $session->refresh()->load(self::relations());
