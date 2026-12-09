@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, CircleX, Pencil, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -23,7 +23,7 @@ import { useRoles } from '@/hooks/useRole'
 import type { ApiErrorBody } from '@/lib/api'
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { TITLE_CLASS } from '../artists/artistStyles'
+import { LABEL_CLASS } from '../artists/artistStyles'
 import {
   conflictOf,
   displayOf,
@@ -37,6 +37,7 @@ import {
   timeRange,
   visibleDays,
   VIEWS,
+  type Display,
   type View,
 } from './calendar'
 import CalendarView, { Legend } from './CalendarViews'
@@ -102,6 +103,35 @@ function cancelTexts(session: StudioSession, artist: boolean) {
         action: 'Sí, rechazar',
         done: 'Solicitud rechazada.',
       }
+}
+
+interface DetailBlock {
+  label: string
+  value: string
+  wide?: boolean
+  /** Texto libre: respeta los saltos de línea. */
+  prose?: boolean
+}
+
+// El artista no ve su propio nombre: el horario ocupa la fila entera.
+function detailBlocks(session: StudioSession, display: Display, artist: boolean): DetailBlock[] {
+  return [
+    ...(artist ? [] : [{ label: 'Artista', value: session.production.artist.name }]),
+    { label: 'Horario', value: schedule(session), wide: artist },
+    { label: 'Producción relacionada', value: session.production.name, wide: true },
+    {
+      label: 'Estado',
+      value: display === 'sin confirmar' ? 'Sin confirmar' : STATUS_LABELS[session.status],
+    },
+    {
+      label: 'Registrada por',
+      value: session.creator.role === 'productor' ? 'Productor' : (session.creator.name ?? ''),
+    },
+    ...(session.rejection_reason
+      ? [{ label: 'Motivo del rechazo', value: session.rejection_reason, wide: true, prose: true }]
+      : []),
+    { label: 'Nota', value: session.notes ?? 'Sin notas.', wide: true, prose: true },
+  ]
 }
 
 /** Primer mensaje de validación del servidor entre las claves dadas. */
@@ -184,6 +214,7 @@ export default function SessionCalendarPage() {
   const blockers = [...sessions.filter((s) => s.status === 'confirmada'), ...busy]
   // «Ahora» es cuando llegaron los datos: el render queda puro y cada recarga lo actualiza.
   const now = query.dataUpdatedAt
+  const today = now ? ecuadorDay(new Date(now).toISOString()) : undefined
   const stateOf = (s: StudioSession) => displayOf(s, blockers, now)
   const selected = open && open.kind !== 'nueva' ? open.session : null
 
@@ -248,49 +279,61 @@ export default function SessionCalendarPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className={TITLE_CLASS}>Sesiones de estudio</h1>
-        <Button onClick={() => setOpen({ kind: 'nueva' })}>
-          <Plus aria-hidden="true" />
-          {createLabel}
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-4">
-        <div role="group" aria-label="Vista" className="flex gap-1">
-          {VIEWS.map(({ value, label }) => (
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <h1 className="text-base font-bold text-accent-foreground">Sesiones de estudio</h1>
+          <div
+            role="group"
+            aria-label="Vista"
+            className="flex rounded-[4px] border border-border bg-sidebar p-[5px]"
+          >
+            {VIEWS.map(({ value, label }) => (
+              <Button
+                key={value}
+                variant="ghost"
+                size="sm"
+                aria-pressed={value === view}
+                onClick={() => go(value, day)}
+                className={cn(
+                  'rounded-[6px] px-4 text-xs font-medium hover:bg-accent hover:text-accent-foreground',
+                  value === view &&
+                    'bg-accent-foreground font-bold text-[#32009a] hover:bg-accent-foreground hover:text-[#32009a]',
+                )}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 lg:justify-end">
+          <div className="flex items-center gap-1">
             <Button
-              key={value}
-              variant={value === view ? 'default' : 'outline'}
-              size="sm"
-              aria-pressed={value === view}
-              onClick={() => go(value, day)}
+              variant="ghost"
+              size="icon"
+              className="size-10"
+              aria-label={labels.prev}
+              onClick={() => go(view, shift(view, day, -1))}
             >
-              {label}
+              <ChevronLeft aria-hidden="true" />
             </Button>
-          ))}
-        </div>
-        <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label={labels.prev}
-            onClick={() => go(view, shift(view, day, -1))}
-          >
-            <ChevronLeft aria-hidden="true" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label={labels.next}
-            onClick={() => go(view, shift(view, day, 1))}
-          >
-            <ChevronRight aria-hidden="true" />
+            <h2 className="min-w-[120px] text-center text-base font-bold first-letter:uppercase">
+              {periodTitle(view, day, days)}
+            </h2>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-10"
+              aria-label={labels.next}
+              onClick={() => go(view, shift(view, day, 1))}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+          <Button onClick={() => setOpen({ kind: 'nueva' })}>
+            <Plus aria-hidden="true" />
+            {createLabel}
           </Button>
         </div>
-        <h2 className="text-xl font-semibold first-letter:uppercase">
-          {periodTitle(view, day, days)}
-        </h2>
       </div>
 
       {notice?.kind === 'status' && (
@@ -312,6 +355,7 @@ export default function SessionCalendarPage() {
             sessions={sessions}
             busy={busy}
             stateOf={stateOf}
+            today={today}
             createLabel={createLabel}
             onOpen={(session) => setOpen({ kind: 'detalle', session })}
             onCreate={(d, hour) => setOpen({ kind: 'nueva', initial: formValuesAt(d, hour) })}
@@ -332,87 +376,97 @@ export default function SessionCalendarPage() {
               if (!isOpen && open.kind === 'detalle') setOpen(null)
             }}
           >
-            <DialogContent>
-              <DialogTitle>Detalle de la sesión</DialogTitle>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-                {[
-                  ['Artista', selected.production.artist.name],
-                  ['Horario', schedule(selected)],
-                  ['Producción', selected.production.name],
-                  [
-                    'Estado',
-                    current.display === 'sin confirmar'
-                      ? 'Sin confirmar'
-                      : STATUS_LABELS[selected.status],
-                  ],
-                  ...(selected.rejection_reason
-                    ? [['Motivo del rechazo', selected.rejection_reason]]
-                    : []),
-                  [
-                    'Registrada por',
-                    selected.creator.role === 'productor' ? 'Productor' : selected.creator.name,
-                  ],
-                  ['Notas', selected.notes ?? 'Sin notas.'],
-                ].map(([label, value]) => (
-                  <div key={label} className="contents">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd
-                      className={cn(
-                        'break-words',
-                        (label === 'Notas' || label === 'Motivo del rechazo') &&
-                          'whitespace-pre-wrap',
+            {/* Con el scroll bloqueado se reserva el hueco de la barra; el panel lo cubre. */}
+            <DialogContent className="top-0 right-[calc(100%-100vw)] left-auto flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 border-l border-[#2e2e2e] bg-popover p-0 data-open:zoom-in-100 data-open:slide-in-from-right data-closed:zoom-out-100 data-closed:slide-out-to-right sm:max-w-[24rem]">
+              <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-8">
+                <DialogTitle className="text-base font-bold text-accent-foreground">
+                  Detalle de la sesión
+                </DialogTitle>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Cerrar"
+                  className="-mr-2 size-10"
+                  onClick={() => setOpen(null)}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </div>
+              <div className="flex-1 space-y-6 overflow-y-auto px-6">
+                <dl className="grid grid-cols-2 gap-4">
+                  {detailBlocks(selected, current.display, artist).map((block) => (
+                    <div key={block.label} className={cn('space-y-2', block.wide && 'col-span-2')}>
+                      <dt className={LABEL_CLASS}>{block.label}</dt>
+                      <dd
+                        className={cn(
+                          'rounded-lg border border-input bg-input/30 px-2.5 py-2 text-sm break-words',
+                          block.prose && 'whitespace-pre-wrap italic',
+                        )}
+                      >
+                        {block.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {current.notice && <p className="text-sm">{current.notice}</p>}
+              </div>
+              {(current.cancel || current.edit || current.confirm || current.footer) && (
+                <div className="space-y-6 p-6">
+                  {(current.cancel || current.edit || current.confirm) && (
+                    <div className="grid grid-cols-2 gap-4 [&>:only-child]:col-span-2">
+                      {current.edit && (
+                        <Button
+                          variant="outline"
+                          className="h-10"
+                          onClick={() => setOpen({ kind: 'editar', session: selected })}
+                        >
+                          <Pencil aria-hidden="true" />
+                          {current.edit}
+                        </Button>
                       )}
-                    >
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {current.notice && <p className="text-sm">{current.notice}</p>}
-              {(current.cancel || current.edit || current.confirm) && (
-                <div className="flex justify-end gap-2">
-                  {current.cancel && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setReason('')
-                        setOpen({ kind: 'cancelar', session: selected })
-                      }}
-                    >
-                      {current.cancel}
-                    </Button>
+                      {current.cancel && (
+                        <Button
+                          variant="outline"
+                          className="h-10 border-destructive [&_svg]:text-destructive"
+                          onClick={() => {
+                            setReason('')
+                            setOpen({ kind: 'cancelar', session: selected })
+                          }}
+                        >
+                          <CircleX aria-hidden="true" />
+                          {current.cancel}
+                        </Button>
+                      )}
+                      {current.confirm && (
+                        <Button
+                          className="h-10"
+                          disabled={confirmMutation.isPending}
+                          onClick={() => confirmMutation.mutate(selected)}
+                        >
+                          <Check aria-hidden="true" />
+                          Confirmar solicitud
+                        </Button>
+                      )}
+                    </div>
                   )}
-                  {current.edit && (
-                    <Button onClick={() => setOpen({ kind: 'editar', session: selected })}>
-                      {current.edit}
-                    </Button>
-                  )}
-                  {current.confirm && (
-                    <Button
-                      disabled={confirmMutation.isPending}
-                      onClick={() => confirmMutation.mutate(selected)}
-                    >
-                      Confirmar solicitud
-                    </Button>
+                  {current.footer && (
+                    <p className="border-t border-border pt-4 text-center text-xs text-muted-foreground">
+                      Puedes cancelar hasta 36 horas antes de la sesión. Si necesitas cancelar con
+                      menos tiempo, escribe directamente al productor
+                      {CONTACT_EMAIL ? (
+                        <>
+                          :{' '}
+                          <a href={`mailto:${CONTACT_EMAIL}`} className="underline">
+                            {CONTACT_EMAIL}
+                          </a>
+                          .
+                        </>
+                      ) : (
+                        '.'
+                      )}
+                    </p>
                   )}
                 </div>
-              )}
-              {current.footer && (
-                <p className="text-sm text-muted-foreground">
-                  Puedes cancelar hasta 36 horas antes de la sesión. Si necesitas cancelar con menos
-                  tiempo, escribe directamente al productor
-                  {CONTACT_EMAIL ? (
-                    <>
-                      :{' '}
-                      <a href={`mailto:${CONTACT_EMAIL}`} className="underline">
-                        {CONTACT_EMAIL}
-                      </a>
-                      .
-                    </>
-                  ) : (
-                    '.'
-                  )}
-                </p>
               )}
 
               <AlertDialog
