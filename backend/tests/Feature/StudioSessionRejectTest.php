@@ -197,3 +197,16 @@ it('no rechaza una solicitud que otra petición ya confirmó', function () {
         ->toThrow(ValidationException::class, 'Solo se puede rechazar una solicitud.');
     expect(filaRechazable($id))->toEqual($antes);
 });
+
+// TS-102 §3.3 (#13): la respuesta queda como historial.
+it('rechazar conserva la respuesta', function () {
+    $production = artistaConAcceso();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada', usuarioDelToken(), 'asistira');
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeRechazo($id))
+        ->assertOk()
+        ->assertJsonPath('data.artist_attendance', 'asistira');
+
+    expect(filaRechazable($id)->artist_attendance)->toBe('asistira');
+});

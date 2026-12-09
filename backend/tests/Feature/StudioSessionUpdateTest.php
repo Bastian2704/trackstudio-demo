@@ -393,3 +393,58 @@ it('el artista no se apropia de una solicitud ajena moviéndola a su producción
 
     expect(filaDeLaSesion($id))->toEqual($antes);
 });
+
+/*
+|--------------------------------------------------------------------------
+| TS-102 — La respuesta del artista al editar (docs/specs/backend/TS-102.md §3.3, #9–#11)
+|--------------------------------------------------------------------------
+*/
+
+it('mover la sesión borra la respuesta del artista', function (Closure $cambios) {
+    $production = artistaConAcceso();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', asistencia: 'no_asistira');
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, $cambios($production)))
+        ->assertOk()
+        ->assertJsonPath('data.artist_attendance', 'sin_responder');
+
+    expect(filaDeLaSesion($id)->artist_attendance)->toBe('sin_responder');
+})->with([
+    'otro inicio' => [fn (): array => ['starts_at' => '2026-12-10T13:00:00-05:00']],
+    'otro fin' => [fn (): array => ['ends_at' => '2026-12-10T17:00:00-05:00']],
+    'otra producción del mismo artista' => [fn (Production $production): array => [
+        'production_id' => Production::factory()->create(['artist_id' => $production->artist_id])->id,
+    ]],
+]);
+
+it('editar sin mover la sesión conserva la respuesta', function (array $cambios) {
+    $production = artistaConAcceso();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', asistencia: 'no_asistira');
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, $cambios))
+        ->assertOk()
+        ->assertJsonPath('data.artist_attendance', 'no_asistira');
+
+    expect(filaDeLaSesion($id)->artist_attendance)->toBe('no_asistira');
+})->with([
+    'solo las notas' => [['notes' => 'Mezcla del sencillo.']],
+    'las mismas horas en UTC' => [['starts_at' => '2026-12-10T19:00:00+00:00', 'ends_at' => '2026-12-10T21:00:00+00:00']],
+]);
+
+it('la edición del artista deja su solicitud en asistira', function () {
+    $production = artistaConAcceso();
+    // El productor la movió antes y la respuesta quedó sin responder.
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada', usuarioDelToken(), 'sin_responder');
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, [
+        'starts_at' => '2026-12-11T09:00:00-05:00',
+        'ends_at' => '2026-12-11T11:00:00-05:00',
+    ]))
+        ->assertOk()
+        ->assertJsonPath('data.artist_attendance', 'asistira');
+
+    expect(filaDeLaSesion($id)->artist_attendance)->toBe('asistira');
+});

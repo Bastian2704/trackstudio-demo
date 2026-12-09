@@ -342,3 +342,22 @@ it('el artista no hace una consulta por sesión', function () {
 
     expect($conOcho)->toBe($conDos);
 });
+
+// TS-102 §3.5 (#14): los dos roles ven la respuesta; un bloque ocupado no la lleva.
+it('el calendario trae la respuesta del artista y busy no', function () {
+    $production = artistaConAcceso();
+    $propia = crearSesion($production, '2026-12-08T10:00:00-05:00', '2026-12-08T12:00:00-05:00', asistencia: 'no_asistira');
+    crearSesion(Production::factory()->create(), '2026-12-09T10:00:00-05:00', '2026-12-09T12:00:00-05:00', asistencia: 'no_asistira');
+
+    foreach (['productor', 'artista'] as $rol) {
+        impersonarToken(claimsDeToken($rol));
+        $response = $this->getJson(urlDelCalendario())->assertOk();
+
+        expect(collect($response->json('data'))->firstWhere('id', $propia)['artist_attendance'] ?? null)
+            ->toBe('no_asistira', "El {$rol} no recibe la respuesta del artista.");
+    }
+
+    expect($response->json('busy'))->toBe([
+        ['starts_at' => '2026-12-09T15:00:00+00:00', 'ends_at' => '2026-12-09T17:00:00+00:00'],
+    ]);
+});

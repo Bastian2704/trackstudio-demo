@@ -814,6 +814,8 @@ it('crea studio_sessions con el contrato exacto aprobado', function () {
         // Enmienda del rechazo (HU-23 backend §3.10): columnas añadidas al final por una migración aditiva.
         ['column_name' => 'rejected_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'YES', 'character_maximum_length' => null],
         ['column_name' => 'rejection_reason', 'data_type' => 'text', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        // TS-102 §3.1: respuesta del artista, añadida al final por una migración aditiva.
+        ['column_name' => 'artist_attendance', 'data_type' => 'character varying', 'is_nullable' => 'NO', 'character_maximum_length' => 20],
     ]);
 
     // ERD §3.8: el estado no tiene default; quien inserta decide si es confirmada o solicitada.
@@ -828,6 +830,19 @@ it('crea studio_sessions con el contrato exacto aprobado', function () {
     );
 
     expect($defaultDelEstado)->toBeNull();
+
+    // TS-102 §3.1: la respuesta sí lleva default, para las filas existentes y el código anterior (D9.4).
+    $defaultDeLaRespuesta = DB::scalar(
+        <<<'SQL'
+            SELECT column_default
+            FROM information_schema.columns
+            WHERE table_schema = current_schema()
+              AND table_name = 'studio_sessions'
+              AND column_name = 'artist_attendance'
+        SQL,
+    );
+
+    expect($defaultDeLaRespuesta)->toBe("'sin_responder'::character varying");
 });
 
 it('protege relaciones, checks, índices y exclusión de studio_sessions', function () {
@@ -842,12 +857,13 @@ it('protege relaciones, checks, índices y exclusión de studio_sessions', funct
     $checks = collect(restriccionesPostgresql('studio_sessions', 'c'));
     $check = fn (string $condicion): ?string => $checks->first(fn (string $definicion): bool => str_contains($definicion, $condicion));
 
-    expect($checks)->toHaveCount(5)
+    expect($checks)->toHaveCount(6)
         ->and($check('ends_at > starts_at'))->toBeString()
         ->and($check("'solicitada'"))->toBeString()->toContain("'confirmada'")->toContain("'cancelada'")->toContain("'rechazada'")
         ->and($check('cancelled_at IS NOT NULL'))->toBeString()->toContain("'cancelada'")
         ->and($check('rejected_at IS NOT NULL'))->toBeString()->toContain("'rechazada'")
-        ->and($check('rejection_reason IS NULL'))->toBeString()->toContain("'rechazada'");
+        ->and($check('rejection_reason IS NULL'))->toBeString()->toContain("'rechazada'")
+        ->and($check('artist_attendance'))->toBeString()->toContain("'sin_responder'")->toContain("'asistira'")->toContain("'no_asistira'");
 
     // Exclusión: rango semiabierto, solo entre confirmadas y sin una segunda dimensión (un único estudio).
     $exclusiones = collect(DB::select(

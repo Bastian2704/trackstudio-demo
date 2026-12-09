@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\SessionAttendance;
 use App\Enums\SessionStatus;
 use App\Models\Production;
 use App\Models\StudioSession;
@@ -108,3 +109,43 @@ it('la factory crea una sesión confirmada válida', function () {
         ->and($sesion->production)->toBeInstanceOf(Production::class)
         ->and($sesion->creator)->toBeInstanceOf(User::class);
 });
+
+/*
+|--------------------------------------------------------------------------
+| TS-102 — Respuesta del artista (docs/specs/backend/TS-102.md §3.1, #15 y #16)
+|--------------------------------------------------------------------------
+*/
+
+it('cubre las tres respuestas del ERD', function () {
+    expect(array_map(fn (SessionAttendance $respuesta): string => $respuesta->value, SessionAttendance::cases()))
+        ->toBe(['sin_responder', 'asistira', 'no_asistira']);
+});
+
+it('castea la respuesta del artista', function () {
+    $id = crearSesion(Production::factory()->create(), '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', asistencia: 'no_asistira');
+
+    expect(StudioSession::query()->findOrFail($id)->artist_attendance)->toBe(SessionAttendance::NoAsistira);
+});
+
+it('sin respuesta la fila queda en sin_responder', function () {
+    $id = crearSesion(Production::factory()->create(), '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
+
+    expect(DB::table('studio_sessions')->where('id', $id)->value('artist_attendance'))->toBe('sin_responder');
+});
+
+it('la base exige una respuesta válida', function (?string $asistencia, string $error) {
+    expect(fn () => DB::table('studio_sessions')->insert([
+        'id' => (string) Str::uuid(),
+        'production_id' => Production::factory()->create()->id,
+        'starts_at' => '2026-12-10T14:00:00-05:00',
+        'ends_at' => '2026-12-10T16:00:00-05:00',
+        'status' => 'confirmada',
+        'created_by' => User::factory()->create()->id,
+        'artist_attendance' => $asistencia,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]))->toThrow(QueryException::class, $error);
+})->with([
+    'fuera del catálogo' => ['quizas', '23514'],
+    'nula' => [null, '23502'],
+]);
