@@ -26,17 +26,31 @@ const SCROLL_TO_HOUR = 8
 // Todos los fondos son opacos: uno translúcido deja pasar las líneas de la rejilla
 // y la franja parece acabar en la primera hora.
 const BUSY_CLASS =
-  'border-dashed border-[#2e2e2e] bg-background [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.05)_6px_12px)]'
+  'border border-l-2 border-dashed [border-left-style:solid] border-border bg-background [background-image:repeating-linear-gradient(135deg,transparent_0_6px,rgb(255_255_255/0.05)_6px_12px)]'
+
+// La barra izquierda dice el estado; el borde discontinuo, que aún no está confirmada.
+const PENDING_CLASS = 'border border-l-2 border-dashed [border-left-style:solid] bg-background'
 
 const STATE_CLASS: Record<string, string> = {
-  confirmada: 'border-primary bg-[color-mix(in_srgb,var(--primary)_25%,var(--background))]',
-  solicitada: 'border-primary bg-background',
-  'horario-ocupado': 'border-destructive bg-background',
-  'sin-confirmar': 'border-primary bg-background opacity-60',
-  cancelada: 'border-[#2e2e2e] bg-muted opacity-50',
-  rechazada: 'border-destructive bg-muted opacity-60',
+  confirmada:
+    'border-l-2 border-accent-foreground bg-[color-mix(in_srgb,var(--accent-foreground)_10%,var(--background))]',
+  solicitada: cn(PENDING_CLASS, 'border-accent-foreground/50 border-l-accent-foreground'),
+  'horario-ocupado': cn(PENDING_CLASS, 'border-destructive/50 border-l-destructive'),
+  'sin-confirmar': cn(
+    PENDING_CLASS,
+    'border-accent-foreground/50 border-l-accent-foreground opacity-60',
+  ),
+  cancelada: 'border-l-2 border-border bg-muted opacity-50',
+  rechazada: 'border-l-2 border-destructive bg-muted opacity-60',
   ocupado: BUSY_CLASS,
 }
+
+// Estados cuyo título va en el color de acento.
+const ACCENT_TITLE = ['confirmada', 'solicitada', 'sin-confirmar']
+
+// Columnas de sábado y domingo en la rejilla del mes, que empieza en lunes.
+const WEEKEND_COLUMNS = [5, 6]
+const GRID_LINE = 'border-border/30'
 
 interface CardProps {
   session: StudioSession
@@ -59,7 +73,7 @@ function SessionCard({ session, display, onOpen, compact, className, style }: Ca
       onClick={() => onOpen(session)}
       style={style}
       className={cn(
-        'flex w-full flex-col overflow-hidden rounded-[4px] border px-2 py-1 text-left text-xs hover:brightness-125',
+        'flex w-full flex-col overflow-hidden rounded-[2px] px-1.5 py-1 text-left text-xs hover:brightness-125',
         STATE_CLASS[key],
         (display === 'cancelada' || display === 'rechazada') && 'line-through',
         className,
@@ -67,12 +81,21 @@ function SessionCard({ session, display, onOpen, compact, className, style }: Ca
     >
       {compact ? (
         <span className="block truncate">
-          <span className="font-semibold">{`${ecuadorTime(session.starts_at)} `}</span>
+          <span
+            className={cn('font-semibold', ACCENT_TITLE.includes(key) && 'text-accent-foreground')}
+          >
+            {`${ecuadorTime(session.starts_at)} `}
+          </span>
           {`${session.production.name} · ${session.production.artist.name}`}
         </span>
       ) : (
         <>
-          <span className="block truncate font-semibold">
+          <span
+            className={cn(
+              'block truncate font-semibold',
+              ACCENT_TITLE.includes(key) && 'text-accent-foreground',
+            )}
+          >
             {`${ecuadorTime(session.starts_at)} ${session.production.name}`}
           </span>
           <span className="block truncate text-muted-foreground">
@@ -112,7 +135,7 @@ function BusyBlock({ slot, layout, className, style }: BusyProps) {
       data-estado="ocupado"
       style={style}
       className={cn(
-        'flex w-full flex-col overflow-hidden rounded-[4px] border px-2 py-1 text-xs text-muted-foreground',
+        'flex w-full flex-col overflow-hidden rounded-[2px] px-1.5 py-1 text-xs text-muted-foreground',
         BUSY_CLASS,
         className,
       )}
@@ -135,6 +158,8 @@ type Entry = StudioSession | BusySlot
 
 const isSession = (entry: Entry): entry is StudioSession => 'id' in entry
 
+const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())
+
 const byStart = (a: Entry, b: Entry) => Date.parse(a.starts_at) - Date.parse(b.starts_at)
 
 interface ViewProps {
@@ -145,6 +170,8 @@ interface ViewProps {
   busy: BusySlot[]
   /** El estado que muestra cada tarjeta: puede haber vencido o chocar con otra sesión. */
   stateOf: (session: StudioSession) => Display
+  /** Día de hoy en Ecuador; sin datos todavía, ninguno. */
+  today?: string
   /** «Nueva sesión» o «Solicitar sesión», según quién crea. */
   createLabel: string
   onOpen: (session: StudioSession) => void
@@ -168,7 +195,7 @@ export function Legend({ withBusy }: { withBusy: boolean }) {
             <span
               aria-hidden="true"
               data-estado={key}
-              className={cn('size-3 rounded-[2px] border', STATE_CLASS[key])}
+              className={cn('size-3 rounded-[2px]', STATE_CLASS[key])}
             />
             {capitalize(display)}
           </li>
@@ -189,6 +216,7 @@ function MonthView({
   sessions,
   busy,
   stateOf,
+  today,
   createLabel,
   onOpen,
   onCreate,
@@ -196,23 +224,32 @@ function MonthView({
   const month = day.slice(0, 7)
   const entries = [...sessions, ...busy].sort(byStart)
   return (
-    <div className="grid grid-cols-7 overflow-hidden rounded-[8px] border border-[#2e2e2e]">
-      {WEEKDAYS.map((name) => (
+    <div className="grid grid-cols-7 overflow-hidden rounded-[8px] border border-border bg-sidebar">
+      {WEEKDAYS.map((name, i) => (
         <div
           key={name}
-          className="border-b border-[#2e2e2e] px-2 py-2 text-xs font-semibold text-muted-foreground"
+          className={cn(
+            'border-b border-border bg-muted py-2 text-center text-xs font-bold tracking-[1.2px] uppercase',
+            WEEKEND_COLUMNS.includes(i) && 'text-weekend',
+          )}
         >
-          {name}
+          <span aria-hidden="true" className="sm:hidden">
+            {name.charAt(0)}
+          </span>
+          <span className="max-sm:sr-only">{name}</span>
         </div>
       ))}
-      {days.map((d) => (
+      {days.map((d, i) => (
         <div
           key={d}
           role="group"
           aria-label={fullDay(d)}
+          aria-current={d === today ? 'date' : undefined}
           className={cn(
-            'relative min-h-28 space-y-1 border-b border-l border-[#2e2e2e] p-1 [&:nth-child(7n+1)]:border-l-0',
-            !d.startsWith(month) && 'opacity-50',
+            'relative min-h-[140px] space-y-2 border-b border-l p-2 lg:min-h-[180px] [&:nth-child(7n+1)]:border-l-0',
+            GRID_LINE,
+            WEEKEND_COLUMNS.includes(i % 7) && 'bg-muted/20',
+            !d.startsWith(month) && 'bg-black/30',
           )}
         >
           {/* Atajo de ratón; con teclado está el botón de la cabecera. */}
@@ -223,7 +260,16 @@ function MonthView({
             onClick={() => onCreate(d)}
             className={cn(SLOT_CLASS, 'inset-0')}
           />
-          <span className="pointer-events-none relative block px-1 text-xs">{dayNumber(d)}</span>
+          <span
+            className={cn(
+              'pointer-events-none relative block text-xs font-bold',
+              WEEKEND_COLUMNS.includes(i % 7) && 'text-weekend',
+              d === today && 'text-accent-foreground',
+              !d.startsWith(month) && 'opacity-50',
+            )}
+          >
+            {dayNumber(d)}
+          </span>
           {entries
             .filter((e) => ecuadorDay(e.starts_at) === d)
             .map((e, i) =>
@@ -252,6 +298,7 @@ function TimeGrid({
   sessions,
   busy,
   stateOf,
+  today,
   createLabel,
   onOpen,
   onCreate,
@@ -265,10 +312,17 @@ function TimeGrid({
   }, [view])
 
   return (
-    <div className="overflow-hidden rounded-[8px] border border-[#2e2e2e]">
-      <div className="flex border-b border-[#2e2e2e] pl-14">
+    <div className="overflow-hidden rounded-[8px] border border-border bg-sidebar">
+      <div className="flex border-b border-border bg-muted pl-14">
         {days.map((d) => (
-          <div key={d} className="flex-1 px-2 py-2 text-xs font-semibold text-muted-foreground">
+          <div
+            key={d}
+            className={cn(
+              'flex-1 py-2 text-center text-xs font-bold tracking-[1.2px] uppercase',
+              isWeekend(d) && 'text-weekend',
+              d === today && 'text-accent-foreground',
+            )}
+          >
             {`${shortWeekday(d)} ${dayNumber(d)}`}
           </div>
         ))}
@@ -290,8 +344,9 @@ function TimeGrid({
             key={d}
             role="group"
             aria-label={fullDay(d)}
+            aria-current={d === today ? 'date' : undefined}
             style={{ height: HOUR_PX * 24 }}
-            className="relative flex-1 border-l border-[#2e2e2e]"
+            className={cn('relative flex-1 border-l', GRID_LINE, isWeekend(d) && 'bg-muted/20')}
           >
             {HOURS.map((hour, h) => (
               <button
@@ -301,10 +356,7 @@ function TimeGrid({
                 aria-label={`${createLabel} el ${fullDay(d)} a las ${hour}`}
                 onClick={() => onCreate(d, h)}
                 style={{ top: h * HOUR_PX, height: HOUR_PX }}
-                className={cn(
-                  SLOT_CLASS,
-                  'inset-x-0 border-t border-[#2e2e2e]/60 first:border-t-0',
-                )}
+                className={cn(SLOT_CLASS, 'inset-x-0 border-t first:border-t-0', GRID_LINE)}
               />
             ))}
             {piecesOfDay(entries, d).map((piece, i) => {
