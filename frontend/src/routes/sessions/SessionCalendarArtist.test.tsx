@@ -27,6 +27,7 @@ import {
 
 /*
  * TS-34 (HU-23) — spec frontend HU-23 §4, tests 1 a 11, 20, 23 y 27 (artista).
+ * TS-76 — spec frontend TS-76 §4, test 4 (el detalle del artista).
  *
  * Contrato: spec backend HU-23 §3.3 (`busy`), §3.4 (solicitud), §3.5
  * (edición) y §3.6 (cancelación con 36 h). El claim y el correo del pie se
@@ -506,5 +507,19 @@ describe('SessionCalendarPage (artista) — solicitud rechazada (§3.10)', () =>
     }
     expect(acciones(detalle)).toEqual([])
     expect(within(detalle).queryByText(new RegExp(PIE_36_H))).toBeNull()
+  })
+})
+
+describe('SessionCalendarPage (artista) — UI Figma (TS-76)', () => {
+  it('el detalle del artista no repite su nombre', async () => {
+    simularSesiones({ sesiones: [sesion(1)] })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirDetalle(user, TARJETA)
+
+    expect(within(detalle).queryByText('Artista')).toBeNull()
+    for (const etiqueta of ['Horario', 'Producción relacionada', 'Nota']) {
+      expect(within(detalle).getByText(etiqueta)).toBeTruthy()
+    }
   })
 })
