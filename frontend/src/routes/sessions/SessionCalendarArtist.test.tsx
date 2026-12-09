@@ -683,6 +683,24 @@ describe('SessionCalendarPage (artista) — asistencia (TS-102)', () => {
     expect(within(detalle).queryByRole('button', { name: 'Asistiré' }) !== null).toBe(hay)
   })
 
+  it('no pregunta si la sesión empezó después de cargar el calendario', async () => {
+    const peticiones = simularSesiones({
+      sesiones: [
+        sesion(1, { starts_at: '2026-12-02T15:05:00+00:00', ends_at: '2026-12-02T17:00:00+00:00' }),
+      ],
+    })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    await screen.findByRole('button', { name: /Álbum Raíces · Luna Rivera/ })
+
+    // La pestaña quedó abierta: la sesión empieza sin que el calendario se vuelva a pedir.
+    vi.setSystemTime(new Date('2026-12-02T15:10:00Z'))
+    const detalle = await abrirLaSesion(user)
+
+    expect(rangos(peticiones)).toHaveLength(1)
+    expect(pregunta(detalle)).toBeNull()
+    expect(within(detalle).queryByRole('button', { name: 'Asistiré' })).toBeNull()
+  })
+
   it.each<{ caso: string; respuesta: RespuestaSimulada; mensaje: string }>([
     {
       caso: '422 errors.status',
