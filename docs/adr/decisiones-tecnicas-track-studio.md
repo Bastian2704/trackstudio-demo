@@ -588,7 +588,7 @@ Mientras no se confirmen, `TS-91` se implementa con estos valores. Cambiarlos de
 
 | # | Punto | Estado | Decisión |
 |---|---|---|---|
-| 8.1 | Matriz RBAC (rol × recurso × acción) | **DECIDIDO** (2026-12-03) | Completa con las filas del artista en `studio_sessions` (`TS-34`, 2026-12-03) y la fila «Rechazar una solicitud» (enmienda del mismo día, estado `rechazada`); «reordenar» entra cuando exista su HU. Historia: iniciada con lo ya decidido, ver D8.1 — `songs` cerrada el 2026-10-19 (HU-11), `versions` el 2026-10-20 (HU-13) y `version_reviews` el 2026-11-18 (`TS-87`, implementada en `TS-92` el 2026-11-30); `productions` el 2026-11-18 (HU-21) y `comments` el 2026-11-19 (HU-17) y `studio_sessions` del productor el 2026-12-02 (`TS-33`); faltan las del artista en `studio_sessions` (HU-23); el ERD ya está cerrado (2026-10-06) y la sección «Autorización» de cada entidad en `modelo-completo.md` es su insumo |
+| 8.1 | Matriz RBAC (rol × recurso × acción) | **DECIDIDO** (2026-12-03; enmendado el 2026-12-09) | Completa con las filas del artista en `studio_sessions` (`TS-34`, 2026-12-03) y la fila «Rechazar una solicitud» (enmienda del mismo día, estado `rechazada`); el 2026-12-09 entra «Responder si asistirá» (`TS-102`); «reordenar» entra cuando exista su HU. Historia: iniciada con lo ya decidido, ver D8.1 — `songs` cerrada el 2026-10-19 (HU-11), `versions` el 2026-10-20 (HU-13) y `version_reviews` el 2026-11-18 (`TS-87`, implementada en `TS-92` el 2026-11-30); `productions` el 2026-11-18 (HU-21) y `comments` el 2026-11-19 (HU-17) y `studio_sessions` del productor el 2026-12-02 (`TS-33`); faltan las del artista en `studio_sessions` (HU-23); el ERD ya está cerrado (2026-10-06) y la sección «Autorización» de cada entidad en `modelo-completo.md` es su insumo |
 | 8.2 | Aclaración bcrypt/argon2id | DECIDIDO | Credenciales residen en Auth0; se documenta, no se implementa (D4.8) |
 | 8.3 | CORS del backend | DECIDIDO | Ver D8.3 |
 | 8.4 | Secretos | DECIDIDO | GitHub Secrets + variables Railway/Vercel; ningún `.env` en el repo |
@@ -636,6 +636,7 @@ Documentación formal de las reglas de autorización que ya implican D4.2 (API R
 | `studio_sessions` | Confirmar una solicitud | ✅ (`TS-34`) | ❌ |
 | `studio_sessions` | Rechazar una solicitud, con motivo opcional | ✅ (`TS-34`, enmienda del 2026-12-03) | ❌ |
 | `studio_sessions` | Cancelar | ✅ las `confirmada` (`TS-33`); las solicitudes se rechazan (enmienda del 2026-12-03) | ✅ sesiones de sus producciones, con al menos 36 h (`TS-34`) |
+| `studio_sessions` | Responder si asistirá (`asistira` / `no_asistira`) | ❌ (403; ve la respuesta) | ✅ con acceso vigente, solo una `confirmada` que no ha empezado (`TS-102`, enmienda del 2026-12-09) |
 | `studio_sessions` | Borrar | ❌ (se cancela, ERD I5) | ❌ |
 | Endpoint de humo (`/api/v1/me`) | Ver | ✅ | ✅ |
 
