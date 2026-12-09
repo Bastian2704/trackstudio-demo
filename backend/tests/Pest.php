@@ -954,7 +954,7 @@ function urlDeSeries(string $versionId): string
 */
 
 /** Claves exactas de `StudioSessionResource` (spec §3.10). */
-const CAMPOS_DE_SESION = ['id', 'production_id', 'production', 'starts_at', 'ends_at', 'status', 'notes', 'created_by', 'creator', 'cancelled_at', 'rejected_at', 'rejection_reason', 'created_at', 'updated_at'];
+const CAMPOS_DE_SESION = ['id', 'production_id', 'production', 'starts_at', 'ends_at', 'status', 'notes', 'created_by', 'creator', 'cancelled_at', 'rejected_at', 'rejection_reason', 'artist_attendance', 'created_at', 'updated_at'];
 
 /** Reloj fijo de los tests de sesiones: miércoles 2 de diciembre, 10:00 en UTC-5. */
 const INSTANTE_DE_SESIONES = '2026-12-02 15:00:00';
@@ -1023,6 +1023,7 @@ function crearSesion(
     string $fin,
     string $status = 'confirmada',
     ?User $creador = null,
+    ?string $asistencia = null,
 ): string {
     $id = (string) Str::uuid();
 
@@ -1039,6 +1040,8 @@ function crearSesion(
         'updated_at' => now(),
         // Solo con la columna en juego: así las demás filas no dependen de la migración del rechazo.
         ...($status === 'rechazada' ? ['rejected_at' => now()] : []),
+        // Igual con la respuesta del artista (TS-102): sin ella, la fila toma el default.
+        ...($asistencia !== null ? ['artist_attendance' => $asistencia] : []),
     ]);
 
     return $id;
@@ -1063,4 +1066,15 @@ function urlDeConfirmacion(string $sessionId): string
 function urlDeRechazo(string $sessionId): string
 {
     return "/api/v1/studio-sessions/{$sessionId}/reject";
+}
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-102 (docs/specs/backend/TS-102.md §4)
+|--------------------------------------------------------------------------
+*/
+
+function urlDeAsistencia(string $sessionId): string
+{
+    return "/api/v1/studio-sessions/{$sessionId}/attendance";
 }
