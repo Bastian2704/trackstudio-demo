@@ -46,6 +46,8 @@ import {
   confirmSession,
   fetchSessions,
   rejectSession,
+  respondAttendance,
+  type SessionAttendance,
   type SessionStatus,
   type StudioSession,
 } from './sessionApi'
@@ -58,6 +60,19 @@ const STATUS_LABELS: Record<SessionStatus, string> = {
   cancelada: 'Cancelada',
   rechazada: 'Rechazada',
 }
+
+const ATTENDANCE_LABELS: Record<SessionAttendance, string> = {
+  sin_responder: 'Sin responder',
+  asistira: 'Asistirá',
+  no_asistira: 'No podrá asistir',
+}
+
+const ATTENDANCE_OPTIONS = [
+  { value: 'asistira', label: 'Asistiré' },
+  { value: 'no_asistira', label: 'No podré asistir' },
+] as const
+
+type Answer = (typeof ATTENDANCE_OPTIONS)[number]['value']
 
 // El artista solo cancela con esta antelación; el servidor aplica la misma regla.
 const ARTIST_CANCEL_NOTICE_MS = 36 * 60 * 60 * 1000
@@ -123,6 +138,10 @@ function detailBlocks(session: StudioSession, display: Display, artist: boolean)
       label: 'Estado',
       value: display === 'sin confirmar' ? 'Sin confirmar' : STATUS_LABELS[session.status],
     },
+    // Una solicitud la pidió el artista, y en una cancelada o rechazada la respuesta ya no sirve.
+    ...(!artist && session.status === 'confirmada'
+      ? [{ label: 'Asistencia del artista', value: ATTENDANCE_LABELS[session.artist_attendance] }]
+      : []),
     {
       label: 'Registrada por',
       value: session.creator.role === 'productor' ? 'Productor' : (session.creator.name ?? ''),
@@ -206,6 +225,29 @@ export default function SessionCalendarPage() {
     onSettled: settle,
   })
 
+  // Responder no cambia el estado de la sesión: el panel sigue abierto con la respuesta nueva.
+  const attendanceMutation = useMutation({
+    mutationFn: ({ session, answer }: { session: StudioSession; answer: Answer }) =>
+      respondAttendance(session.id, answer),
+    onSuccess: (session) => {
+      setOpen((prev) =>
+        prev?.kind === 'detalle' && prev.session.id === session.id
+          ? { kind: 'detalle', session }
+          : prev,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['studio-sessions'] })
+    },
+    onError: (error) => {
+      setNotice({
+        kind: 'error',
+        text:
+          validationMessage(error, ['status', 'starts_at']) ??
+          'No se pudo guardar tu respuesta. Inténtalo de nuevo.',
+      })
+      settle()
+    },
+  })
+
   const go = (nextView: View, nextDay: string) => setParams({ vista: nextView, fecha: nextDay })
   const labels = NAV_LABELS[view]
   const sessions = query.data?.sessions ?? []
@@ -230,6 +272,8 @@ export default function SessionCalendarPage() {
       const canCancel = upcoming && startsIn >= ARTIST_CANCEL_NOTICE_MS
       return {
         display,
+        // Se responde hasta que la sesión empieza; el servidor aplica la misma regla.
+        attendance: session.status === 'confirmada' && startsIn > 0,
         notice:
           upcoming && conflict
             ? 'Ese horario ya está ocupado. Cambia la solicitud a otro horario o cancélala.'
@@ -248,6 +292,7 @@ export default function SessionCalendarPage() {
     if (session.status === 'solicitada') {
       return {
         display,
+        attendance: false,
         notice:
           display === 'sin confirmar'
             ? 'Esta solicitud ya pasó sin confirmarse. Confírmala si la sesión se realizó o recházala si no.'
@@ -263,6 +308,7 @@ export default function SessionCalendarPage() {
 
     return {
       display,
+      attendance: false,
       notice: null,
       edit: active ? 'Editar' : null,
       cancel: active ? 'Cancelar sesión' : null,
@@ -408,6 +454,34 @@ export default function SessionCalendarPage() {
                     </div>
                   ))}
                 </dl>
+                {current.attendance && (
+                  <div role="group" aria-labelledby="attendance-label" className="space-y-2">
+                    <p id="attendance-label" className={LABEL_CLASS}>
+                      ¿Podrás asistir?
+                    </p>
+                    <div className="grid grid-cols-2 gap-4">
+                      {ATTENDANCE_OPTIONS.map(({ value, label }) => {
+                        const pressed = selected.artist_attendance === value
+                        return (
+                          <Button
+                            key={value}
+                            variant={pressed ? 'default' : 'outline'}
+                            className="h-10"
+                            aria-pressed={pressed}
+                            disabled={attendanceMutation.isPending}
+                            // Repetir la respuesta que ya está guardada no hace nada.
+                            onClick={() =>
+                              !pressed &&
+                              attendanceMutation.mutate({ session: selected, answer: value })
+                            }
+                          >
+                            {label}
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
                 {current.notice && <p className="text-sm">{current.notice}</p>}
               </div>
               {(current.cancel || current.edit || current.confirm || current.footer) && (
