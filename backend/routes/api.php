@@ -272,3 +272,10 @@ Route::post('/studio-sessions/{session}/reject', [StudioSessionController::class
         'auth:auth0-api',
         'can:reject,session',
     ]);
+
+Route::put('/studio-sessions/{session}/attendance', [StudioSessionController::class, 'attendance'])
+    ->whereUuid('session')
+    ->middleware([
+        'auth:auth0-api',
+        'can:respond,session',
+    ]);
