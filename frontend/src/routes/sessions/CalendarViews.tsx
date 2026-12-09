@@ -45,6 +45,9 @@ const STATE_CLASS: Record<string, string> = {
   ocupado: BUSY_CLASS,
 }
 
+// Una sola línea sin relleno vertical: una sesión de 20 minutos cabe sin invadir la siguiente.
+const COMPACT_CLASS = 'py-0 leading-4'
+
 // Estados cuyo título va en el color de acento.
 const ACCENT_TITLE = ['confirmada', 'solicitada', 'sin-confirmar']
 
@@ -76,6 +79,7 @@ function SessionCard({ session, display, onOpen, compact, className, style }: Ca
         'flex w-full flex-col overflow-hidden rounded-[2px] px-1.5 py-1 text-left text-xs hover:brightness-125',
         STATE_CLASS[key],
         (display === 'cancelada' || display === 'rechazada') && 'line-through',
+        compact && COMPACT_CLASS,
         className,
       )}
     >
@@ -137,6 +141,7 @@ function BusyBlock({ slot, layout, className, style }: BusyProps) {
       className={cn(
         'flex w-full flex-col overflow-hidden rounded-[2px] px-1.5 py-1 text-xs text-muted-foreground',
         BUSY_CLASS,
+        layout === 'compact' && COMPACT_CLASS,
         className,
       )}
     >
@@ -184,7 +189,7 @@ const SLOT_CLASS = 'absolute cursor-pointer hover:bg-accent/40'
 // Recorta 2 px abajo para que dos sesiones seguidas no se vean como un solo bloque.
 // Con el foco no se recorta, para que el contorno se vea entero.
 const GRID_PIECE_CLASS =
-  'absolute min-h-6 [clip-path:inset(0_0_2px_0_round_2px)] focus-visible:[clip-path:none]'
+  'absolute min-h-4 [clip-path:inset(0_0_2px_0_round_2px)] focus-visible:[clip-path:none]'
 
 export function Legend({ withBusy }: { withBusy: boolean }) {
   const items = withBusy ? [...LEGEND, 'ocupado' as const] : LEGEND
