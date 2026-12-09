@@ -2,6 +2,9 @@ import { api } from '@/lib/api'
 
 export type SessionStatus = 'confirmada' | 'solicitada' | 'cancelada' | 'rechazada'
 
+/** Si el artista asistirá. Vuelve a `sin_responder` cuando el productor mueve la sesión. */
+export type SessionAttendance = 'sin_responder' | 'asistira' | 'no_asistira'
+
 export interface StudioSession {
   id: string
   production_id: string
@@ -15,6 +18,7 @@ export interface StudioSession {
   cancelled_at: string | null
   rejected_at: string | null
   rejection_reason: string | null
+  artist_attendance: SessionAttendance
   created_at: string
   updated_at: string
 }
@@ -72,5 +76,14 @@ export async function rejectSession(id: string, reason: string | null): Promise<
 
 export async function confirmSession(id: string): Promise<StudioSession> {
   const res = await api.post<{ data: StudioSession }>(`${URL}/${id}/confirm`)
+  return res.data.data
+}
+
+// El artista no puede volver a «sin responder»: solo elige entre las dos respuestas.
+export async function respondAttendance(
+  id: string,
+  attendance: Exclude<SessionAttendance, 'sin_responder'>,
+): Promise<StudioSession> {
+  const res = await api.put<{ data: StudioSession }>(`${URL}/${id}/attendance`, { attendance })
   return res.data.data
 }

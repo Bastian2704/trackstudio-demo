@@ -144,9 +144,16 @@ export const LEGEND: Display[] = [
 export const timeRange = (slot: Slot) =>
   `${ecuadorTime(slot.starts_at)}–${ecuadorTime(slot.ends_at)}`
 
+/**
+ * El artista avisó de que no irá. Solo cuenta en una confirmada: en las demás
+ * la respuesta ya no importa.
+ */
+export const isAbsent = (session: StudioSession) =>
+  session.status === 'confirmada' && session.artist_attendance === 'no_asistira'
+
 /** Nombre accesible de la tarjeta: «14:00–16:00 Álbum Raíces · Luna Rivera (solicitada)». */
 export const sessionLabel = (session: StudioSession, display: Display) =>
-  `${timeRange(session)} ${session.production.name} · ${session.production.artist.name}${display === 'confirmada' ? '' : ` (${display})`}`
+  `${timeRange(session)} ${session.production.name} · ${session.production.artist.name}${display === 'confirmada' ? '' : ` (${display})`}${isAbsent(session) ? ' (no podrá asistir)' : ''}`
 
 export interface DayPiece<T extends Slot> {
   item: T
