@@ -181,6 +181,11 @@ interface ViewProps {
 
 const SLOT_CLASS = 'absolute cursor-pointer hover:bg-accent/40'
 
+// Recorta 2 px abajo para que dos sesiones seguidas no se vean como un solo bloque.
+// Con el foco no se recorta, para que el contorno se vea entero.
+const GRID_PIECE_CLASS =
+  'absolute min-h-6 [clip-path:inset(0_0_2px_0_round_2px)] focus-visible:[clip-path:none]'
+
 export function Legend({ withBusy }: { withBusy: boolean }) {
   const items = withBusy ? [...LEGEND, 'ocupado' as const] : LEGEND
   return (
@@ -376,7 +381,7 @@ function TimeGrid({
                   display={stateOf(entry)}
                   onOpen={onOpen}
                   compact={compact}
-                  className="absolute min-h-6"
+                  className={GRID_PIECE_CLASS}
                   style={style}
                 />
               ) : (
@@ -384,7 +389,7 @@ function TimeGrid({
                   key={`busy-${i}`}
                   slot={entry}
                   layout={compact ? 'compact' : 'grid'}
-                  className="absolute min-h-6"
+                  className={GRID_PIECE_CLASS}
                   style={style}
                 />
               )
