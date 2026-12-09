@@ -51,8 +51,9 @@ const COMPACT_CLASS = 'py-0 leading-4'
 // Estados cuyo título va en el color de acento.
 const ACCENT_TITLE = ['confirmada', 'solicitada', 'sin-confirmar']
 
-// Columnas de sábado y domingo en la rejilla del mes, que empieza en lunes.
-const WEEKEND_COLUMNS = [5, 6]
+// Sábado o domingo; el día llega como AAAA-MM-DD.
+const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())
+
 const GRID_LINE = 'border-border/30'
 
 interface CardProps {
@@ -68,6 +69,7 @@ interface CardProps {
 function SessionCard({ session, display, onOpen, compact, className, style }: CardProps) {
   const key = stateKey(display)
   const tag = tagOf(display)
+  const titleClass = cn('font-semibold', ACCENT_TITLE.includes(key) && 'text-accent-foreground')
   return (
     <button
       type="button"
@@ -85,21 +87,12 @@ function SessionCard({ session, display, onOpen, compact, className, style }: Ca
     >
       {compact ? (
         <span className="block truncate">
-          <span
-            className={cn('font-semibold', ACCENT_TITLE.includes(key) && 'text-accent-foreground')}
-          >
-            {`${ecuadorTime(session.starts_at)} `}
-          </span>
+          <span className={titleClass}>{`${ecuadorTime(session.starts_at)} `}</span>
           {`${session.production.name} · ${session.production.artist.name}`}
         </span>
       ) : (
         <>
-          <span
-            className={cn(
-              'block truncate font-semibold',
-              ACCENT_TITLE.includes(key) && 'text-accent-foreground',
-            )}
-          >
+          <span className={cn('block truncate', titleClass)}>
             {`${ecuadorTime(session.starts_at)} ${session.production.name}`}
           </span>
           <span className="block truncate text-muted-foreground">
@@ -162,8 +155,6 @@ function BusyBlock({ slot, layout, className, style }: BusyProps) {
 type Entry = StudioSession | BusySlot
 
 const isSession = (entry: Entry): entry is StudioSession => 'id' in entry
-
-const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay())
 
 const byStart = (a: Entry, b: Entry) => Date.parse(a.starts_at) - Date.parse(b.starts_at)
 
@@ -240,7 +231,7 @@ function MonthView({
           key={name}
           className={cn(
             'border-b border-border bg-muted py-2 text-center text-xs font-bold tracking-[1.2px] uppercase',
-            WEEKEND_COLUMNS.includes(i) && 'text-weekend',
+            isWeekend(days[i]) && 'text-weekend',
           )}
         >
           <span aria-hidden="true" className="sm:hidden">
@@ -249,7 +240,7 @@ function MonthView({
           <span className="max-sm:sr-only">{name}</span>
         </div>
       ))}
-      {days.map((d, i) => (
+      {days.map((d) => (
         <div
           key={d}
           role="group"
@@ -258,7 +249,7 @@ function MonthView({
           className={cn(
             'relative min-h-[140px] space-y-2 border-b border-l p-2 lg:min-h-[180px] [&:nth-child(7n+1)]:border-l-0',
             GRID_LINE,
-            WEEKEND_COLUMNS.includes(i % 7) && 'bg-muted/20',
+            isWeekend(d) && 'bg-muted/20',
             !d.startsWith(month) && 'bg-black/30',
           )}
         >
@@ -273,7 +264,7 @@ function MonthView({
           <span
             className={cn(
               'pointer-events-none relative block text-xs font-bold',
-              WEEKEND_COLUMNS.includes(i % 7) && 'text-weekend',
+              isWeekend(d) && 'text-weekend',
               d === today && 'text-accent-foreground',
               !d.startsWith(month) && 'opacity-50',
             )}
