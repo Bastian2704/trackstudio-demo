@@ -27,6 +27,7 @@ import {
  * TS-33 (HU-22) — spec frontend HU-22 §4, tests 1 a 25, 28 y 29.
  * TS-34 (HU-23) — spec frontend HU-23 §4, tests 12 a 15, 18, 19 y 21 a 26 (productor),
  * y el #8b de HU-22 (carriles por grupo);
+ * TS-76 — spec frontend TS-76 §4, tests 1, 2, 3 y 5, y la enmienda de §4.1;
  * los del artista están en SessionCalendarArtist.test.tsx.
  *
  * Contrato de /api/v1/studio-sessions: spec backend HU-22 §3.5-§3.8, §3.10 y
@@ -531,10 +532,10 @@ describe('SessionCalendarPage — detalle, formulario y cancelación', () => {
       for (const etiqueta of [
         'Artista',
         'Horario',
-        'Producción',
+        'Producción relacionada',
         'Estado',
         'Registrada por',
-        'Notas',
+        'Nota',
       ]) {
         expect(within(detalle).getByText(etiqueta)).toBeTruthy()
       }
@@ -1426,5 +1427,61 @@ describe('SessionCalendarPage — estados y leyenda', () => {
     await screen.findByRole('list', { name: 'Leyenda' })
 
     expect(leyenda()).toEqual(LEYENDA_PRODUCTOR)
+  })
+})
+
+/** Elementos marcados como el día de hoy. */
+function marcadosComoHoy() {
+  return Array.from(document.querySelectorAll('[aria-current="date"]'))
+}
+
+describe('SessionCalendarPage — UI Figma (TS-76)', () => {
+  it.each([
+    { vista: 'mes', titulo: 'diciembre de 2026' },
+    { vista: 'semana', titulo: '7–13 de diciembre de 2026' },
+    { vista: 'dia', titulo: DIA_9 },
+  ])('marca el día de hoy: $vista', async ({ vista, titulo }) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T17:00:00Z'))
+    simularSesiones()
+    renderCalendario(`/sesiones?vista=${vista}&fecha=2026-12-09`)
+    await periodo(titulo)
+
+    await waitFor(() => expect(marcadosComoHoy()).toEqual([dia(DIA_9)]))
+  })
+
+  it('sin hoy en el periodo no se marca ningún día', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-09T17:00:00Z'))
+    const peticiones = simularSesiones()
+    renderCalendario('/sesiones?vista=mes&fecha=2027-02-10')
+    await periodo('febrero de 2027')
+    await waitFor(() => expect(rangos(peticiones)).toHaveLength(1))
+    // Hasta que llegan los datos no hay «hoy»: se espera a que la rejilla los pinte.
+    await screen.findByText('No hay sesiones en este periodo.')
+
+    expect(marcadosComoHoy()).toEqual([])
+  })
+
+  it('a las 23:00 de Ecuador hoy sigue siendo ese día', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T04:00:00Z'))
+    simularSesiones()
+    renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    await periodo('diciembre de 2026')
+
+    await waitFor(() => expect(marcadosComoHoy()).toEqual([dia(DIA_9)]))
+  })
+
+  it('el panel se cierra con la X', async () => {
+    simularSesiones(conSesiones(sesion(1)))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirDetalle(user, TARJETA)
+    await user.click(within(detalle).getByRole('button', { name: 'Cerrar' }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Detalle de la sesión' })).toBeNull(),
+    )
   })
 })

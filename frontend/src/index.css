@@ -44,6 +44,7 @@
   --color-placeholder: var(--placeholder);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-weekend: var(--weekend);
 }
 
 :root {
@@ -78,6 +79,7 @@
   --placeholder: #938ea1;
   --success: #34d399;
   --warning: #fbbf24;
+  --weekend: #ffb77d;
 }
 
 @layer base {
