@@ -1,3 +1,4 @@
+import { UserX } from 'lucide-react'
 import { useEffect, useRef, type CSSProperties } from 'react'
 
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
@@ -7,6 +8,7 @@ import {
   dayNumber,
   fullDay,
   HOURS,
+  isAbsent,
   LEGEND,
   piecesOfDay,
   sessionLabel,
@@ -56,6 +58,19 @@ const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).
 
 const GRID_LINE = 'border-border/30'
 
+const ABSENT_LABEL = 'No podrá asistir'
+
+// La ausencia no es un estado de la sesión: va en su propio atributo y no cambia `data-estado`.
+function AbsentIcon({ className }: { className?: string }) {
+  return (
+    <UserX
+      aria-hidden="true"
+      data-asistencia="no-asistira"
+      className={cn('size-3 shrink-0 text-destructive', className)}
+    />
+  )
+}
+
 interface CardProps {
   session: StudioSession
   display: Display
@@ -68,13 +83,16 @@ interface CardProps {
 
 function SessionCard({ session, display, onOpen, compact, className, style }: CardProps) {
   const key = stateKey(display)
-  const tag = tagOf(display)
+  const absent = isAbsent(session)
+  const tag = tagOf(display) ?? (absent ? ABSENT_LABEL : null)
+  const icon = absent && <AbsentIcon className="mr-1 inline align-[-2px]" />
   const titleClass = cn('font-semibold', ACCENT_TITLE.includes(key) && 'text-accent-foreground')
   return (
     <button
       type="button"
       aria-label={sessionLabel(session, display)}
       data-estado={key}
+      data-asistencia={absent ? 'no-asistira' : undefined}
       onClick={() => onOpen(session)}
       style={style}
       className={cn(
@@ -87,12 +105,14 @@ function SessionCard({ session, display, onOpen, compact, className, style }: Ca
     >
       {compact ? (
         <span className="block truncate">
+          {icon}
           <span className={titleClass}>{`${ecuadorTime(session.starts_at)} `}</span>
           {`${session.production.name} · ${session.production.artist.name}`}
         </span>
       ) : (
         <>
           <span className={cn('block truncate', titleClass)}>
+            {icon}
             {`${ecuadorTime(session.starts_at)} ${session.production.name}`}
           </span>
           <span className="block truncate text-muted-foreground">
@@ -100,7 +120,7 @@ function SessionCard({ session, display, onOpen, compact, className, style }: Ca
               <span
                 className={cn(
                   'font-semibold',
-                  display === 'horario ocupado' || display === 'rechazada'
+                  display === 'horario ocupado' || display === 'rechazada' || absent
                     ? 'text-destructive'
                     : 'text-accent-foreground',
                 )}
@@ -182,26 +202,35 @@ const SLOT_CLASS = 'absolute cursor-pointer hover:bg-accent/40'
 const GRID_PIECE_CLASS =
   'absolute min-h-4 [clip-path:inset(0_0_2px_0_round_2px)] focus-visible:[clip-path:none]'
 
+function StateSwatch({ display }: { display: Display | 'ocupado' }) {
+  const key = stateKey(display)
+  return (
+    <li className="flex items-center gap-1.5">
+      <span
+        aria-hidden="true"
+        data-estado={key}
+        className={cn('size-3 rounded-[2px]', STATE_CLASS[key])}
+      />
+      {capitalize(display)}
+    </li>
+  )
+}
+
+// «Ocupado» solo lo ve el artista: el productor ve todas las sesiones.
 export function Legend({ withBusy }: { withBusy: boolean }) {
-  const items = withBusy ? [...LEGEND, 'ocupado' as const] : LEGEND
   return (
     <ul
       aria-label="Leyenda"
       className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
     >
-      {items.map((display) => {
-        const key = stateKey(display)
-        return (
-          <li key={key} className="flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              data-estado={key}
-              className={cn('size-3 rounded-[2px]', STATE_CLASS[key])}
-            />
-            {capitalize(display)}
-          </li>
-        )
-      })}
+      {LEGEND.map((display) => (
+        <StateSwatch key={display} display={display} />
+      ))}
+      <li className="flex items-center gap-1.5">
+        <AbsentIcon />
+        {ABSENT_LABEL}
+      </li>
+      {withBusy && <StateSwatch display="ocupado" />}
     </ul>
   )
 }
