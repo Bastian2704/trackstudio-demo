@@ -172,6 +172,9 @@ export default function SessionCalendarPage() {
   const range = rangeOf(days)
 
   const [open, setOpen] = useState<Open>(null)
+  // La pestaña puede pasar horas abierta sin recargar: si se puede responder la asistencia se
+  // mide contra el momento en que se abrió el detalle, no contra la última carga del calendario.
+  const [openedAt, setOpenedAt] = useState(0)
   const [notice, setNotice] = useState<Notice>(null)
   const [reason, setReason] = useState('')
 
@@ -273,7 +276,7 @@ export default function SessionCalendarPage() {
       return {
         display,
         // Se responde hasta que la sesión empieza; el servidor aplica la misma regla.
-        attendance: session.status === 'confirmada' && startsIn > 0,
+        attendance: session.status === 'confirmada' && Date.parse(session.starts_at) > openedAt,
         notice:
           upcoming && conflict
             ? 'Ese horario ya está ocupado. Cambia la solicitud a otro horario o cancélala.'
@@ -403,7 +406,10 @@ export default function SessionCalendarPage() {
             stateOf={stateOf}
             today={today}
             createLabel={createLabel}
-            onOpen={(session) => setOpen({ kind: 'detalle', session })}
+            onOpen={(session) => {
+              setOpenedAt(Date.now())
+              setOpen({ kind: 'detalle', session })
+            }}
             onCreate={(d, hour) => setOpen({ kind: 'nueva', initial: formValuesAt(d, hour) })}
           />
           {query.isSuccess && sessions.length === 0 && busy.length === 0 && (
