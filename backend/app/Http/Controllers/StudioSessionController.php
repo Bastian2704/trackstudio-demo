@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\SessionAttendance;
 use App\Http\Requests\IndexStudioSessionRequest;
 use App\Http\Requests\RejectStudioSessionRequest;
+use App\Http\Requests\RespondStudioSessionAttendanceRequest;
 use App\Http\Requests\StoreStudioSessionRequest;
 use App\Http\Requests\UpdateStudioSessionRequest;
 use App\Http\Resources\StudioSessionResource;
@@ -62,6 +64,14 @@ final class StudioSessionController extends Controller
         $reason = $request->validated('reason');
 
         return new StudioSessionResource($this->sessions->rejectSession($session, is_string($reason) ? $reason : null));
+    }
+
+    public function attendance(RespondStudioSessionAttendanceRequest $request, StudioSession $session): StudioSessionResource
+    {
+        return new StudioSessionResource($this->sessions->respondAttendance(
+            $session,
+            SessionAttendance::from($request->string('attendance')->toString()),
+        ));
     }
 
     private function user(Request $request): StatelessUserContract

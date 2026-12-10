@@ -28,6 +28,7 @@ import {
  * TS-34 (HU-23) — spec frontend HU-23 §4, tests 12 a 15, 18, 19 y 21 a 26 (productor),
  * y el #8b de HU-22 (carriles por grupo);
  * TS-76 — spec frontend TS-76 §4, tests 1, 2, 3 y 5, y la enmienda de §4.1;
+ * TS-102 — spec frontend TS-102 §4, tests 8 a 13 (el 13 enmienda el #22 de HU-23);
  * los del artista están en SessionCalendarArtist.test.tsx.
  *
  * Contrato de /api/v1/studio-sessions: spec backend HU-22 §3.5-§3.8, §3.10 y
@@ -1325,16 +1326,20 @@ const LEYENDA_PRODUCTOR = [
   ['Sin confirmar', 'sin-confirmar'],
   ['Cancelada', 'cancelada'],
   ['Rechazada', 'rechazada'],
+  ['No podrá asistir', 'no-asistira'],
 ]
 
-/** Texto y `data-estado` de cada elemento de la leyenda, con su muestra oculta. */
+/** Texto y `data-estado` (o `data-asistencia`) de cada elemento de la leyenda, con su muestra oculta. */
 function leyenda() {
   return within(screen.getByRole('list', { name: 'Leyenda' }))
     .getAllByRole('listitem')
     .map((item) => {
-      const muestra = item.querySelector('[data-estado]')
+      const muestra = item.querySelector('[data-estado], [data-asistencia]')
       expect(muestra?.getAttribute('aria-hidden')).toBe('true')
-      return [item.textContent?.trim(), muestra?.getAttribute('data-estado')]
+      return [
+        item.textContent?.trim(),
+        muestra?.getAttribute('data-estado') ?? muestra?.getAttribute('data-asistencia'),
+      ]
     })
 }
 
@@ -1483,5 +1488,114 @@ describe('SessionCalendarPage — UI Figma (TS-76)', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Detalle de la sesión' })).toBeNull(),
     )
+  })
+})
+
+const FILA_ASISTENCIA = 'Asistencia del artista'
+const MARCA = 'No podrá asistir · '
+
+/** Abre la única sesión del calendario, sin depender del sufijo de su nombre. */
+async function abrirLaSesion(user: UserEvent) {
+  await user.click(await screen.findByRole('button', { name: /Álbum Raíces · Luna Rivera/ }))
+  return screen.findByRole('dialog', { name: 'Detalle de la sesión' })
+}
+
+describe('SessionCalendarPage — asistencia del artista (TS-102)', () => {
+  it.each([
+    { respuesta: 'sin_responder' as const, texto: 'Sin responder' },
+    { respuesta: 'asistira' as const, texto: 'Asistirá' },
+    { respuesta: 'no_asistira' as const, texto: 'No podrá asistir' },
+  ])('el detalle muestra la asistencia del artista: $respuesta', async ({ respuesta, texto }) => {
+    fijarReloj()
+    simularSesiones(conSesiones(sesion(1, { artist_attendance: respuesta })))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirLaSesion(user)
+
+    const fila = within(detalle).getByText(FILA_ASISTENCIA).parentElement
+    expect(fila?.textContent).toBe(`${FILA_ASISTENCIA}${texto}`)
+    expect(within(detalle).queryByRole('group', { name: '¿Podrás asistir?' })).toBeNull()
+    expect(within(detalle).queryByRole('button', { name: 'Asistiré' })).toBeNull()
+    expect(within(detalle).queryByRole('button', { name: 'No podré asistir' })).toBeNull()
+  })
+
+  it.each([
+    { caso: 'solicitada', laSesion: solicitud(1, { artist_attendance: 'asistira' }) },
+    {
+      caso: 'cancelada',
+      laSesion: sesion(1, {
+        status: 'cancelada',
+        cancelled_at: '2026-12-02T16:00:00+00:00',
+        artist_attendance: 'no_asistira',
+      }),
+    },
+    { caso: 'rechazada', laSesion: solicitud(1, { ...RECHAZADA, artist_attendance: 'asistira' }) },
+  ])('sin fila de asistencia fuera de una confirmada: $caso', async ({ laSesion }) => {
+    fijarReloj()
+    simularSesiones(conSesiones(laSesion))
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirLaSesion(user)
+
+    expect(within(detalle).queryByText(FILA_ASISTENCIA)).toBeNull()
+  })
+
+  it.each(['mes', 'dia'])('marca la tarjeta cuando el artista no asistirá: %s', async (vista) => {
+    fijarReloj()
+    simularSesiones(conSesiones(sesion(1, { artist_attendance: 'no_asistira' })))
+    renderCalendario(`/sesiones?vista=${vista}&fecha=2026-12-10`)
+
+    const tarjeta = await screen.findByRole('button', { name: `${TARJETA} (no podrá asistir)` })
+
+    expect(tarjeta.getAttribute('data-estado')).toBe('confirmada')
+    expect(tarjeta.getAttribute('data-asistencia')).toBe('no-asistira')
+    expect(tarjeta.textContent).toContain(`${MARCA}Luna Rivera`)
+  })
+
+  it.each([
+    { caso: 'confirmada sin responder', laSesion: sesion(1), nombre: TARJETA },
+    {
+      caso: 'confirmada en asistira',
+      laSesion: sesion(1, { artist_attendance: 'asistira' }),
+      nombre: TARJETA,
+    },
+    {
+      caso: 'cancelada en no_asistira',
+      laSesion: sesion(1, {
+        status: 'cancelada',
+        cancelled_at: '2026-12-02T16:00:00+00:00',
+        artist_attendance: 'no_asistira',
+      }),
+      nombre: `${TARJETA} (cancelada)`,
+    },
+  ])('sin marca en el resto: $caso', async ({ laSesion, nombre }) => {
+    fijarReloj()
+    simularSesiones(conSesiones(laSesion))
+    renderCalendario('/sesiones?vista=mes&fecha=2026-12-10')
+
+    const tarjeta = await screen.findByRole('button', { name: nombre })
+
+    expect(tarjeta.hasAttribute('data-asistencia')).toBe(false)
+    expect(tarjeta.textContent).not.toContain(MARCA)
+  })
+
+  it('la tarjeta compacta conserva la marca', async () => {
+    fijarReloj()
+    simularSesiones(
+      conSesiones(
+        sesion(1, {
+          ends_at: '2026-12-10T19:30:00+00:00',
+          artist_attendance: 'no_asistira',
+        }),
+      ),
+    )
+    renderCalendario('/sesiones?vista=dia&fecha=2026-12-10')
+
+    const tarjeta = await screen.findByRole('button', {
+      name: '14:00–14:30 Álbum Raíces · Luna Rivera (no podrá asistir)',
+    })
+
+    expect(tarjeta.getAttribute('data-asistencia')).toBe('no-asistira')
+    expect(tarjeta.textContent).not.toContain(MARCA)
   })
 })

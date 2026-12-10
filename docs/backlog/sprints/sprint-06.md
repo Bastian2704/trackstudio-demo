@@ -75,6 +75,7 @@ El 12-14 de diciembre queda como margen hasta el cierre de Jira; no se planifica
 - **`TS-99`:** solo las filas de `comments` en D8.1 «✅ con acceso vigente desde HU-21». Sin reabrir HU-17..HU-19.
 - **`TS-92`:** ERD §3.9 y D8.1 (`TS-87`). En S6 el artista decide desde el historial; la decisión desde el A/B llega con `TS-93`.
 - **HU-22/HU-23:** ERD §3.8. Se levanta el veto de `studio_sessions` solo para `TS-33` y `TS-34`.
+- **`TS-102` (asistencia del artista):** entra el 2026-12-09 por decisión del equipo, fuera del compromiso de 38 SP y sin desplazar los gates R2 y R3. Enmienda el ERD §3.8 y D8.1 (`docs/specs/backend/TS-102.md`).
 - **`TS-93`..`TS-95`:** según [`ampliacion-alcance-2026-11.md`](../ampliacion-alcance-2026-11.md) y los marcos aprobados en `TS-88`.
 - **Infraestructura:** el agente no toca Railway, Vercel, Auth0, S3 ni Resend (`CLAUDE.md` §0.6). `TS-38`, `TS-98` y el merge a `main` son del equipo.
 - **Siguen fuera:** resumen con IA, varios productores, aislamiento por productor, `TS-81`, `TS-82`. ADR 8.5 y 11.5 siguen ABIERTOS; se documentan como limitación en `TS-37`/`TS-39`.

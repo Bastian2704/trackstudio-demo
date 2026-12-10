@@ -28,6 +28,7 @@ import {
 /*
  * TS-34 (HU-23) — spec frontend HU-23 §4, tests 1 a 11, 20, 23 y 27 (artista).
  * TS-76 — spec frontend TS-76 §4, test 4 (el detalle del artista).
+ * TS-102 — spec frontend TS-102 §4, tests 1 a 7 y 14 (enmienda del #23 de HU-23).
  *
  * Contrato: spec backend HU-23 §3.3 (`busy`), §3.4 (solicitud), §3.5
  * (edición) y §3.6 (cancelación con 36 h). El claim y el correo del pie se
@@ -96,11 +97,17 @@ const SOLICITUD_15_17 = {
 
 type Responder = (peticion: PeticionRegistrada) => RespuestaSimulada | Promise<RespuestaSimulada>
 
+/** Cuerpo de PUT …/attendance (backend TS-102 §3.4). */
+interface CuerpoDeAsistencia {
+  attendance: 'asistira' | 'no_asistira'
+}
+
 interface Respuestas {
   sesiones?: StudioSession[]
   busy?: Ocupado[]
   guardar?: Responder
   cancelar?: Responder
+  asistencia?: Responder
 }
 
 /** Enruta cada petición a su respuesta; lo que el caso no declara responde bien. */
@@ -110,6 +117,17 @@ function simularSesiones(respuestas: Respuestas = {}) {
       return respuestaDeCalendario(respuestas.sesiones ?? [], respuestas.busy ?? [])
     }
     if (p.method === 'GET' && p.url === URL_PRODUCCIONES) return pagina([RAICES])
+    if (p.url.endsWith('/attendance')) {
+      return (
+        respuestas.asistencia ??
+        (() => ({
+          status: 200,
+          data: {
+            data: sesion(1, { artist_attendance: (p.body as CuerpoDeAsistencia).attendance }),
+          },
+        }))
+      )(p)
+    }
     if (p.url.endsWith('/cancel')) {
       return (
         respuestas.cancelar ??
@@ -290,9 +308,12 @@ describe('SessionCalendarPage (artista) — leyenda (§3.9)', () => {
     const items = within(screen.getByRole('list', { name: 'Leyenda' }))
       .getAllByRole('listitem')
       .map((item) => {
-        const muestra = item.querySelector('[data-estado]')
+        const muestra = item.querySelector('[data-estado], [data-asistencia]')
         expect(muestra?.getAttribute('aria-hidden')).toBe('true')
-        return [item.textContent?.trim(), muestra?.getAttribute('data-estado')]
+        return [
+          item.textContent?.trim(),
+          muestra?.getAttribute('data-estado') ?? muestra?.getAttribute('data-asistencia'),
+        ]
       })
 
     expect(bloque.getAttribute('data-estado')).toBe('ocupado')
@@ -303,6 +324,7 @@ describe('SessionCalendarPage (artista) — leyenda (§3.9)', () => {
       ['Sin confirmar', 'sin-confirmar'],
       ['Cancelada', 'cancelada'],
       ['Rechazada', 'rechazada'],
+      ['No podrá asistir', 'no-asistira'],
       ['Ocupado', 'ocupado'],
     ])
   })
@@ -521,5 +543,203 @@ describe('SessionCalendarPage (artista) — UI Figma (TS-76)', () => {
     for (const etiqueta of ['Horario', 'Producción relacionada', 'Nota']) {
       expect(within(detalle).getByText(etiqueta)).toBeTruthy()
     }
+  })
+})
+
+const PREGUNTA = '¿Podrás asistir?'
+const URL_ASISTENCIA = `${URL_SESIONES}/${idDeSesion(1)}/attendance`
+
+/** Abre la única sesión del calendario, sin depender del sufijo de su nombre. */
+async function abrirLaSesion(user: UserEvent) {
+  await user.click(await screen.findByRole('button', { name: /Álbum Raíces · Luna Rivera/ }))
+  return screen.findByRole('dialog', { name: 'Detalle de la sesión' })
+}
+
+function pregunta(detalle: HTMLElement) {
+  return within(detalle).queryByRole('group', { name: PREGUNTA })
+}
+
+function botonDeAsistencia(detalle: HTMLElement, nombre: 'Asistiré' | 'No podré asistir') {
+  return within(detalle).getByRole<HTMLButtonElement>('button', { name: nombre })
+}
+
+function pulsados(detalle: HTMLElement) {
+  return (['Asistiré', 'No podré asistir'] as const).map((nombre) =>
+    botonDeAsistencia(detalle, nombre).getAttribute('aria-pressed'),
+  )
+}
+
+describe('SessionCalendarPage (artista) — asistencia (TS-102)', () => {
+  it.each([
+    { respuesta: 'sin_responder' as const, esperado: ['false', 'false'] },
+    { respuesta: 'asistira' as const, esperado: ['true', 'false'] },
+    { respuesta: 'no_asistira' as const, esperado: ['false', 'true'] },
+  ])(
+    'pregunta si asistirá a una confirmada futura: $respuesta',
+    async ({ respuesta, esperado }) => {
+      simularSesiones({ sesiones: [sesion(1, { artist_attendance: respuesta })] })
+      const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+      const detalle = await abrirLaSesion(user)
+
+      expect(pregunta(detalle)).not.toBeNull()
+      expect(within(detalle).getByText(PREGUNTA)).toBeTruthy()
+      expect(pulsados(detalle)).toEqual(esperado)
+    },
+  )
+
+  it.each([
+    { boton: 'Asistiré' as const, attendance: 'asistira', esperado: ['true', 'false'] },
+    { boton: 'No podré asistir' as const, attendance: 'no_asistira', esperado: ['false', 'true'] },
+  ])(
+    'responde y el detalle refleja la respuesta: $attendance',
+    async ({ boton, attendance, esperado }) => {
+      const peticiones = simularSesiones({ sesiones: [sesion(1)] })
+      const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+      const detalle = await abrirLaSesion(user)
+
+      await user.click(botonDeAsistencia(detalle, boton))
+
+      await waitFor(() => expect(pulsados(detalle)).toEqual(esperado))
+      expect(escrituras(peticiones)).toEqual([
+        { method: 'PUT', url: URL_ASISTENCIA, body: { attendance } },
+      ])
+      expect(screen.getByRole('dialog', { name: 'Detalle de la sesión' })).toBe(detalle)
+      await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+    },
+  )
+
+  it('no repite la respuesta que ya dio', async () => {
+    const peticiones = simularSesiones({ sesiones: [sesion(1, { artist_attendance: 'asistira' })] })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirLaSesion(user)
+
+    await user.click(botonDeAsistencia(detalle, 'Asistiré'))
+    await user.click(botonDeAsistencia(detalle, 'No podré asistir'))
+
+    await waitFor(() => expect(escrituras(peticiones)).toHaveLength(1))
+    expect(escrituras(peticiones)[0].body).toEqual({ attendance: 'no_asistira' })
+  })
+
+  it('no responde dos veces mientras guarda', async () => {
+    let completar: (respuesta: RespuestaSimulada) => void = () => undefined
+    const peticiones = simularSesiones({
+      sesiones: [sesion(1)],
+      asistencia: () =>
+        new Promise<RespuestaSimulada>((resolve) => {
+          completar = resolve
+        }),
+    })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirLaSesion(user)
+
+    await user.click(botonDeAsistencia(detalle, 'Asistiré'))
+    await waitFor(() => expect(escrituras(peticiones)).toHaveLength(1))
+
+    expect(botonDeAsistencia(detalle, 'Asistiré').disabled).toBe(true)
+    expect(botonDeAsistencia(detalle, 'No podré asistir').disabled).toBe(true)
+    await user.click(botonDeAsistencia(detalle, 'No podré asistir'))
+    expect(escrituras(peticiones)).toHaveLength(1)
+
+    completar({ status: 200, data: { data: sesion(1, { artist_attendance: 'asistira' }) } })
+    await waitFor(() => expect(pulsados(detalle)).toEqual(['true', 'false']))
+  })
+
+  it.each([
+    { caso: 'solicitada', laSesion: solicitud(1, { artist_attendance: 'asistira' }), hay: false },
+    {
+      caso: 'cancelada',
+      laSesion: sesion(1, { status: 'cancelada', cancelled_at: '2026-12-01T16:00:00+00:00' }),
+      hay: false,
+    },
+    {
+      caso: 'rechazada',
+      laSesion: solicitud(1, { status: 'rechazada', rejected_at: '2026-12-01T16:00:00+00:00' }),
+      hay: false,
+    },
+    {
+      caso: 'confirmada que empieza justo ahora',
+      laSesion: sesion(1, {
+        starts_at: '2026-12-02T15:00:00+00:00',
+        ends_at: '2026-12-02T17:00:00+00:00',
+      }),
+      hay: false,
+    },
+    {
+      caso: 'confirmada que empieza dentro de un minuto',
+      laSesion: sesion(1, {
+        starts_at: '2026-12-02T15:01:00+00:00',
+        ends_at: '2026-12-02T17:00:00+00:00',
+      }),
+      hay: true,
+    },
+  ])('solo pregunta en una confirmada que no ha empezado: $caso', async ({ laSesion, hay }) => {
+    simularSesiones({ sesiones: [laSesion] })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const detalle = await abrirLaSesion(user)
+
+    expect(pregunta(detalle) !== null).toBe(hay)
+    expect(within(detalle).queryByRole('button', { name: 'Asistiré' }) !== null).toBe(hay)
+  })
+
+  it('no pregunta si la sesión empezó después de cargar el calendario', async () => {
+    const peticiones = simularSesiones({
+      sesiones: [
+        sesion(1, { starts_at: '2026-12-02T15:05:00+00:00', ends_at: '2026-12-02T17:00:00+00:00' }),
+      ],
+    })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    await screen.findByRole('button', { name: /Álbum Raíces · Luna Rivera/ })
+
+    // La pestaña quedó abierta: la sesión empieza sin que el calendario se vuelva a pedir.
+    vi.setSystemTime(new Date('2026-12-02T15:10:00Z'))
+    const detalle = await abrirLaSesion(user)
+
+    expect(rangos(peticiones)).toHaveLength(1)
+    expect(pregunta(detalle)).toBeNull()
+    expect(within(detalle).queryByRole('button', { name: 'Asistiré' })).toBeNull()
+  })
+
+  it.each<{ caso: string; respuesta: RespuestaSimulada; mensaje: string }>([
+    {
+      caso: '422 errors.status',
+      respuesta: problema(422, 'VALIDATION_ERROR', {
+        errors: { status: ['Solo se responde a una sesión confirmada.'] },
+      }),
+      mensaje: 'Solo se responde a una sesión confirmada.',
+    },
+    {
+      caso: '422 errors.starts_at',
+      respuesta: problema(422, 'VALIDATION_ERROR', {
+        errors: { starts_at: ['La sesión ya empezó.'] },
+      }),
+      mensaje: 'La sesión ya empezó.',
+    },
+    {
+      caso: '500',
+      respuesta: problema(500, 'INTERNAL_ERROR'),
+      mensaje: 'No se pudo guardar tu respuesta. Inténtalo de nuevo.',
+    },
+  ])('un error al responder cierra el detalle y avisa: $caso', async ({ respuesta, mensaje }) => {
+    const peticiones = simularSesiones({ sesiones: [sesion(1)], asistencia: () => respuesta })
+    const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+    const detalle = await abrirLaSesion(user)
+
+    await user.click(botonDeAsistencia(detalle, 'No podré asistir'))
+
+    await waitFor(() => expect(textoEnRol('alert', mensaje)).toBe(true))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(rangos(peticiones)).toHaveLength(2))
+  })
+
+  it('el artista ve la marca en su sesión', async () => {
+    simularSesiones({ sesiones: [sesion(1, { artist_attendance: 'no_asistira' })] })
+    renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
+
+    const tarjeta = await screen.findByRole('button', { name: `${TARJETA} (no podrá asistir)` })
+
+    expect(tarjeta.getAttribute('data-asistencia')).toBe('no-asistira')
+    expect(tarjeta.getAttribute('data-estado')).toBe('confirmada')
   })
 })

@@ -191,3 +191,16 @@ it('responde 404 si la sesión no existe', function (string $id) {
     'id inexistente' => [(string) Str::uuid()],
     'id no UUID' => ['no-es-un-uuid'],
 ]);
+
+// TS-102 §3.3 (#12): la pidió el artista, así que sigue diciendo que irá.
+it('confirmar conserva la respuesta', function () {
+    $production = artistaConAcceso();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada', usuarioDelToken(), 'asistira');
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeConfirmacion($id))
+        ->assertOk()
+        ->assertJsonPath('data.artist_attendance', 'asistira');
+
+    expect(DB::table('studio_sessions')->where('id', $id)->value('artist_attendance'))->toBe('asistira');
+});

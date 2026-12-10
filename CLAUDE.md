@@ -88,6 +88,8 @@ Monorepo, dos carpetas hermanas: `backend/` (Laravel) y `frontend/` (React + TS 
 
 ## 5. Qué NO hacer todavía (alcance vigente de Sprint 6)
 
+> **Actualizado el 2026-12-09 (`TS-102`, decisión del equipo):** se levanta el veto de `studio_sessions` también **para `TS-102`** (asistencia del artista a las sesiones que registra el productor). La columna nueva y la acción del artista esperan a la enmienda del ERD §3.8 y de D8.1 que propone `docs/specs/backend/TS-102.md`, aprobada por el equipo. Siguen fuera los correos de la asistencia (`TS-94` no se amplía) y las notificaciones dentro de la aplicación (`TS-82`).
+
 > **Actualizado el 2026-11-30 (Sprint 6, `docs/backlog/sprints/sprint-06.md`, `TS-100`):**
 >
 > - Se levanta el veto de `studio_sessions` **solo para `TS-33` y `TS-34`** (HU-22, HU-23), según `docs/erd/modelo-completo.md` §3.8.

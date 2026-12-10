@@ -260,3 +260,16 @@ it('el artista no cancela sesiones sin acceso', function (Closure $preparar) {
 
     expect(DB::table('studio_sessions')->where('id', $id)->value('status'))->toBe('confirmada');
 })->with('sin acceso efectivo');
+
+// TS-102 §3.3 (#13): la respuesta queda como historial.
+it('cancelar conserva la respuesta', function () {
+    $production = Production::factory()->create();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', asistencia: 'no_asistira');
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->postJson(urlDeCancelacion($id))
+        ->assertOk()
+        ->assertJsonPath('data.artist_attendance', 'no_asistira');
+
+    expect(DB::table('studio_sessions')->where('id', $id)->value('artist_attendance'))->toBe('no_asistira');
+});

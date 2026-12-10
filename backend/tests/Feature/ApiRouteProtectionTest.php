@@ -73,6 +73,7 @@ it('clasifica y protege todas las rutas de la API', function () {
         'PUT api/v1/productions/{production}' => ['auth:auth0-api', 'can:update,production'],
         'PUT api/v1/songs/{song}' => ['auth:auth0-api', 'can:update,song'],
         'PUT api/v1/studio-sessions/{session}' => ['auth:auth0-api', 'can:update,session'],
+        'PUT api/v1/studio-sessions/{session}/attendance' => ['auth:auth0-api', 'can:respond,session'],
     ]);
 });
 
@@ -122,4 +123,5 @@ it('restringe a UUID las rutas parametrizadas de canciones', function (string $m
     'cancelar sesión' => ['POST', 'api/v1/studio-sessions/{session}/cancel', 'session'],
     'confirmar sesión' => ['POST', 'api/v1/studio-sessions/{session}/confirm', 'session'],
     'rechazar sesión' => ['POST', 'api/v1/studio-sessions/{session}/reject', 'session'],
+    'responder asistencia' => ['PUT', 'api/v1/studio-sessions/{session}/attendance', 'session'],
 ]);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\SessionAttendance;
 use App\Enums\SessionStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\StudioSessionFactory;
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property ?CarbonImmutable $cancelled_at
  * @property ?CarbonImmutable $rejected_at
  * @property ?string $rejection_reason
+ * @property SessionAttendance $artist_attendance
  */
 #[Fillable([
     'production_id',
@@ -34,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'cancelled_at',
     'rejected_at',
     'rejection_reason',
+    'artist_attendance',
 ])]
 class StudioSession extends Model
 {
@@ -47,6 +50,7 @@ class StudioSession extends Model
     {
         return [
             'status' => SessionStatus::class,
+            'artist_attendance' => SessionAttendance::class,
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',

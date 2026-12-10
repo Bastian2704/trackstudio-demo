@@ -46,6 +46,12 @@ final class StudioSessionPolicy
         return $this->isProducer($user);
     }
 
+    /** El productor no responde por el artista: si no puede ir, mueve o cancela la sesión. */
+    public function respond(StatelessUserContract $user, StudioSession $session): bool
+    {
+        return $this->artistCanUse($user, $session->production_id);
+    }
+
     private function artistCanUse(StatelessUserContract $user, string $productionId): bool
     {
         return $this->isArtist($user)

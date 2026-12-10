@@ -270,6 +270,7 @@ La regla del dueño se aplica en el Service y no con una FK compuesta `(producti
 | `cancelled_at` | `timestamptz` | `NULL` | `CHECK ((status = 'cancelada') = (cancelled_at IS NOT NULL))` | Momento de la cancelación. |
 | `rejected_at` | `timestamptz` | `NULL` | `CHECK ((status = 'rechazada') = (rejected_at IS NOT NULL))` | Momento en que el productor rechazó la solicitud (enmienda del 2026-12-03). |
 | `rejection_reason` | `text` | `NULL` | `CHECK (rejection_reason IS NULL OR status = 'rechazada')` | Motivo opcional del rechazo, hasta 500 caracteres (validación de la aplicación). Lo ven los dos roles. |
+| `artist_attendance` | `varchar(20)` | `NOT NULL` | `DEFAULT 'sin_responder'`; `CHECK (artist_attendance IN ('sin_responder', 'asistira', 'no_asistira'))` | Si el artista asistirá a la sesión (`TS-102`, enmienda del 2026-12-09). Lleva default para rellenar las filas existentes y para que el código anterior siga escribiendo (D9.4). |
 | `created_at` | `timestamptz` | `NOT NULL` | — | Auditoría (D3.2). |
 | `updated_at` | `timestamptz` | `NOT NULL` | — | Auditoría (D3.2). |
 
@@ -289,9 +290,9 @@ Como hay un único estudio, el rango es la única dimensión y **no hace falta l
 - **Sin solapes, en dos capas:** el Service comprueba primero y devuelve un 422 legible (la «alerta» de HU-22). La exclusión de PostgreSQL es la última barrera ante escrituras concurrentes; su violación (`23P01`) también se traduce a 422 (D3.1), no a 500.
 - Solo las sesiones `confirmada` ocupan el calendario. Una solicitud puede solaparse con otra hasta que el productor la confirma; confirmarla aplica la regla.
 
-**Ciclo de vida.** El productor registra directamente en `confirmada` (HU-22). El artista solicita en `solicitada` (HU-23), y el productor la confirma o la rechaza (`rechazada`, con `rejected_at` y un motivo opcional; enmienda del 2026-12-03). El productor no cancela una solicitud. `cancelada` y `rechazada` son estados finales: no se editan ni se cancelan. Una `rechazada` no ocupa su franja, así que el artista puede volver a solicitarla. Cancelar marca `status = 'cancelada'` y `cancelled_at` tras una confirmación explícita en la interfaz (HU-22). No hay borrado: las sesiones pasadas y canceladas se quedan en el historial (AC de HU-23). El artista edita su solicitud mientras sigue en `solicitada`, y cancela cualquier sesión de sus producciones con al menos 36 horas de antelación. Solicita con al menos 4 horas (HU-23, enmienda del 2026-12-03). Las reglas de antelación no se aplican al productor.
+**Ciclo de vida.** El productor registra directamente en `confirmada` (HU-22). El artista solicita en `solicitada` (HU-23), y el productor la confirma o la rechaza (`rechazada`, con `rejected_at` y un motivo opcional; enmienda del 2026-12-03). El productor no cancela una solicitud. `cancelada` y `rechazada` son estados finales: no se editan ni se cancelan. Una `rechazada` no ocupa su franja, así que el artista puede volver a solicitarla. Cancelar marca `status = 'cancelada'` y `cancelled_at` tras una confirmación explícita en la interfaz (HU-22). No hay borrado: las sesiones pasadas y canceladas se quedan en el historial (AC de HU-23). El artista edita su solicitud mientras sigue en `solicitada`, y cancela cualquier sesión de sus producciones con al menos 36 horas de antelación. Solicita con al menos 4 horas (HU-23, enmienda del 2026-12-03). Las reglas de antelación no se aplican al productor. El artista indica si asistirá a una sesión `confirmada` de sus producciones que no ha empezado (`asistira` o `no_asistira`; `TS-102`, enmienda del 2026-12-09). El productor registra en `sin_responder` y el artista solicita en `asistira`. Si el productor cambia el horario o la producción, la respuesta vuelve a `sin_responder`. Cancelar, rechazar o confirmar no la cambian.
 
-**Autorización.** El productor crea, edita, confirma, rechaza (las `solicitada`) y cancela (las `confirmada`) cualquier sesión. El artista ve las sesiones de las producciones a las que tiene acceso vigente, y de las demás sesiones `confirmada` solo el inicio y el fin. Con acceso vigente, crea solicitudes, edita las que siguen en `solicitada` y cancela con antelación (HU-21, HU-23; enmienda del 2026-12-03, `docs/specs/backend/HU-23.md` §3.9).
+**Autorización.** El productor crea, edita, confirma, rechaza (las `solicitada`) y cancela (las `confirmada`) cualquier sesión. El artista ve las sesiones de las producciones a las que tiene acceso vigente, y de las demás sesiones `confirmada` solo el inicio y el fin. Con acceso vigente, crea solicitudes, edita las que siguen en `solicitada` y cancela con antelación (HU-21, HU-23; enmienda del 2026-12-03, `docs/specs/backend/HU-23.md` §3.9). Con acceso vigente, responde si asistirá a las sesiones confirmadas de sus producciones (`TS-102`). El productor no responde por él.
 
 **Decisiones y alternativas.**
 
@@ -302,6 +303,7 @@ Como hay un único estudio, el rango es la única dimensión y **no hace falta l
 | Cancelación como estado | Soft delete | HU-23 conserva el historial y la cancelación forma parte del dominio, no es un borrado. |
 | Rechazo como estado propio (`rechazada`) | Cancelar y guardar quién canceló (`cancelled_by`) | Decisión del equipo del 2026-12-03: el artista distingue a simple vista un rechazo de una cancelación suya, y el motivo solo tiene sentido en un rechazo. |
 | Solicitud en la misma tabla | Tabla `session_requests` aparte | Una solicitud es una sesión en otro estado y comparte todos los atributos. |
+| Respuesta del artista en una columna de la sesión (`TS-102`) | Tabla `session_attendances` aparte | Hay un solo artista por producción y una sola respuesta vigente por sesión. Una tabla aparte solo serviría para el historial de respuestas, que ningún AC pide. |
 
 **Migración.** `create_studio_sessions_table` en `TS-33` (HU-22, S6). La exclusión se crea con `DB::statement` dentro de la migración, porque el Schema Builder de Laravel no la expresa.
 
@@ -465,10 +467,13 @@ erDiagram
         uuid production_id FK
         timestamptz starts_at
         timestamptz ends_at
-        varchar status "solicitada | confirmada | cancelada"
+        varchar status "solicitada | confirmada | cancelada | rechazada"
         text notes "NULL"
         uuid created_by FK
         timestamptz cancelled_at "NULL"
+        timestamptz rejected_at "NULL"
+        text rejection_reason "NULL"
+        varchar artist_attendance "sin_responder | asistira | no_asistira (TS-102)"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -510,7 +515,7 @@ erDiagram
 | `versions` | `(song_id, version_number)` (único), `uploaded_by` | `(song_id, version_number)` total, `s3_key` | `version_number`, `content_type`, `size_bytes`, `upload_status`, `duration_ms`, verificada completa; `change_category`, motivo con texto y `analysis` objeto (`TS-87`) |
 | `comments` | `(version_id, timestamp_ms)`, `author_id` | — | `body`, `timestamp_ms` |
 | `production_access` | `production_id`, `artist_id`, `granted_by` | `(production_id, artist_id)` parcial vigente | `revoked_at >= granted_at` |
-| `studio_sessions` | `production_id`, `created_by` | — | `ends_at > starts_at`, `status`, `cancelled_at`, exclusión de solapes; índice en `starts_at` |
+| `studio_sessions` | `production_id`, `created_by` | — | `ends_at > starts_at`, `status`, `cancelled_at`, `rejected_at`, `rejection_reason`, `artist_attendance` (`TS-102`), exclusión de solapes; índice en `starts_at` |
 | `version_reviews` (`TS-87`) | `version_id` (único), `decided_by` | `version_id` total | `decision`, texto al pedir cambios |
 
 Contención (D6.7): no se añaden más índices que los anteriores hasta que una medición de RNF-03 los justifique.
@@ -525,6 +530,7 @@ Contención (D6.7): no se añaden más índices que los anteriores hasta que una
 | `versions` | `TS-24` (S3); verificación en `TS-25`/`TS-27` (S4) | Planificada en S3 (`sprint-03.md`) |
 | `comments` | `TS-28` (S5) | Diseño de este documento |
 | `production_access`, `studio_sessions` | `TS-31`, `TS-33` (S6) | Diseño de este documento |
+| `studio_sessions.artist_attendance` | `TS-102` (S6) | Aprobado el 2026-12-09 (`docs/specs/backend/TS-102.md`) |
 | `versions.change_category` · `versions.analysis` | `TS-90` · `TS-91` (S5) | Aprobado `TS-87` |
 | `version_reviews` | `TS-92` (S5, detrás de `TS-32`) | Aprobado `TS-87` |
 | `productions.due_date` | `TS-95` (S6) | Aprobado `TS-87` |

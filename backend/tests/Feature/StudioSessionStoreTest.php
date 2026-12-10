@@ -331,3 +331,18 @@ it('la solicitud puede cruzarse con otra solicitud o tocar una confirmada', func
     'otra solicitada encima' => ['2026-12-10T15:00:00-05:00', '2026-12-10T17:00:00-05:00', 'solicitada'],
     'confirmada contigua' => ['2026-12-10T16:00:00-05:00', '2026-12-10T18:00:00-05:00', 'confirmada'],
 ]);
+
+// TS-102 §3.3 (#8): el productor registra sin respuesta; la solicitud del artista ya dice que irá.
+it('la respuesta inicial depende de quién crea la sesión', function (string $rol, string $esperada) {
+    $production = artistaConAcceso();
+    impersonarToken(claimsDeToken($rol));
+
+    $this->postJson(urlDeSesiones(), datosDeSesion($production->id))
+        ->assertCreated()
+        ->assertJsonPath('data.artist_attendance', $esperada);
+
+    expect(DB::table('studio_sessions')->sole()->artist_attendance)->toBe($esperada);
+})->with([
+    'el productor registra' => ['productor', 'sin_responder'],
+    'el artista solicita' => ['artista', 'asistira'],
+]);
