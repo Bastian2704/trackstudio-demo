@@ -17,6 +17,8 @@ El Green de `TS-103` está commiteado (7 commits, de `30978ea` a `48bd9c9`). El 
 | R9 | Secuencia grabada a 393 px (bajar, abrir el menú, bajar más) con el reproductor abierto |
 | Ajustes del C3 | `AppShell`: el panel del menú pasa a `z-20`. `CompareCurves`: la fuente nunca baja de 11 px en pantalla |
 | Canvas | Página «Hallazgos»: el «Después» de R1–R10 con capturas y medidas. https://claude.ai/artifact/LyVpTFRg8HtH9WDTUYXweA |
+| C3 de mutaciones | 13 mutaciones sobre `useIsPhone`, `CalendarViews` y `SessionCalendarPage`: todas ponen en rojo su caso (#1–#11 y #8b). Script en el scratchpad (`mutar.py`), con respaldo `.bak` y sin git |
+| Review (metodología §5) | 2 hallazgos, arreglados: comentario del encabezado desfasado tras el `z-20` del panel (`AppShell.tsx`) y `key={letter + i}` redundante (`CalendarViews.tsx`). Sin código muerto ni bugs estáticos |
 | Spec | `TS-103.md`: R9 enmendado (panel en `z-20`), registro del Green y del C3, estado «implementada» |
 
 ## 3. Decisiones tomadas en esta sesión
@@ -39,13 +41,13 @@ Sin cambios respecto a v73 §5.
 
 ## 6. Bloqueos y pendientes
 
-- Commitear R10, hacer el review y abrir el PR de `TS-103` a `develop`.
+- Commitear R10 y los arreglos del Review, y abrir el PR de `TS-103` a `develop`.
 - Resto del S6, como en v73 §6.
 
 ## 7. Próximos pasos
 
-1. **Equipo:** commitear R10 (comandos al final del chat).
-2. **Agente:** review del diff completo de la rama, PR a `develop` y Jira `TS-103` a revisión.
+1. **Equipo:** commitear R10 y los arreglos del Review, y abrir el PR con el texto que dejó el agente (comandos al final del chat).
+2. **Agente:** Jira `TS-103` a revisión cuando el PR esté abierto.
 
 ## 8. Cómo retomar el entorno
 
