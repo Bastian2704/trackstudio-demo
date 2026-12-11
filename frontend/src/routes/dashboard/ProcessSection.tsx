@@ -205,7 +205,13 @@ function ProductionRow({
         <td role="cell" data-label="Respuesta media" className={CELL_CLASS}>
           <ResponseTime ms={production.avg_response_ms} />
         </td>
-        <td role="cell" className="w-10 py-3 align-middle max-md:block">
+        <td
+          role="cell"
+          className={cn(
+            'py-3 align-middle max-md:block md:w-10',
+            production.songs_total === 0 && 'max-md:hidden',
+          )}
+        >
           {production.songs_total > 0 && (
             <button
               type="button"

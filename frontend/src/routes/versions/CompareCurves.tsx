@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
 import ErrorAlert from '@/components/ErrorAlert'
 import { Button } from '@/components/ui/button'
@@ -172,9 +172,13 @@ export default function CompareCurves({ a, b, active, positionMs, onSeek }: Comp
 const WIDTH = 640
 const HEIGHT = 200
 const LEFT = 44
+const RIGHT = 8
 const TOP = 8
-const PLOT_WIDTH = WIDTH - LEFT - 8
 const PLOT_HEIGHT = 160
+// El SVG escala su texto con el ancho: por debajo de WIDTH se dibuja al ancho real y,
+// por encima, el tamaño se corrige para que en pantalla nunca baje de MIN_FONT_PX.
+const FONT_SIZE = 10
+const MIN_FONT_PX = 11
 const DB_STEP = 6
 
 const LINE_A = { stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: '4 3' }
@@ -212,7 +216,27 @@ interface CurvesChartProps {
   positionMs: number
 }
 
+/** Ancho en píxeles del elemento; 0 hasta medirlo o sin ResizeObserver. */
+function useWidth<T extends Element>() {
+  const ref = useRef<T>(null)
+  const [width, setWidth] = useState(0)
+
+  useEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  return [ref, width] as const
+}
+
 function CurvesChart({ label, seriesA, seriesB, zones, active, positionMs }: CurvesChartProps) {
+  const [svg, measured] = useWidth<SVGSVGElement>()
+  const width = measured > 0 && measured < WIDTH ? measured : WIDTH
+  const fontSize = measured > 0 ? Math.max(FONT_SIZE, (MIN_FONT_PX * width) / measured) : FONT_SIZE
+  const plotWidth = width - LEFT - RIGHT
   const seconds = Math.max(seriesA.length, seriesB.length, 1)
   const values = [...seriesA, ...seriesB].filter((v): v is number => v !== null)
   const top = values.length > 0 ? Math.ceil(Math.max(...values) / DB_STEP) * DB_STEP : 0
@@ -222,7 +246,7 @@ function CurvesChart({ label, seriesA, seriesB, zones, active, positionMs }: Cur
       ? Math.min(Math.floor(Math.min(...values) / DB_STEP) * DB_STEP, top - DB_STEP)
       : top - DB_STEP
 
-  const x = (s: number) => LEFT + (s / seconds) * PLOT_WIDTH
+  const x = (s: number) => LEFT + (s / seconds) * plotWidth
   const y = (v: number) => TOP + ((top - v) / (top - bottom)) * PLOT_HEIGHT
 
   const dbTicks: number[] = []
@@ -233,7 +257,8 @@ function CurvesChart({ label, seriesA, seriesB, zones, active, positionMs }: Cur
     <svg
       role="img"
       aria-label={label}
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      ref={svg}
+      viewBox={`0 0 ${width} ${HEIGHT}`}
       className="h-auto w-full text-muted-foreground"
     >
       {zones.map((zone) => (
@@ -242,7 +267,7 @@ function CurvesChart({ label, seriesA, seriesB, zones, active, positionMs }: Cur
           data-testid="diff-zone"
           x={x(zone.startMs / 1000)}
           y={TOP}
-          width={((zone.endMs - zone.startMs) / 1000 / seconds) * PLOT_WIDTH}
+          width={((zone.endMs - zone.startMs) / 1000 / seconds) * plotWidth}
           height={PLOT_HEIGHT}
           className={ZONE_CLASS}
         />
@@ -254,14 +279,21 @@ function CurvesChart({ label, seriesA, seriesB, zones, active, positionMs }: Cur
           y={y(db)}
           textAnchor="end"
           dominantBaseline="middle"
-          fontSize={10}
+          fontSize={fontSize}
           fill="currentColor"
         >
           {`${formatDb(db).replace('+', '')} dB`}
         </text>
       ))}
       {minuteTicks.map((s) => (
-        <text key={s} x={x(s)} y={HEIGHT - 6} textAnchor="middle" fontSize={10} fill="currentColor">
+        <text
+          key={s}
+          x={x(s)}
+          y={HEIGHT - 6}
+          textAnchor="middle"
+          fontSize={fontSize}
+          fill="currentColor"
+        >
           {formatTimestamp(s * 1000)}
         </text>
       ))}
