@@ -29,10 +29,11 @@ export default function AppShell() {
 
   return (
     <div className="flex min-h-screen">
+      {/* El panel del menú tapa las barras fijas de las páginas, como la del reproductor. */}
       <aside
         className={cn(
           abierto ? 'flex' : 'hidden',
-          'fixed inset-x-0 top-16 bottom-0 z-10 flex-col gap-2 border-r border-sidebar-border bg-sidebar px-4 py-6',
+          'fixed inset-x-0 top-16 bottom-0 z-20 flex-col gap-2 border-r border-sidebar-border bg-sidebar px-4 py-6',
           'lg:static lg:flex lg:w-64 lg:shrink-0',
         )}
       >
