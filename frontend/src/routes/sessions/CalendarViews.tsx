@@ -22,6 +22,8 @@ import {
 import type { BusySlot, StudioSession } from './sessionApi'
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
+// X para el miércoles: con la inicial, martes y miércoles serían dos M.
+const WEEKDAY_LETTERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 const HOUR_PX = 48
 const SCROLL_TO_HOUR = 8
 
@@ -193,6 +195,11 @@ interface ViewProps {
   onOpen: (session: StudioSession) => void
   /** Alta desde un día, o desde una hora en semana y día. */
   onCreate: (day: string, hour?: number) => void
+  /** En el teléfono, Semana y Mes eligen un día y muestran solo ese. */
+  phone: boolean
+  onSelectDay: (day: string) => void
+  /** Ya llegaron las sesiones del periodo. */
+  loaded: boolean
 }
 
 const SLOT_CLASS = 'absolute cursor-pointer hover:bg-accent/40'
@@ -236,7 +243,181 @@ export function Legend({ withBusy }: { withBusy: boolean }) {
 }
 
 export default function CalendarView(props: ViewProps) {
+  if (props.phone && props.view === 'mes') return <PhoneMonthView {...props} />
+  if (props.phone && props.view === 'semana') return <PhoneWeekView {...props} />
   return props.view === 'mes' ? <MonthView {...props} /> : <TimeGrid {...props} />
+}
+
+// Una sesión cuenta solo el día en que empieza, como en el mes de escritorio.
+const entriesOfDay = (entries: Entry[], day: string) =>
+  entries.filter((e) => ecuadorDay(e.starts_at) === day)
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** «jueves, 10 de diciembre de 2026 · 3 sesiones», y los ocupados del artista si hay. */
+function dayLabel(day: string, entries: Entry[]) {
+  const sessions = entries.filter(isSession).length
+  const busy = entries.length - sessions
+  const busyText = busy ? ` · ${count(busy, 'horario ocupado', 'horarios ocupados')}` : ''
+  return `${fullDay(day)} · ${count(sessions, 'sesión', 'sesiones')}${busyText}`
+}
+
+// Hueco = pendiente de confirmar, como el borde discontinuo de las tarjetas.
+const DOT_CLASS: Record<string, string> = {
+  confirmada: 'bg-accent-foreground',
+  solicitada: 'border border-accent-foreground',
+  'horario-ocupado': 'border border-destructive',
+  'sin-confirmar': 'border border-accent-foreground opacity-60',
+  cancelada: 'bg-muted-foreground opacity-50',
+  rechazada: 'bg-destructive opacity-60',
+  ocupado: 'bg-muted-foreground',
+}
+
+const MAX_DOTS = 3
+
+interface DayButtonProps {
+  day: string
+  entries: Entry[]
+  pressed: boolean
+  today?: string
+  stateOf: (session: StudioSession) => Display
+  onSelect: (day: string) => void
+  letter?: string
+}
+
+function DayButton({ day, entries, pressed, today, stateOf, onSelect, letter }: DayButtonProps) {
+  const extra = entries.length - MAX_DOTS
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-current={day === today ? 'date' : undefined}
+      aria-label={dayLabel(day, entries)}
+      onClick={() => onSelect(day)}
+      className={cn(
+        'flex min-h-11 w-full flex-col items-center justify-start gap-1 rounded-[6px] py-1.5 text-xs font-bold focus-visible:outline-2 focus-visible:outline-ring',
+        isWeekend(day) && 'text-weekend',
+        day === today && 'text-accent-foreground',
+        pressed && 'bg-accent ring-1 ring-accent-foreground',
+      )}
+    >
+      {letter && <span className="text-[10px] font-semibold">{letter}</span>}
+      <span>{dayNumber(day)}</span>
+      <span aria-hidden="true" className="flex h-1.5 items-center gap-0.5">
+        {entries.slice(0, MAX_DOTS).map((e, i) => (
+          <span
+            key={i}
+            className={cn(
+              'size-1.5 rounded-full',
+              DOT_CLASS[isSession(e) ? stateKey(stateOf(e)) : 'ocupado'],
+            )}
+          />
+        ))}
+        {extra > 0 && <span className="text-[9px] leading-none font-semibold">{`+${extra}`}</span>}
+      </span>
+    </button>
+  )
+}
+
+const STRIP_CLASS = 'grid grid-cols-7 gap-0.5 rounded-[8px] border border-border bg-sidebar p-1'
+
+// Tira con los siete días y, debajo, la rejilla horaria del elegido.
+function PhoneWeekView(props: ViewProps) {
+  const { day, days, sessions, busy, stateOf, today, onSelectDay } = props
+  const entries = [...sessions, ...busy].sort(byStart)
+  return (
+    <div className="space-y-3">
+      <div className={STRIP_CLASS}>
+        {days.map((d, i) => (
+          <DayButton
+            key={d}
+            day={d}
+            entries={entriesOfDay(entries, d)}
+            pressed={d === day}
+            today={today}
+            stateOf={stateOf}
+            onSelect={onSelectDay}
+            letter={WEEKDAY_LETTERS[i]}
+          />
+        ))}
+      </div>
+      <TimeGrid {...props} days={[day]} />
+    </div>
+  )
+}
+
+// Mes con puntos y, debajo, la lista del día elegido. La celda elige el día: el alta
+// parte de él desde el botón de la cabecera.
+function PhoneMonthView({
+  day,
+  days,
+  sessions,
+  busy,
+  stateOf,
+  today,
+  onOpen,
+  onSelectDay,
+  loaded,
+}: ViewProps) {
+  const month = day.slice(0, 7)
+  const entries = [...sessions, ...busy].sort(byStart)
+  const chosen = entriesOfDay(entries, day)
+  return (
+    <div className="space-y-4">
+      <div className={STRIP_CLASS}>
+        {WEEKDAY_LETTERS.map((letter, i) => (
+          <div
+            key={letter + i}
+            className={cn(
+              'py-1 text-center text-[10px] font-bold',
+              isWeekend(days[i]) && 'text-weekend',
+            )}
+          >
+            <span aria-hidden="true">{letter}</span>
+            <span className="sr-only">{WEEKDAYS[i]}</span>
+          </div>
+        ))}
+        {days.map((d) =>
+          d.startsWith(month) ? (
+            <DayButton
+              key={d}
+              day={d}
+              entries={entriesOfDay(entries, d)}
+              pressed={d === day}
+              today={today}
+              stateOf={stateOf}
+              onSelect={onSelectDay}
+            />
+          ) : (
+            <span key={d} className="pt-1.5 text-center text-xs font-bold opacity-30">
+              {dayNumber(d)}
+            </span>
+          ),
+        )}
+      </div>
+      {/* Mientras carga, la lista diría «Sin sesiones» sin saberlo. */}
+      {loaded && (
+        <section className="space-y-2">
+          <h3 className="text-sm font-bold first-letter:uppercase">{dayLabel(day, chosen)}</h3>
+          {chosen.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Sin sesiones este día.</p>
+          ) : (
+            <ul className="space-y-2">
+              {chosen.map((e, i) => (
+                <li key={isSession(e) ? e.id : `busy-${i}`}>
+                  {isSession(e) ? (
+                    <SessionCard session={e} display={stateOf(e)} onOpen={onOpen} />
+                  ) : (
+                    <BusyBlock slot={e} layout="month" />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  )
 }
 
 // Cada sesión o bloque aparece solo en el día en que empieza.
