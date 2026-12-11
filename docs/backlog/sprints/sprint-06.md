@@ -76,6 +76,7 @@ El 12-14 de diciembre queda como margen hasta el cierre de Jira; no se planifica
 - **`TS-92`:** ERD §3.9 y D8.1 (`TS-87`). En S6 el artista decide desde el historial; la decisión desde el A/B llega con `TS-93`.
 - **HU-22/HU-23:** ERD §3.8. Se levanta el veto de `studio_sessions` solo para `TS-33` y `TS-34`.
 - **`TS-102` (asistencia del artista):** entra el 2026-12-09 por decisión del equipo, fuera del compromiso de 38 SP y sin desplazar los gates R2 y R3. Enmienda el ERD §3.8 y D8.1 (`docs/specs/backend/TS-102.md`).
+- **`TS-103` (pasada de responsive y calendario en el teléfono):** entra el 2026-12-11 por decisión del equipo, fuera del compromiso de 38 SP. Su alcance pasa de solo el calendario a toda la app. Solo frontend, sin cambios de API ni migraciones ([`docs/specs/frontend/TS-103.md`](../../specs/frontend/TS-103.md)). Aporta la evidencia de responsive de RNF-07 para `TS-37`.
 - **`TS-93`..`TS-95`:** según [`ampliacion-alcance-2026-11.md`](../ampliacion-alcance-2026-11.md) y los marcos aprobados en `TS-88`.
 - **Infraestructura:** el agente no toca Railway, Vercel, Auth0, S3 ni Resend (`CLAUDE.md` §0.6). `TS-38`, `TS-98` y el merge a `main` son del equipo.
 - **Siguen fuera:** resumen con IA, varios productores, aislamiento por productor, `TS-81`, `TS-82`. ADR 8.5 y 11.5 siguen ABIERTOS; se documentan como limitación en `TS-37`/`TS-39`.
@@ -97,4 +98,5 @@ El 12-14 de diciembre queda como margen hasta el cierre de Jira; no se planifica
 - [x] 2026-11-30: `TS Sprint 5` (id 73) cerrado con 25/28 SP.
 - [x] 2026-11-30: `TS Sprint 6` (id 74) iniciado, con el objetivo actualizado (38 SP y regla de corte).
 - [x] 2026-11-30: creada `TS-100` (Sprint Planning S6) con la checklist de esta planificación.
+- [x] 2026-12-11: `TS-103` con el alcance nuevo (descripción, criterios y checklist), movida a `TS Sprint 6` y a «En curso».
 - [ ] Responsables por historia (equipo).

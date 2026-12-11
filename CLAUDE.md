@@ -88,6 +88,8 @@ Monorepo, dos carpetas hermanas: `backend/` (Laravel) y `frontend/` (React + TS 
 
 ## 5. Qué NO hacer todavía (alcance vigente de Sprint 6)
 
+> **Actualizado el 2026-12-11 (`TS-103`, decisión del equipo):** entra en S6 la pasada de responsive por toda la app, que incluye el calendario en el teléfono (`docs/specs/frontend/TS-103.md`). Es solo de frontend: sin endpoints, migraciones ni pantallas nuevas. La barra lateral pasa a mostrarse desde `lg` y el encabezado queda fijo por debajo. Sigue fuera lo que no nombra la spec (buscador, métricas y portada del prototipo).
+
 > **Actualizado el 2026-12-09 (`TS-102`, decisión del equipo):** se levanta el veto de `studio_sessions` también **para `TS-102`** (asistencia del artista a las sesiones que registra el productor). La columna nueva y la acción del artista esperan a la enmienda del ERD §3.8 y de D8.1 que propone `docs/specs/backend/TS-102.md`, aprobada por el equipo. Siguen fuera los correos de la asistencia (`TS-94` no se amplía) y las notificaciones dentro de la aplicación (`TS-82`).
 
 > **Actualizado el 2026-11-30 (Sprint 6, `docs/backlog/sprints/sprint-06.md`, `TS-100`):**
