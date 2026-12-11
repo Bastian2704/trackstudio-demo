@@ -33,10 +33,10 @@ export default function AppShell() {
         className={cn(
           abierto ? 'flex' : 'hidden',
           'fixed inset-x-0 top-16 bottom-0 z-10 flex-col gap-2 border-r border-sidebar-border bg-sidebar px-4 py-6',
-          'md:static md:flex md:w-64 md:shrink-0',
+          'lg:static lg:flex lg:w-64 lg:shrink-0',
         )}
       >
-        <div className="hidden items-center gap-2 px-2 pb-6 md:flex">
+        <div className="hidden items-center gap-2 px-2 pb-6 lg:flex">
           <AudioWaveform className="size-6 text-sidebar-primary" />
           <div>
             <p className="text-2xl leading-6 font-bold text-sidebar-primary">Track Studio</p>
@@ -71,14 +71,15 @@ export default function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center gap-6 border-b border-sidebar-border px-8 md:justify-end md:border-b-0">
-          <div className="flex items-center gap-2 md:hidden">
+        {/* Fijo y por encima del panel del menú, que se abre justo debajo (top-16). */}
+        <header className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4 max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-background lg:justify-end lg:gap-6 lg:border-b-0 lg:px-8">
+          <div className="flex items-center gap-2 lg:hidden">
             <AudioWaveform className="size-5 text-sidebar-primary" />
             <span className="text-lg font-bold whitespace-nowrap text-sidebar-primary">
               Track Studio
             </span>
           </div>
-          <span className="ml-auto hidden text-sm text-muted-foreground md:ml-0 md:inline">
+          <span className="ml-auto hidden text-sm text-muted-foreground lg:ml-0 lg:inline">
             Bienvenido, {nombre}
           </span>
           <LogoutButton />
@@ -89,7 +90,7 @@ export default function AppShell() {
               aria-expanded={abierto}
               aria-controls={NAV_ID}
               onClick={() => setAbierto((a) => !a)}
-              className={cn('rounded p-1 text-muted-foreground md:hidden', foco)}
+              className={cn('rounded p-1 text-muted-foreground lg:hidden', foco)}
             >
               <Menu className="size-6" />
             </button>
