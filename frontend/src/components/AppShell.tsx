@@ -72,7 +72,7 @@ export default function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Fijo y por encima del panel del menú, que se abre justo debajo (top-16). */}
+        {/* Fijo arriba; el panel del menú se abre justo debajo (top-16). */}
         <header className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4 max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-background lg:justify-end lg:gap-6 lg:border-b-0 lg:px-8">
           <div className="flex items-center gap-2 lg:hidden">
             <AudioWaveform className="size-5 text-sidebar-primary" />

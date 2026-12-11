@@ -367,7 +367,7 @@ function PhoneMonthView({
       <div className={STRIP_CLASS}>
         {WEEKDAY_LETTERS.map((letter, i) => (
           <div
-            key={letter + i}
+            key={letter}
             className={cn(
               'py-1 text-center text-[10px] font-bold',
               isWeekend(days[i]) && 'text-weekend',
