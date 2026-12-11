@@ -175,8 +175,10 @@ const LEFT = 44
 const RIGHT = 8
 const TOP = 8
 const PLOT_HEIGHT = 160
-// Por debajo de WIDTH el dibujo usa el ancho real, así el texto no se encoge con la escala.
-const NARROW_FONT_SIZE = 11
+// El SVG escala su texto con el ancho: por debajo de WIDTH se dibuja al ancho real y,
+// por encima, el tamaño se corrige para que en pantalla nunca baje de MIN_FONT_PX.
+const FONT_SIZE = 10
+const MIN_FONT_PX = 11
 const DB_STEP = 6
 
 const LINE_A = { stroke: 'currentColor', strokeWidth: 1.5, strokeDasharray: '4 3' }
@@ -232,9 +234,8 @@ function useWidth<T extends Element>() {
 
 function CurvesChart({ label, seriesA, seriesB, zones, active, positionMs }: CurvesChartProps) {
   const [svg, measured] = useWidth<SVGSVGElement>()
-  const narrow = measured > 0 && measured < WIDTH
-  const width = narrow ? measured : WIDTH
-  const fontSize = narrow ? NARROW_FONT_SIZE : 10
+  const width = measured > 0 && measured < WIDTH ? measured : WIDTH
+  const fontSize = measured > 0 ? Math.max(FONT_SIZE, (MIN_FONT_PX * width) / measured) : FONT_SIZE
   const plotWidth = width - LEFT - RIGHT
   const seconds = Math.max(seriesA.length, seriesB.length, 1)
   const values = [...seriesA, ...seriesB].filter((v): v is number => v !== null)
