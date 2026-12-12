@@ -15,10 +15,9 @@ final class NotificationPolicy
         return in_array($user->getAttribute('role'), [Role::Productor, Role::Artista], true);
     }
 
-    /** Solo quien lo ve en su campana puede marcarlo: misma regla que el listado. */
+    /** Solo quien lo ve en su campana puede marcarlo: misma regla que el listado, que ya excluye a un rol desconocido. */
     public function markRead(StatelessUserContract $user, Notification $notification): bool
     {
-        return $this->viewAny($user)
-            && Notification::query()->whereKey($notification->getKey())->visibleTo($user)->exists();
+        return Notification::query()->whereKey($notification->getKey())->visibleTo($user)->exists();
     }
 }
