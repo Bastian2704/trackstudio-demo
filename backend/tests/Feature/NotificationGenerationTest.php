@@ -292,6 +292,19 @@ it('borrar el comentario borra sus avisos', function () {
 
 // --- Destinatarios (#27, #28) ---
 
+it('nadie recibe aviso de su propia acción', function () {
+    $version = versionConAcceso();
+    // El productor destinatario sería el mismo usuario que comenta.
+    produccionDeLaVersion($version)->artist()->firstOrFail()->update(['created_by' => usuarioDelToken()->id]);
+    $envios = falsearCorreo();
+    impersonarToken(claimsDeToken('artista'));
+
+    $this->postJson(urlDeComentarios($version->id), datosDeComentario())->assertCreated();
+
+    expect(avisos())->toHaveCount(0)
+        ->and($envios)->toHaveCount(0);
+});
+
 it('el aviso del productor va a quien creó al artista', function () {
     $version = versionConAcceso();
     $production = produccionDeLaVersion($version);
