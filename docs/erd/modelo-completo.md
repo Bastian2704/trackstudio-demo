@@ -28,7 +28,7 @@ Valen para todas las tablas salvo que la entidad diga otra cosa.
 | I2 | Cada FK tiene un índice que la cubre como columna inicial y que no es parcial. | D6.7 |
 | I3 | Ninguna FK usa `ON DELETE CASCADE` ni `SET NULL`; todas quedan en `NO ACTION`. Las cascadas son lógicas y viven en el Service. | D4.5 |
 | I4 | Todos los instantes son `timestamptz` y se guardan en UTC. | D3.2 |
-| I5 | Soft delete (`deleted_at`) **solo** en `artists`, `productions`, `songs` y `versions`. `comments` se borra físicamente, `production_access` se revoca y `studio_sessions` se cancela. | D4.5 |
+| I5 | Soft delete (`deleted_at`) **solo** en `artists`, `productions`, `songs` y `versions`. `comments` y `notifications` se borran físicamente, `production_access` se revoca y `studio_sessions` se cancela. | D4.5 |
 | I6 | Los enums se guardan como `varchar` + `CHECK`, con valores en español, y se castean a backed enums de PHP. | D4.6, D6.3 |
 | I7 | Los únicos de negocio que deben ignorar los borrados son índices únicos **parciales** (`WHERE deleted_at IS NULL` o `WHERE revoked_at IS NULL`). Los nombres se comparan con `lower()`. | D6.7 |
 | I8 | No se guardan datos derivados (totales, conteos, avance). Se calculan. | `modelo-sprint-2.md` §5.1.4 |
@@ -358,6 +358,59 @@ No tiene `updated_at` (`UPDATED_AT = null`) ni `deleted_at`. La decisión no se 
 
 **Migración.** `create_version_reviews_table` en `TS-92` (S5).
 
+### 3.10 `notifications` — ampliación `TS-82`
+
+**Propósito.** Avisos dentro de la aplicación de los comentarios nuevos y de las solicitudes de sesión (alta, confirmación y rechazo), con un correo por cada aviso (`TS-82`, decisión del equipo del 2026-12-11). El correo no se guarda: se envía al crear la fila. Contrato en [`../specs/backend/TS-82.md`](../specs/backend/TS-82.md).
+
+**Diccionario.**
+
+| Columna | Tipo PostgreSQL | Nulabilidad | Restricciones e índices | Propósito |
+| --- | --- | --- | --- | --- |
+| `id` | `uuid` | `NOT NULL` | PK | Identificador (D6.1). |
+| `user_id` | `uuid` | `NULL` | FK → `users.id`; índice `notifications_user_id_created_at_index` sobre `(user_id, created_at)` | Productor destinatario, como persona: `artists.created_by` del artista de la producción. |
+| `artist_id` | `uuid` | `NULL` | FK → `artists.id`; índice `notifications_artist_id_created_at_index` sobre `(artist_id, created_at)` | Artista destinatario, aunque aún no haya aceptado la invitación. |
+| `type` | `varchar(30)` | `NOT NULL` | `CHECK (type IN ('comentario_nuevo', 'sesion_solicitada', 'sesion_confirmada', 'sesion_rechazada'))` | Evento que lo originó. |
+| `production_id` | `uuid` | `NOT NULL` | FK → `productions.id`; índice `notifications_production_id_index` | Producción del evento; la usa el filtro de acceso. |
+| `comment_id` | `uuid` | `NULL` | FK → `comments.id`; índice `notifications_comment_id_index` | Comentario de `comentario_nuevo`. |
+| `studio_session_id` | `uuid` | `NULL` | FK → `studio_sessions.id`; índice `notifications_studio_session_id_index` | Sesión de los avisos `sesion_*`. |
+| `read_at` | `timestamptz` | `NULL` | — | Cuándo lo marcó como leído su destinatario. |
+| `created_at` | `timestamptz` | `NOT NULL` | — (lo cubren los dos índices compuestos) | Cuándo ocurrió el evento (D3.2). |
+
+`CHECK` entre columnas:
+
+```sql
+-- notifications_recipient_check: un solo destinatario
+CHECK ((user_id IS NULL) <> (artist_id IS NULL))
+
+-- notifications_subject_check: el objeto corresponde al tipo
+CHECK (
+  (type = 'comentario_nuevo' AND comment_id IS NOT NULL AND studio_session_id IS NULL)
+  OR (type <> 'comentario_nuevo' AND studio_session_id IS NOT NULL AND comment_id IS NULL)
+)
+```
+
+No tiene `updated_at` (`UPDATED_AT = null`): solo cambia `read_at`. No tiene `deleted_at` (§2, I5).
+
+**Relaciones.** `users` 1 — 0..N `notifications` (`user_id`). `artists` 1 — 0..N. `productions` 1 — 0..N. `comments` 1 — 0..N. `studio_sessions` 1 — 0..N.
+
+**Integridad.** El destinatario y el objeto los fijan los dos `CHECK`. Las FK quedan en `NO ACTION` (I3): borrar un comentario borra antes sus avisos en el Service (cascada lógica, D4.5). No guarda textos: el cuerpo del comentario y el motivo del rechazo se leen de su fila (I8).
+
+**Ciclo de vida.** Se crea después de que se confirma la acción que lo origina, solo si el destinatario puede verla (el artista, con acceso vigente). Solo cambia `read_at`. Se borra físicamente con su comentario. Los avisos de producciones, canciones o versiones borradas de forma lógica se ocultan en la consulta.
+
+**Autorización.** Cada destinatario ve y marca solo los suyos: el productor por `user_id` y el artista por `artist_id`, este último solo de producciones con acceso vigente (D6.5). Nadie crea, edita ni borra avisos por la API.
+
+**Decisiones y alternativas.**
+
+| Decisión | Alternativa descartada | Motivo |
+| --- | --- | --- |
+| Tabla propia | Tabla `notifications` de Laravel (`notifiable_type`, `notifiable_id`, `data` JSON) | Laravel ata el aviso a un `User`, y el artista invitado puede no tener fila en `users`. El JSON copiaría textos (I8) y no admite FK ni `CHECK`. |
+| Productor por `user_id` (persona) | Productor por rol, sin usuario | Decisión del equipo del 2026-12-11: el esquema queda listo para varios productores sin migrar ni rellenar avisos. `read_at` es de cada persona. |
+| Artista por `artist_id` | Artista por `user_id` | El artista invitado que aún no aceptó no tiene fila en `users`; así no pierde los avisos de antes de aceptar. |
+| FK al comentario o a la sesión | Copiar el texto en el aviso | El aviso enseña el dato vigente, y si el comentario se borra, el aviso se va con él. |
+| Sin `deleted_at` | Soft delete | I5. Un aviso no tiene valor de recuperación. |
+
+**Migración.** `create_notifications_table` en `TS-82`. Los `CHECK` se crean con `DB::statement`.
+
 ## 4. Diagrama completo
 
 ```mermaid
@@ -377,6 +430,11 @@ erDiagram
     users ||--o{ studio_sessions : "registra o solicita (created_by)"
     versions ||--o| version_reviews : "recibe decisión"
     users ||--o{ version_reviews : "decide (decided_by)"
+    users ||--o{ notifications : "recibe (productor)"
+    artists ||--o{ notifications : "recibe (artista)"
+    productions ||--o{ notifications : "origina"
+    comments ||--o{ notifications : "avisa"
+    studio_sessions ||--o{ notifications : "avisa"
 
     users {
         uuid id PK
@@ -486,6 +544,18 @@ erDiagram
         text body "NULL"
         timestamptz created_at
     }
+
+    notifications {
+        uuid id PK
+        uuid user_id "NULL, FK (TS-82)"
+        uuid artist_id "NULL, FK"
+        varchar type "comentario_nuevo | sesion_solicitada | sesion_confirmada | sesion_rechazada"
+        uuid production_id FK
+        uuid comment_id "NULL, FK"
+        uuid studio_session_id "NULL, FK"
+        timestamptz read_at "NULL"
+        timestamptz created_at
+    }
 ```
 
 ## 5. Trazabilidad RF/HU → entidad
@@ -503,6 +573,7 @@ erDiagram
 | Ampliación: motivo y análisis | `TS-90`, `TS-91` | `versions.change_category`, `versions.description`, `versions.analysis` | D7.9, D7.10 (PARCIAL: umbrales) |
 | Ampliación: revisión | `TS-92`, `TS-93`, `TS-94` | `version_reviews`; `versions`, `production_access` | D6.4, D8.1 |
 | Ampliación: dashboard del proceso | `TS-95` | `productions.due_date`; `version_reviews`, `versions` | D3.2 |
+| Ampliación: notificaciones | `TS-82` | `notifications`; `comments`, `studio_sessions`, `production_access` | D4.5, D6.5, D8.1 |
 
 ## 6. Inventario de restricciones e índices
 
@@ -517,6 +588,7 @@ erDiagram
 | `production_access` | `production_id`, `artist_id`, `granted_by` | `(production_id, artist_id)` parcial vigente | `revoked_at >= granted_at` |
 | `studio_sessions` | `production_id`, `created_by` | — | `ends_at > starts_at`, `status`, `cancelled_at`, `rejected_at`, `rejection_reason`, `artist_attendance` (`TS-102`), exclusión de solapes; índice en `starts_at` |
 | `version_reviews` (`TS-87`) | `version_id` (único), `decided_by` | `version_id` total | `decision`, texto al pedir cambios |
+| `notifications` (`TS-82`) | `(user_id, created_at)`, `(artist_id, created_at)`, `production_id`, `comment_id`, `studio_session_id` | — | `type`, un solo destinatario, objeto según el tipo |
 
 Contención (D6.7): no se añaden más índices que los anteriores hasta que una medición de RNF-03 los justifique.
 
@@ -534,6 +606,7 @@ Contención (D6.7): no se añaden más índices que los anteriores hasta que una
 | `versions.change_category` · `versions.analysis` | `TS-90` · `TS-91` (S5) | Aprobado `TS-87` |
 | `version_reviews` | `TS-92` (S5, detrás de `TS-32`) | Aprobado `TS-87` |
 | `productions.due_date` | `TS-95` (S6) | Aprobado `TS-87` |
+| `notifications` | `TS-82` (fuera del compromiso del S6) | Aprobado el 2026-12-11 (`docs/specs/backend/TS-82.md`) |
 
 ## 8. Verificación del diseño
 
