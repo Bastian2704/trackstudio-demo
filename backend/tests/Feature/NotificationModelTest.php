@@ -46,7 +46,8 @@ it('la base exige destinatario y objeto coherentes', function (Closure $cambios)
     'comentario con sesión' => [fn (Production $production, string $sessionId) => ['studio_session_id' => $sessionId]],
     'sesión con comment_id' => [fn (Production $production, string $sessionId) => ['type' => 'sesion_confirmada', 'studio_session_id' => $sessionId]],
     'sesión sin studio_session_id' => [fn () => ['type' => 'sesion_rechazada', 'comment_id' => null]],
-    'tipo desconocido' => [fn () => ['type' => 'version_aprobada']],
+    // Cumple el check de objeto: solo el check de tipo debe rechazarlo.
+    'tipo desconocido' => [fn (Production $production, string $sessionId) => ['type' => 'version_aprobada', 'comment_id' => null, 'studio_session_id' => $sessionId]],
 ]);
 
 it('acepta un aviso válido para cada destinatario y cada objeto', function () {
