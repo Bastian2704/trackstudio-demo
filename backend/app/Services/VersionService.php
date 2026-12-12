@@ -284,25 +284,13 @@ final class VersionService
         return $version->analysis['series'] ?? null;
     }
 
-    /**
-     * Avisa al artista dueño solo si puede abrir la versión: acceso vigente y
-     * no inactivo, la misma condición que `Production::scopeAccessibleBy`.
-     * No exige cuenta: el correo es el que el productor registró.
-     */
+    /** Avisa al artista dueño solo si puede abrir la versión; el correo es el que registró el productor. */
     private function notifyArtist(Version $version): void
     {
         $production = $version->song()->firstOrFail()->production()->firstOrFail();
-        $artist = $production->artist;
 
-        $hasAccess = $artist !== null
-            && $artist->status !== ArtistStatus::Inactivo
-            && $production->accesses()
-                ->where('artist_id', $artist->id)
-                ->whereNull('revoked_at')
-                ->exists();
-
-        if ($hasAccess) {
-            $this->send('in_review', $version, $artist->email, new VersionInReviewMail($version));
+        if ($production->artistHasActiveAccess()) {
+            $this->send('in_review', $version, $production->artist->email, new VersionInReviewMail($version));
         }
     }
 
