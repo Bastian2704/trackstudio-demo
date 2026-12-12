@@ -235,6 +235,8 @@ it('el aviso de una sesión rechazada trae la sesión y el motivo', function () 
 it('lista sin N+1', function () {
     $production = produccionDelProductor();
     $productor = ['user_id' => usuarioDelProductor()->id];
+    // Una sola sesión para todos: varias confirmadas en la misma franja chocan con el solape.
+    $sessionId = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada');
     impersonarToken(claimsDelProductor());
 
     $consultas = function (): int {
@@ -247,12 +249,12 @@ it('lista sin N+1', function () {
     };
 
     avisoDeComentario($production, $productor);
-    avisoDeSesion($production, $productor, 'sesion_solicitada');
+    avisoDeSesion($production, $productor, 'sesion_solicitada', $sessionId);
     $conDos = $consultas();
 
     foreach (range(1, 9) as $i) {
         avisoDeComentario($production, $productor);
-        avisoDeSesion($production, $productor, 'sesion_solicitada');
+        avisoDeSesion($production, $productor, 'sesion_solicitada', $sessionId);
     }
     $conVeinte = $consultas();
 
