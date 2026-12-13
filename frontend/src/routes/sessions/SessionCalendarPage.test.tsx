@@ -525,6 +525,9 @@ describe('SessionCalendarPage — detalle, formulario y cancelación', () => {
   ])(
     'abre el detalle de la sesión: $caso',
     async ({ sesion: laSesion, tarjeta, textos, ausentes = [] }) => {
+      // Con el reloj real, desde el 10 de diciembre la solicitud ya pasó y se pinta «sin confirmar».
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(AHORA))
       simularSesiones(conSesiones(laSesion))
       const user = renderCalendario('/sesiones?vista=mes&fecha=2026-12-09')
 

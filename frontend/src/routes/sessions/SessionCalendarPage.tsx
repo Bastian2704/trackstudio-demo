@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { useIsPhone } from '@/hooks/useIsPhone'
 import { useRoles } from '@/hooks/useRole'
 import type { ApiErrorBody } from '@/lib/api'
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
@@ -170,6 +171,7 @@ export default function SessionCalendarPage() {
   const day = parseDay(params.get('fecha'))
   const days = visibleDays(view, day)
   const range = rangeOf(days)
+  const phone = useIsPhone()
 
   const [open, setOpen] = useState<Open>(null)
   // La pestaña puede pasar horas abierta sin recargar: si se puede responder la asistencia se
@@ -378,7 +380,15 @@ export default function SessionCalendarPage() {
               <ChevronRight aria-hidden="true" />
             </Button>
           </div>
-          <Button onClick={() => setOpen({ kind: 'nueva' })}>
+          {/* En el teléfono, Mes y Semana no tienen huecos para crear: se parte del día elegido. */}
+          <Button
+            onClick={() =>
+              setOpen({
+                kind: 'nueva',
+                initial: phone && view !== 'dia' ? formValuesAt(day) : undefined,
+              })
+            }
+          >
             <Plus aria-hidden="true" />
             {createLabel}
           </Button>
@@ -411,6 +421,9 @@ export default function SessionCalendarPage() {
               setOpen({ kind: 'detalle', session })
             }}
             onCreate={(d, hour) => setOpen({ kind: 'nueva', initial: formValuesAt(d, hour) })}
+            phone={phone}
+            onSelectDay={(d) => go(view, d)}
+            loaded={query.isSuccess}
           />
           {query.isSuccess && sessions.length === 0 && busy.length === 0 && (
             <p className="text-sm text-muted-foreground">No hay sesiones en este periodo.</p>
