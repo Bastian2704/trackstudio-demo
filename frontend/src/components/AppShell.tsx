@@ -75,13 +75,13 @@ export default function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Fijo arriba; el panel del menú se abre justo debajo (top-16). */}
         <header className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4 max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:bg-background lg:justify-end lg:gap-6 lg:border-b-0 lg:px-8">
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="mr-auto flex items-center gap-2 lg:hidden">
             <AudioWaveform className="size-5 text-sidebar-primary" />
             <span className="text-lg font-bold whitespace-nowrap text-sidebar-primary">
               Track Studio
             </span>
           </div>
-          <span className="ml-auto hidden text-sm text-muted-foreground lg:ml-0 lg:inline">
+          <span className="hidden text-sm text-muted-foreground lg:inline">
             Bienvenido, {nombre}
           </span>
           {/* Abrir la campana cierra el menú; abrir el menú la cierra porque cuenta como clic fuera. */}
