@@ -70,8 +70,12 @@ function renderCampana(
   onOpen?: () => void,
 ): { peticiones: PeticionRegistrada[]; user: UserEvent } {
   const peticiones = simularApi(responder)
+  // Como la app: sin reconsultar al recuperar el foco, salvo que la consulta lo pida.
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false },
+      mutations: { retry: false },
+    },
   })
   const user = userEvent.setup(
     vi.isFakeTimers() ? { advanceTimers: (ms) => vi.advanceTimersByTime(ms) } : {},

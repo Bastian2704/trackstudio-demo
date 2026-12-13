@@ -73,11 +73,12 @@ export default function NotificationBell({ onOpen }: { onOpen?: () => void }) {
   const [markAllFailed, setMarkAllFailed] = useState(false)
 
   // Se consulta aunque la lista esté cerrada: el contador se ve siempre.
-  // TanStack no consulta con la pestaña oculta y vuelve a consultar al recuperar el foco.
+  // Con la pestaña oculta no se consulta; al volver se consulta en el acto, sin esperar al minuto.
   const query = useQuery({
     queryKey: QUERY_KEY,
     queryFn: fetchNotifications,
     refetchInterval: POLL_MS,
+    refetchOnWindowFocus: true,
   })
   const refresh = () => queryClient.invalidateQueries({ queryKey: QUERY_KEY })
 
@@ -89,24 +90,15 @@ export default function NotificationBell({ onOpen }: { onOpen?: () => void }) {
     onSettled: refresh,
   })
 
-  function close() {
-    setOpen(false)
-    setMarkAllFailed(false)
-  }
-
   // Clic fuera y Escape cierran; solo se escuchan con la lista abierta.
   useEffect(() => {
     if (!open) return
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false)
-        setMarkAllFailed(false)
-      }
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       setOpen(false)
-      setMarkAllFailed(false)
       buttonRef.current?.focus()
     }
     document.addEventListener('pointerdown', onPointerDown)
@@ -119,9 +111,11 @@ export default function NotificationBell({ onOpen }: { onOpen?: () => void }) {
 
   function toggle() {
     if (open) {
-      close()
+      setOpen(false)
       return
     }
+    // El error de «Marcar todas» de la vez anterior no se arrastra.
+    setMarkAllFailed(false)
     setOpen(true)
     onOpen?.()
   }
@@ -157,7 +151,7 @@ export default function NotificationBell({ onOpen }: { onOpen?: () => void }) {
                 onClick={() => {
                   // Se navega sin esperar la respuesta.
                   if (isUnread) markRead.mutate(n.id)
-                  close()
+                  setOpen(false)
                 }}
                 className={cn(
                   'flex min-h-11 gap-3 px-4 py-3 hover:bg-sidebar-accent',
