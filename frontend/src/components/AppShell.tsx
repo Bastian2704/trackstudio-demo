@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 import LogoutButton from '@/components/LogoutButton'
+import NotificationBell from '@/components/notifications/NotificationBell'
 import { useRoles } from '@/hooks/useRole'
 import { cn } from '@/lib/utils'
 
@@ -83,6 +84,8 @@ export default function AppShell() {
           <span className="ml-auto hidden text-sm text-muted-foreground lg:ml-0 lg:inline">
             Bienvenido, {nombre}
           </span>
+          {/* Abrir la campana cierra el menú; abrir el menú la cierra porque cuenta como clic fuera. */}
+          {enlaces.length > 0 && <NotificationBell onOpen={() => setAbierto(false)} />}
           <LogoutButton />
           {enlaces.length > 0 && (
             <button
