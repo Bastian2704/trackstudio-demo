@@ -132,7 +132,7 @@ export default function SongList({ productionId, readOnly = false }: SongListPro
                   </td>
                   {!readOnly && (
                     <td role="cell" className={cn(CELL, 'max-lg:col-span-2')}>
-                      <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-2 max-lg:grid max-lg:grid-cols-2">
                         <Link
                           to={`/canciones/${song.id}/editar`}
                           aria-label={`Editar ${song.name}`}

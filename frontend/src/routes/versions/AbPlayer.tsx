@@ -262,7 +262,8 @@ export default function AbPlayer({ a, b }: { a: Version; b: Version }) {
           disabled={!hasAudio}
           value={positionMs / 1000}
           onChange={(event) => seekTo(Number(event.target.value) * 1000, false)}
-          className="flex-1"
+          // Sin min-w-0 el range no baja de su ancho nativo y empuja la duración fuera.
+          className="min-w-0 flex-1"
         />
         <span className="text-sm tabular-nums">{activeDuration}</span>
       </div>

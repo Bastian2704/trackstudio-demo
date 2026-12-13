@@ -234,7 +234,7 @@ export default function VersionPlayer({
     <>
       <section aria-label="Reproductor" className="rounded-lg border border-border bg-card">
         {/* Solo la barra queda fija: el chequeo y los comentarios pasan por debajo al bajar. */}
-        <div className="sticky top-0 z-10 space-y-3 rounded-t-lg border-b border-border bg-popover p-5 max-sm:p-4">
+        <div className="sticky top-0 z-10 space-y-3 max-lg:top-16 rounded-t-lg border-b border-border bg-popover p-5 max-sm:p-4">
           {/* La X va fuera del bloque que salta de línea: siempre en la esquina superior derecha. */}
           <div className="flex items-start gap-3">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
