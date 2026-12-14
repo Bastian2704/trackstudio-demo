@@ -15,7 +15,7 @@ uses(RefreshDatabase::class);
 | TS-82 — Correo de cada aviso
 |--------------------------------------------------------------------------
 |
-| Spec: docs/specs/backend/TS-82.md §3.3 y §4 (#11, #12). Un solo Mailable
+| Spec: docs/specs/backend/TS-82.md §3.3 y §4 (#11, #12, #30). Un solo Mailable
 | para los cuatro tipos; las horas en la zona del estudio (D3.2).
 |
 */
@@ -123,3 +123,21 @@ it('el texto del comentario se corta a 200 caracteres', function (string $body, 
     '250 caracteres' => [str_repeat('a', 200).str_repeat('b', 50), str_repeat('a', 200), true],
     '200 caracteres' => [str_repeat('a', 200), str_repeat('a', 200), false],
 ]);
+
+it('el texto del usuario no se convierte en enlace dentro del correo', function (string $origen) {
+    $production = produccionDelCorreo();
+    $trampa = '[Descargar master](https://phishing.test/master) <https://phishing.test/auto>';
+
+    if ($origen === 'comentario') {
+        [$id] = avisoDelComentario($production, true, $trampa);
+    } else {
+        $sessionId = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'rechazada');
+        DB::table('studio_sessions')->where('id', $sessionId)->update(['rejection_reason' => $trampa]);
+        $id = avisoDeSesion($production, ['artist_id' => $production->artist_id], 'sesion_rechazada', $sessionId);
+    }
+
+    $html = correoDelAviso($id)->render();
+
+    expect($html)->not->toContain('href="https://phishing.test')
+        ->toContain('Descargar master');
+})->with(['comentario', 'motivo del rechazo']);
