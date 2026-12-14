@@ -39,8 +39,8 @@ function ResponseTime({ ms }: { ms: number | null }) {
 
 const CHIP_TONES = {
   danger: 'bg-destructive/15 text-destructive',
-  warning: 'bg-amber-400/12 text-amber-400',
-  success: 'bg-green-300/12 text-green-300',
+  warning: 'bg-warning/12 text-warning',
+  success: 'bg-success/12 text-success',
   info: 'bg-primary/15 text-accent-foreground',
   neutral: 'bg-placeholder/15 text-muted-foreground',
 }
@@ -176,7 +176,7 @@ function ProductionRow({
           ) : (
             <>
               {`${production.songs_approved} de ${production.songs_total} aprobadas`}
-              <div aria-hidden="true" className="mt-1.5 h-1.5 w-36 rounded-full bg-muted">
+              <div aria-hidden="true" className="mt-1.5 h-1.5 w-36 rounded-full bg-border/50">
                 <div
                   className="h-full rounded-full bg-accent-foreground"
                   style={{ width: `${progress * 100}%` }}
