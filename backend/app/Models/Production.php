@@ -72,6 +72,22 @@ class Production extends Model
     }
 
     /**
+     * Si el artista de la producción puede abrirla hoy: acceso sin revocar y
+     * no inactivo. No exige cuenta, así que vale también para el invitado.
+     */
+    public function artistHasActiveAccess(): bool
+    {
+        $artist = $this->artist;
+
+        return $artist !== null
+            && $artist->status !== ArtistStatus::Inactivo
+            && $this->accesses()
+                ->where('artist_id', $artist->id)
+                ->whereNull('revoked_at')
+                ->exists();
+    }
+
+    /**
      * Acceso efectivo del artista con única definición de la
      * cadena `sub` -> `users` -> `artists` -> acceso sin
      * revocar.

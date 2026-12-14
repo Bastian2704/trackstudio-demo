@@ -42,7 +42,7 @@ La correspondencia dentro de cada rango es consecutiva: HU-01 = `TS-12`, HU-02 =
 | `TS-68`..`TS-76` | Tasks de `TS-67` (`ts-39`..`ts-47`) | Base y shell, luego un módulo por Task; mapa consecutivo (ts-39 = TS-68 … ts-47 = TS-76) | TS-68..TS-70 en `TS Sprint 3`; el resto, `target-s4`..`s6` |
 | `TS-80` | Story de `TS-2` (candidata)  | Mi perfil: ver mis datos (productor y artista); sustituye la pantalla técnica de `/me` | Por hacer; sin sprint, no Ready (2026-10-28) |
 | `TS-81` | Story de `TS-4` (candidata)  | Reorganizar artistas y producciones: listado de producciones con filtros por artista y tipo | Por hacer; sin sprint, no Ready, post-S6 (2026-11-02) |
-| `TS-82` | Story de `TS-7` (candidata)  | Notificaciones en la aplicación de comentarios y solicitudes de sesión | Por hacer; sin sprint, no Ready, post-S6 (2026-11-02) |
+| `TS-82` | Story de `TS-7` (candidata)  | Notificaciones en la aplicación y por correo de comentarios y solicitudes de sesión | Por hacer; veto levantado (2026-12-11), sin sprint; falta AC, spec y slice del ERD |
 | `TS-84` | Task de `TS-1`               | Sprint Planning S4                                                               | Listo; `TS Sprint 4` (2026-11-03) |
 | `TS-85` | Story de `TS-4` (alcance nuevo) | Dashboard parcial del productor con los datos existentes (`/dashboard`)       | Listo; `TS Sprint 4`, 3 SP (2026-11-12) |
 | `TS-86` | Task de `TS-1`               | Sprint Planning S5                                                               | Por hacer; `TS Sprint 5` (2026-11-16) |

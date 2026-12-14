@@ -35,6 +35,8 @@ final class StudioSessionService
 
     private const CANCEL_TOO_LATE = 'Solo puedes cancelar con al menos 36 horas de antelación. Para cancelar antes, contacta con el estudio.';
 
+    public function __construct(private NotificationService $notifications) {}
+
     /**
      * El productor ve todo. El artista ve completas las sesiones de sus producciones y,
      * de las confirmadas ajenas, solo la franja que ocupan.
@@ -109,7 +111,14 @@ final class StudioSessionService
             'created_by' => $usuario->id,
         ]));
 
-        return $session->load(self::relations());
+        $session->load(self::relations());
+
+        // La sesión que registra el productor ya nace confirmada: no hay a quién avisar.
+        if ($esArtista) {
+            $this->notifications->sessionRequested($session);
+        }
+
+        return $session;
     }
 
     /**
@@ -135,6 +144,9 @@ final class StudioSessionService
                 }
 
                 $this->ensureArtistCanUse($user, $datos['production_id']);
+            } elseif ($actual->status === SessionStatus::Solicitada && $datos['production_id'] !== $actual->production_id) {
+                // La solicitud es del artista que la pidió: en otra producción, sus avisos irían a otro artista.
+                throw ValidationException::withMessages(['production_id' => 'No se puede cambiar la producción de una solicitud pendiente.']);
             }
 
             $horario = $this->scheduleFrom($datos);
@@ -219,7 +231,10 @@ final class StudioSessionService
             ]);
         });
 
-        return $session->refresh()->load(self::relations());
+        $session->refresh()->load(self::relations());
+        $this->notifications->sessionRejected($session);
+
+        return $session;
     }
 
     /** Sin antelación: el productor puede dejar constancia de una solicitud que ya empezó. */
@@ -238,7 +253,10 @@ final class StudioSessionService
             $actual->update(['status' => SessionStatus::Confirmada]);
         });
 
-        return $session->refresh()->load(self::relations());
+        $session->refresh()->load(self::relations());
+        $this->notifications->sessionConfirmed($session);
+
+        return $session;
     }
 
     /** Sin antelación mínima: un aviso tardío es mejor que ninguno. */

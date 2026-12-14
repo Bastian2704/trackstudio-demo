@@ -144,6 +144,14 @@ export const LEGEND: Display[] = [
 export const timeRange = (slot: Slot) =>
   `${ecuadorTime(slot.starts_at)}–${ecuadorTime(slot.ends_at)}`
 
+/** «martes, 15 de diciembre de 2026 · 14:00–16:00», o con los dos días si cruza la medianoche. */
+export function schedule(slot: Slot): string {
+  const startDay = ecuadorDay(slot.starts_at)
+  const endDay = ecuadorDay(slot.ends_at)
+  if (startDay === endDay) return `${fullDay(startDay)} · ${timeRange(slot)}`
+  return `${fullDay(startDay)}, ${ecuadorTime(slot.starts_at)} – ${fullDay(endDay)}, ${ecuadorTime(slot.ends_at)}`
+}
+
 /**
  * El artista avisó de que no irá. Solo cuenta en una confirmada: en las demás
  * la respuesta ya no importa.

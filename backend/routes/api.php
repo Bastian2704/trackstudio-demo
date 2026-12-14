@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MeController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProductionAccessController;
 use App\Http\Controllers\ProductionController;
 use App\Http\Controllers\RbacCheckController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\VersionController;
 use App\Http\Controllers\VersionReviewController;
 use App\Models\Artist;
 use App\Models\Comment;
+use App\Models\Notification;
 use App\Models\Production;
 use App\Models\Song;
 use App\Models\StudioSession;
@@ -278,4 +280,23 @@ Route::put('/studio-sessions/{session}/attendance', [StudioSessionController::cl
     ->middleware([
         'auth:auth0-api',
         'can:respond,session',
+    ]);
+
+Route::get('/notifications', [NotificationController::class, 'index'])
+    ->middleware([
+        'auth:auth0-api',
+        'can:viewAny,'.Notification::class,
+    ]);
+
+Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])
+    ->middleware([
+        'auth:auth0-api',
+        'can:viewAny,'.Notification::class,
+    ]);
+
+Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])
+    ->whereUuid('notification')
+    ->middleware([
+        'auth:auth0-api',
+        'can:markRead,notification',
     ]);

@@ -969,3 +969,74 @@ it('impide borrar físicamente una producción con sesiones', function () {
 
     expect(DB::table('productions')->where('id', $fila['production_id'])->exists())->toBeTrue();
 });
+
+/*
+|--------------------------------------------------------------------------
+| TS-82 — notifications (modelo-completo.md §3.10)
+|--------------------------------------------------------------------------
+|
+| Spec: docs/specs/backend/TS-82.md §3.1 y §4 (#25). Solo SQL: las clases
+| nuevas nacen en el Green y no deben tumbar los casos anteriores.
+|
+*/
+
+it('crea notifications con el contrato exacto aprobado', function () {
+    expect(Schema::hasTable('notifications'))->toBeTrue('Falta la migración de notifications.');
+
+    // Sin updated_at ni deleted_at: solo cambia read_at y se borra físicamente con su comentario (ERD I5).
+    expect(columnasPostgresql('notifications'))->toBe([
+        ['column_name' => 'id', 'data_type' => 'uuid', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'user_id', 'data_type' => 'uuid', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'artist_id', 'data_type' => 'uuid', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'type', 'data_type' => 'character varying', 'is_nullable' => 'NO', 'character_maximum_length' => 30],
+        ['column_name' => 'production_id', 'data_type' => 'uuid', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+        ['column_name' => 'comment_id', 'data_type' => 'uuid', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'studio_session_id', 'data_type' => 'uuid', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'read_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'YES', 'character_maximum_length' => null],
+        ['column_name' => 'created_at', 'data_type' => 'timestamp with time zone', 'is_nullable' => 'NO', 'character_maximum_length' => null],
+    ]);
+});
+
+it('protege relaciones, checks e índices de notifications', function () {
+    expect(Schema::hasTable('notifications'))->toBeTrue('Falta la migración de notifications.');
+
+    expect(restriccionesPostgresql('notifications', 'p'))->toBe(['PRIMARY KEY (id)'])
+        ->and(clavesForaneasPostgresql('notifications'))->toBe([
+            ['column_name' => 'artist_id', 'foreign_table' => 'artists', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+            ['column_name' => 'comment_id', 'foreign_table' => 'comments', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+            ['column_name' => 'production_id', 'foreign_table' => 'productions', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+            ['column_name' => 'studio_session_id', 'foreign_table' => 'studio_sessions', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+            ['column_name' => 'user_id', 'foreign_table' => 'users', 'foreign_column' => 'id', 'delete_rule' => 'NO ACTION'],
+        ]);
+
+    $checks = collect(restriccionesPostgresql('notifications', 'c'));
+    $check = fn (string $condicion): ?string => $checks->first(fn (string $definicion): bool => str_contains($definicion, $condicion));
+
+    expect($checks)->toHaveCount(3)
+        ->and($check("'sesion_solicitada'"))->toBeString()
+        ->toContain("'comentario_nuevo'")->toContain("'sesion_confirmada'")->toContain("'sesion_rechazada'")
+        ->and($check('user_id IS NULL'))->toBeString()->toContain('artist_id IS NULL')->toContain('<>')
+        ->and($check('comment_id IS NOT NULL'))->toBeString()->toContain('studio_session_id IS NOT NULL')->toContain('comment_id IS NULL');
+
+    $indices = collect(DB::select(
+        <<<'SQL'
+            SELECT indexname, indexdef
+            FROM pg_indexes
+            WHERE schemaname = current_schema()
+              AND tablename = 'notifications'
+        SQL,
+    ))->pluck('indexdef', 'indexname');
+
+    $esperados = [
+        'notifications_user_id_created_at_index' => '(user_id, created_at)',
+        'notifications_artist_id_created_at_index' => '(artist_id, created_at)',
+        'notifications_production_id_index' => '(production_id)',
+        'notifications_comment_id_index' => '(comment_id)',
+        'notifications_studio_session_id_index' => '(studio_session_id)',
+    ];
+
+    foreach ($esperados as $nombre => $columnas) {
+        expect($indices)->toHaveKey($nombre)
+            ->and($indices[$nombre])->toContain($columnas)->not->toContain('WHERE');
+    }
+});

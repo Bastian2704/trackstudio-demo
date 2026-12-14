@@ -12,6 +12,7 @@ use App\Policies\RbacPolicy;
 use App\Storage\S3AudioStorage;
 use App\Storage\S3HashVerifier;
 use Aws\S3\S3Client;
+use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -46,6 +47,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Escapa `[` y `<` en lo que se imprime dentro de los correos: el texto del usuario no se vuelve enlace.
+        Markdown::withSecuredEncoding();
+
         Gate::define(
             'perform-producer-action',
             [RbacPolicy::class, 'performProducerAction'],

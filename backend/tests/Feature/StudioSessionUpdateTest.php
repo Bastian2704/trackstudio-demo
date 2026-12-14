@@ -22,7 +22,7 @@ uses(RefreshDatabase::class);
 | completo, solo del productor; el estado, el autor y la cancelación no se
 | tocan desde aquí.
 |
-| TS-34 (docs/specs/backend/HU-23.md §3.5 y §4, #12–#14): el artista edita su
+| TS-34 (docs/specs/backend/HU-23.md §3.5 y §4, #12–#14, #39): el artista edita su
 | solicitud mientras sigue en `solicitada`, con 4 horas de antelación.
 |
 */
@@ -190,6 +190,25 @@ it('no mueve la sesión a la producción de un artista inactivo', function () {
         ->assertJsonPath('errors.production_id.0', 'No se puede agendar una sesión para un artista inactivo.');
 
     expect(filaDeLaSesion($id)->production_id)->toBe($production->id);
+});
+
+it('el productor no cambia la producción de una solicitud pendiente', function () {
+    $production = artistaConAcceso();
+    $otra = Production::factory()->create();
+    $id = crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00', 'solicitada', usuarioDelToken());
+    $antes = filaDeLaSesion($id);
+    impersonarToken(claimsDeToken('productor'));
+
+    $this->putJson(urlDeSesion($id), datosDeSesion($otra->id))
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.production_id.0', 'No se puede cambiar la producción de una solicitud pendiente.');
+
+    expect(filaDeLaSesion($id))->toEqual($antes);
+
+    // Con la misma producción, el productor sigue pudiendo moverla de horario.
+    $this->putJson(urlDeSesion($id), datosDeSesion($production->id, ['starts_at' => '2026-12-10T13:00:00-05:00']))
+        ->assertOk()
+        ->assertJsonPath('data.status', 'solicitada');
 });
 
 it('valida como el alta', function (Closure $cuerpo, string $campo) {

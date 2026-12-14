@@ -28,14 +28,13 @@ import { LABEL_CLASS } from '../artists/artistStyles'
 import {
   conflictOf,
   displayOf,
-  fullDay,
   NAV_LABELS,
   parseDay,
   parseView,
   periodTitle,
   rangeOf,
+  schedule,
   shift,
-  timeRange,
   visibleDays,
   VIEWS,
   type Display,
@@ -88,13 +87,6 @@ type Open =
   | null
 
 type Notice = { kind: 'status' | 'error'; text: string } | null
-
-function schedule(session: StudioSession): string {
-  const startDay = ecuadorDay(session.starts_at)
-  const endDay = ecuadorDay(session.ends_at)
-  if (startDay === endDay) return `${fullDay(startDay)} · ${timeRange(session)}`
-  return `${fullDay(startDay)}, ${ecuadorTime(session.starts_at)} – ${fullDay(endDay)}, ${ecuadorTime(session.ends_at)}`
-}
 
 // Cancelar una solicitud es retirarla (artista) o rechazarla (productor).
 function cancelTexts(session: StudioSession, artist: boolean) {

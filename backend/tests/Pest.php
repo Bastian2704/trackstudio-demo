@@ -1078,3 +1078,131 @@ function urlDeAsistencia(string $sessionId): string
 {
     return "/api/v1/studio-sessions/{$sessionId}/attendance";
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-82 (docs/specs/backend/TS-82.md §4)
+|--------------------------------------------------------------------------
+*/
+
+/** Claves exactas de `NotificationResource` (spec §3.5). */
+const CAMPOS_DE_AVISO = ['id', 'type', 'read_at', 'created_at', 'production', 'comment', 'session'];
+
+/** Claves exactas del objeto `comment` y del objeto `session` del aviso (spec §3.5). */
+const CAMPOS_DE_COMENTARIO_DEL_AVISO = ['id', 'body', 'timestamp_ms', 'version_id', 'version_number', 'song_id', 'song_name', 'author_name'];
+
+const CAMPOS_DE_SESION_DEL_AVISO = ['id', 'starts_at', 'ends_at', 'status', 'rejection_reason'];
+
+/** `sub` propio del productor: el de `claimsDeToken()` lo usa el artista de `artistaConAcceso()`. */
+const SUB_DEL_PRODUCTOR = 'auth0|productor0000000000000001';
+
+const CORREO_DEL_ESTUDIO = 'estudio@trackstudio.test';
+
+/** @return array<string, mixed> */
+function claimsDelProductor(): array
+{
+    return claimsDeToken('productor', ['sub' => SUB_DEL_PRODUCTOR]);
+}
+
+/** Usuario local del productor del token de `claimsDelProductor()`. */
+function usuarioDelProductor(): User
+{
+    return User::query()->firstOrCreate(['auth0_sub' => SUB_DEL_PRODUCTOR]);
+}
+
+/** Productor destinatario de los avisos de la producción: quien creó a su artista (spec §3.1). */
+function productorDe(Production $production): User
+{
+    return User::query()->findOrFail($production->artist()->withTrashed()->sole()->created_by);
+}
+
+function urlDeAvisos(): string
+{
+    return '/api/v1/notifications';
+}
+
+function urlDeAvisoLeido(string $notificationId): string
+{
+    return "/api/v1/notifications/{$notificationId}/read";
+}
+
+function urlDeAvisosLeidos(): string
+{
+    return '/api/v1/notifications/read-all';
+}
+
+/**
+ * Comentario verificado en una canción nueva de `$production`. Las FK van a
+ * mano para no crear producciones en cascada (trampa de v40).
+ *
+ * @param  array<string, mixed>  $atributos
+ */
+function comentarioEn(Production $production, ?User $autor = null, array $atributos = []): Comment
+{
+    $song = Song::factory()->create(['production_id' => $production->id]);
+    $version = Version::factory()->verificada()->create(['song_id' => $song->id, 'duration_ms' => DURACION_PARA_COMENTAR]);
+
+    return Comment::factory()->create(array_merge([
+        'version_id' => $version->id,
+        'author_id' => ($autor ?? User::factory()->create())->id,
+    ], $atributos));
+}
+
+/**
+ * Inserta un aviso con SQL, sin el modelo `Notification`, para que los tests
+ * que lo preparan no dependan de clases que nacen en el Green. El llamador
+ * da el destinatario (`user_id` o `artist_id`), `production_id` y el objeto.
+ *
+ * @param  array<string, mixed>  $atributos
+ */
+function crearAviso(array $atributos): string
+{
+    $id = (string) Str::uuid();
+
+    DB::table('notifications')->insert(array_merge([
+        'id' => $id,
+        'user_id' => null,
+        'artist_id' => null,
+        'type' => 'comentario_nuevo',
+        'comment_id' => null,
+        'studio_session_id' => null,
+        'read_at' => null,
+        'created_at' => now(),
+    ], $atributos));
+
+    return $id;
+}
+
+/**
+ * Aviso de un comentario nuevo en `$production`, para el destinatario dado.
+ *
+ * @param  array{user_id?: string, artist_id?: string}  $destinatario
+ * @param  array<string, mixed>  $atributos
+ */
+function avisoDeComentario(Production $production, array $destinatario, array $atributos = []): string
+{
+    $comment = comentarioEn($production);
+
+    return crearAviso(array_merge($destinatario, [
+        'type' => 'comentario_nuevo',
+        'production_id' => $production->id,
+        'comment_id' => $comment->id,
+    ], $atributos));
+}
+
+/**
+ * Aviso de una sesión de `$production`, para el destinatario dado.
+ *
+ * @param  array{user_id?: string, artist_id?: string}  $destinatario
+ * @param  array<string, mixed>  $atributos
+ */
+function avisoDeSesion(Production $production, array $destinatario, string $tipo = 'sesion_confirmada', ?string $sessionId = null, array $atributos = []): string
+{
+    $sessionId ??= crearSesion($production, '2026-12-10T14:00:00-05:00', '2026-12-10T16:00:00-05:00');
+
+    return crearAviso(array_merge($destinatario, [
+        'type' => $tipo,
+        'production_id' => $production->id,
+        'studio_session_id' => $sessionId,
+    ], $atributos));
+}

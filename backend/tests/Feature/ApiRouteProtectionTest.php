@@ -44,6 +44,7 @@ it('clasifica y protege todas las rutas de la API', function () {
         'GET api/v1/dashboard' => ['auth:auth0-api', 'can:perform-producer-action'],
         'GET api/v1/health' => [],
         'GET api/v1/me' => ['auth:auth0-api'],
+        'GET api/v1/notifications' => ['auth:auth0-api', 'can:viewAny,App\\Models\\Notification'],
         'GET api/v1/productions' => ['auth:auth0-api', 'can:viewAny,App\\Models\\Production'],
         'GET api/v1/productions/{production}' => ['auth:auth0-api', 'can:view,production'],
         'GET api/v1/productions/{production}/access' => ['auth:auth0-api', 'can:perform-producer-action'],
@@ -56,6 +57,8 @@ it('clasifica y protege todas las rutas de la API', function () {
         'GET api/v1/versions/{version}/series' => ['auth:auth0-api', 'can:play,version'],
         'POST api/v1/artists' => ['auth:auth0-api', 'can:create,App\\Models\\Artist'],
         'POST api/v1/invitations/{token}/accept' => ['auth:auth0-api', 'can:perform-artist-action'],
+        'POST api/v1/notifications/read-all' => ['auth:auth0-api', 'can:viewAny,App\\Models\\Notification'],
+        'POST api/v1/notifications/{notification}/read' => ['auth:auth0-api', 'can:markRead,notification'],
         'POST api/v1/productions' => ['auth:auth0-api', 'can:create,App\\Models\\Production'],
         'POST api/v1/productions/{production}/access' => ['auth:auth0-api', 'can:perform-producer-action'],
         'POST api/v1/productions/{production}/songs' => ['auth:auth0-api', 'can:create,App\\Models\\Song'],
@@ -124,4 +127,5 @@ it('restringe a UUID las rutas parametrizadas de canciones', function (string $m
     'confirmar sesión' => ['POST', 'api/v1/studio-sessions/{session}/confirm', 'session'],
     'rechazar sesión' => ['POST', 'api/v1/studio-sessions/{session}/reject', 'session'],
     'responder asistencia' => ['PUT', 'api/v1/studio-sessions/{session}/attendance', 'session'],
+    'marcar aviso como leído' => ['POST', 'api/v1/notifications/{notification}/read', 'notification'],
 ]);

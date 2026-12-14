@@ -1,11 +1,14 @@
 import { useAuth0 } from '@auth0/auth0-react'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ComponentType } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { restaurarApi, simularApi, type PeticionRegistrada } from '@/test/api'
 import { contextoAuth0 } from '@/test/auth0'
+import { listaDeAvisos } from '@/test/notificaciones'
 
 /*
  * TS-68 (épica TS-67) — ts-39.03, spec frontend TS-68 §4 tests 1 a 9.
@@ -24,28 +27,42 @@ beforeAll(async () => {
   ;({ default: AppShell } = await import('@/components/AppShell'))
 })
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  restaurarApi()
+})
 
 afterAll(() => {
   vi.unstubAllEnvs()
 })
 
-function renderShell(user: Record<string, unknown>, ruta = '/artistas') {
+function renderShell(user: Record<string, unknown>, ruta = '/artistas'): PeticionRegistrada[] {
   vi.mocked(useAuth0).mockReturnValue(contextoAuth0({ user, logout: vi.fn() }))
+  // La campana consulta GET /notifications al montarse; aquí siempre sin avisos.
+  const peticiones = simularApi(() => listaDeAvisos([]))
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
   render(
-    <MemoryRouter initialEntries={[ruta]}>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="*" element={<p>contenido de la página</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[ruta]}>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route path="*" element={<p>contenido de la página</p>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
+
+  return peticiones
 }
 
 const productor = { [ROLE_CLAIM]: ['productor'], name: 'Alex' }
 const artista = { [ROLE_CLAIM]: ['artista'], name: 'Vera' }
+const sinRol = { name: 'Nadie' }
+
+const campana = () =>
+  within(screen.getByRole('banner')).queryByRole('button', { name: /^Notificaciones/ })
 
 describe('AppShell', () => {
   it('el productor ve el enlace a Artistas', () => {
@@ -162,5 +179,50 @@ describe('AppShell', () => {
     renderShell(productor)
 
     expect(screen.getByText('contenido de la página')).toBeTruthy()
+  })
+
+  /*
+   * TS-82 — ts-82.11, spec frontend TS-82 §3.8 y §4.2 tests 22 a 24.
+   */
+  describe('campana de notificaciones', () => {
+    it.each([
+      { rol: 'productor', user: productor },
+      { rol: 'artista', user: artista },
+    ])('el productor y el artista ven la campana: $rol', ({ user }) => {
+      renderShell(user, '/me')
+
+      expect(campana()).toBeTruthy()
+    })
+
+    it('sin rol conocido no hay campana', async () => {
+      const peticiones = renderShell(sinRol, '/me')
+      // Deja correr la consulta que haría la campana al montarse.
+      await act(async () => {})
+
+      expect(campana()).toBeNull()
+      expect(peticiones.filter((p) => p.url === '/api/v1/notifications')).toEqual([])
+    })
+
+    it.each([
+      { orden: 'el menú y luego la campana', primero: 'menú', ultimo: 'campana' },
+      { orden: 'la campana y luego el menú', primero: 'campana', ultimo: 'menú' },
+    ] as const)(
+      'la campana y el menú no se abren a la vez: $orden',
+      async ({ primero, ultimo }) => {
+        const user = userEvent.setup()
+        renderShell(productor, '/me')
+        const botones = {
+          menú: screen.getByRole('button', { name: 'Abrir menú' }),
+          campana: campana()!,
+        }
+
+        await user.click(botones[primero])
+        expect(botones[primero].getAttribute('aria-expanded')).toBe('true')
+
+        await user.click(botones[ultimo])
+        expect(botones[ultimo].getAttribute('aria-expanded')).toBe('true')
+        expect(botones[primero].getAttribute('aria-expanded')).toBe('false')
+      },
+    )
   })
 })
