@@ -103,26 +103,28 @@ final class NotificationService
      */
     private function notifyProducer(NotificationType $type, Production $production, array $subject, string $actorId): void
     {
-        $producerId = $production->artist()->withTrashed()->value('created_by');
+        $this->guarded(function () use ($type, $production, $subject, $actorId): void {
+            $producerId = $production->artist()->withTrashed()->value('created_by');
 
-        if ($producerId === null || $producerId === $actorId) {
-            return;
-        }
+            if ($producerId === null || $producerId === $actorId) {
+                return;
+            }
 
-        $notification = $this->create($type, $production, $subject, ['user_id' => $producerId]);
+            $notification = $this->create($type, $production, $subject, ['user_id' => $producerId]);
 
-        $to = trim((string) config('app.studio_producer_email'));
+            $to = trim((string) config('app.studio_producer_email'));
 
-        if ($to === '') {
-            Log::warning('notification_mail.skipped', [
-                'type' => $type->value,
-                'reason' => 'producer_email_missing',
-            ]);
+            if ($to === '') {
+                Log::warning('notification_mail.skipped', [
+                    'type' => $type->value,
+                    'reason' => 'producer_email_missing',
+                ]);
 
-            return;
-        }
+                return;
+            }
 
-        $this->send($notification, $to);
+            $this->send($notification, $to);
+        });
     }
 
     /**
@@ -133,13 +135,29 @@ final class NotificationService
      */
     private function notifyArtist(NotificationType $type, Production $production, array $subject): void
     {
-        if (! $production->artistHasActiveAccess()) {
-            return;
+        $this->guarded(function () use ($type, $production, $subject): void {
+            if (! $production->artistHasActiveAccess()) {
+                return;
+            }
+
+            $notification = $this->create($type, $production, $subject, ['artist_id' => $production->artist_id]);
+
+            $this->send($notification, $production->artist->email);
+        });
+    }
+
+    /**
+     * La acción que dispara el aviso ya está guardada: si el aviso falla, se
+     * reporta y la respuesta no cambia. Un 500 llevaría a reintentar la acción
+     * y a duplicarla.
+     */
+    private function guarded(callable $notify): void
+    {
+        try {
+            $notify();
+        } catch (Throwable $e) {
+            report($e);
         }
-
-        $notification = $this->create($type, $production, $subject, ['artist_id' => $production->artist_id]);
-
-        $this->send($notification, $production->artist->email);
     }
 
     /**
