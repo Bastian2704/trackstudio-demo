@@ -23,6 +23,7 @@ backend/.vagrant
 
 .php-cs-fixer.cache
 graphify-out/
+.superpowers/
 
 # Frontend (frontend/)
 frontend/dist/
