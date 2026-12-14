@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -11,6 +11,9 @@ import { pagina, problema, restaurarApi, simularApi } from '@/test/api'
  *
  * Vista de lectura compartida por los dos roles: no depende del rol, así que
  * no se simula Auth0. Las canciones van en SongList con `readOnly`.
+ *
+ * TS-75 — ts-46.03, spec frontend TS-75 §4 tests 3 y 4, y la enmienda de §4.1
+ * (migas en lugar de «Volver a producciones» y antetítulo con el formato).
  */
 const ID = '9d3c6a52-1f2b-4c3d-8e4f-5a6b7c8d9e0f'
 const URL_PRODUCCION = `/api/v1/productions/${ID}`
@@ -63,10 +66,6 @@ describe('ProductionDetailPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Sesiones del álbum' }),
     ).toBeTruthy()
-    expect(screen.getByText('Álbum')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Volver a producciones' }).getAttribute('href')).toBe(
-      '/producciones',
-    )
     expect((await screen.findByRole('link', { name: 'Intro' })).getAttribute('href')).toBe(
       `/canciones/${CANCION.id}`,
     )
@@ -97,5 +96,41 @@ describe('ProductionDetailPage', () => {
     await waitFor(() => expect(screen.queryByText('Cargando producción…')).toBeNull())
     expect(screen.queryByText('No se pudo cargar la producción.')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('el detalle muestra las migas con la producción actual', async () => {
+    simularApi(({ url }) =>
+      url === URL_PRODUCCION ? { status: 200, data: { data: PRODUCCION } } : pagina([CANCION]),
+    )
+    renderDetalle()
+
+    const migas = await screen.findByRole('navigation', { name: 'Migas de pan' })
+    expect(within(migas).getByRole('link', { name: 'Producciones' }).getAttribute('href')).toBe(
+      '/producciones',
+    )
+    expect(
+      (await within(migas).findByText('Sesiones del álbum')).getAttribute('aria-current'),
+    ).toBe('page')
+    expect(screen.queryByRole('link', { name: 'Volver a producciones' })).toBeNull()
+  })
+
+  it('el antetítulo dice el formato y el número de canciones', async () => {
+    simularApi(({ url }) =>
+      url === URL_PRODUCCION ? { status: 200, data: { data: PRODUCCION } } : pagina([CANCION]),
+    )
+    renderDetalle()
+
+    expect(await screen.findByText('Álbum · 1 canción')).toBeTruthy()
+  })
+
+  it('el antetítulo cuenta el total del servidor, no solo la página', async () => {
+    simularApi(({ url }) =>
+      url === URL_PRODUCCION
+        ? { status: 200, data: { data: PRODUCCION } }
+        : pagina([CANCION], { total: 3 }),
+    )
+    renderDetalle()
+
+    expect(await screen.findByText('Álbum · 3 canciones')).toBeTruthy()
   })
 })
