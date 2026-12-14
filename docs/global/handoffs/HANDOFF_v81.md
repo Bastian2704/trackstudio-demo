@@ -1,9 +1,9 @@
-# Handoff v80 — Track Studio
+# Handoff v81 — Track Studio
 
 **Fecha:** 2026-12-14 · **Sprint:** fuera de sprint (el S6 cerró el 2026-12-11) · **Capa(s):** diseño y docs
 **Foco de la sesión:** `TS-101`. Pasa de evaluar ideas del dashboard a diseñar un dashboard nuevo con un módulo de indicadores (el «mini-core» de la tesis). Bocetos con el equipo y documento de diseño aprobado.
 
-> **Rama:** la crea el equipo con los comandos del final del chat: `feature/TS-101-dashboard-indicadores`, desde `develop` (`ca226ea`, con `TS-82` y `TS-103` ya fusionados).
+> **Rama:** `feature/TS-101-dashboard-indicadores`, desde `develop` (`ca226ea`, con `TS-82` y `TS-103` ya fusionados). **Numeración:** se escribió como v80, pero el mismo día la sesión de `TS-75` publicó su propio `HANDOFF_v80` y el consolidado v71–v80, ya archivados en `trackstudio-documentacion`. Este pasa a v81 antes de subirse. `HANDOFF_v80` y el consolidado v71–v80 llegan con el merge de `feature/TS-75-ui-acceso-artista`; hasta entonces, léelos desde esa rama.
 
 ## 1. Resumen ejecutivo
 
@@ -18,7 +18,7 @@ El equipo amplió `TS-101`: ya no es solo una evaluación, ahora se diseña e im
 | Paleta de los gráficos | Validada con el validador de daltonismo sobre el fondo oscuro de la app: `#9887ef`, `#e76624`, `#00a888` pasan todos los pares |
 | Documento de diseño | `docs/backlog/ts101-dashboard-diseno.md`, revisado por un subagente que leyó como quien lo va a construir (4 preguntas: 2 resueltas por el agente, 2 por el equipo). Aprobado por el equipo |
 | `.gitignore` | Añadido `.superpowers/`: guarda los bocetos y la clave de sesión del servidor local, y el repo es público |
-| Consolidación | `HANDOFF_v71-v80_consolidado.md` (regla 9 de la plantilla). El archivo de los originales lo hace el equipo con los comandos del chat |
+| Numeración | La consolidación v71–v80 ya la hizo la sesión de `TS-75` (ver la cabecera). Este handoff es el primero después de ese consolidado |
 
 ## 3. Decisiones tomadas en esta sesión
 
@@ -56,11 +56,11 @@ Todas están en el documento de diseño, que es su dueño. Resumen:
 
 ## 7. Próximos pasos
 
-1. **Equipo:** crear la rama y commitear esta sesión (comandos al final del chat), y archivar v71–v80 en `trackstudio-documentacion`.
+1. **Equipo:** subir la rama (comandos al final del chat).
 2. **Agente:** redactar las 5 historias para Jira (bajo `TS-4`, con AC) y la nota de alcance en `roadmap.md` y `CLAUDE.md` §5. **Equipo:** aprobar. **Agente:** darlas de alta por `atlassian-ts` y actualizar `TS-101`.
 3. **Agente:** marcos de Figma de la historia 1 (KPIs, resumen, modal ⓘ, selector de periodo, pie y la convivencia con lo viejo), en escritorio (1280) y móvil (390), desde el boceto v6. **Equipo:** aprobar.
 4. **Agente:** plan de la historia 1 (skill `writing-plans`), spec backend y frontend (con la tabla responsive 390/768/1280) y tests en rojo. **Equipo:** Green. **Agente:** C3 y review.
 
 ## 8. Cómo retomar el entorno
 
-Sin cambios respecto al consolidado v61–v70 §9. Para volver a ver los bocetos: los HTML están en `.superpowers/brainstorm/71867-1797264551/content/` (fuera de git). Se abren con el servidor del skill de brainstorming o directamente en el navegador, aunque sin el marco de estilos del servidor.
+Sin cambios respecto al consolidado v61–v70 §9 (y al v71–v80 de la rama de `TS-75`). Para volver a ver los bocetos: los HTML están en `.superpowers/brainstorm/71867-1797264551/content/` (fuera de git). Se abren con el servidor del skill de brainstorming o directamente en el navegador, aunque sin el marco de estilos del servidor.
