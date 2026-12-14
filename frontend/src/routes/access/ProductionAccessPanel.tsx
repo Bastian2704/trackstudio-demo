@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button'
 import type { ApiErrorBody } from '@/lib/api'
 import { formatDateTime } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { PANEL_CLASS } from '@/routes/artists/artistStyles'
+import { CHIP_CLASS, PANEL_CLASS } from '@/routes/artists/artistStyles'
 import { fetchAccesses, grantAccess, revokeAccess, type ProductionAccess } from './accessApi'
 
 interface ProductionAccessPanelProps {
@@ -82,10 +82,20 @@ export default function ProductionAccessPanel({
   const revoked = query.data?.filter(isRevoked) ?? []
 
   return (
-    <section aria-labelledby={headingId} className={cn(PANEL_CLASS, 'max-w-lg space-y-4 p-6')}>
-      <h2 id={headingId} className="text-xl/7 font-semibold">
-        Acceso del artista
-      </h2>
+    <section aria-labelledby={headingId} className={cn(PANEL_CLASS, 'space-y-4 p-6')}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={headingId} className="text-base font-semibold">
+          Acceso del artista
+        </h2>
+        {query.isSuccess &&
+          (active ? (
+            <span className={cn(CHIP_CLASS, 'bg-success/12 text-success')}>Vigente</span>
+          ) : (
+            <span className={cn(CHIP_CLASS, 'bg-placeholder/15 text-muted-foreground')}>
+              Sin acceso
+            </span>
+          ))}
+      </div>
 
       {notice && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -110,7 +120,7 @@ export default function ProductionAccessPanel({
               if (!revokeMutation.isPending) setConfirmOpen(open)
             }}
           >
-            <AlertDialogTrigger render={<Button variant="destructive" />}>
+            <AlertDialogTrigger render={<Button variant="destructive" className="w-full" />}>
               Revocar acceso
             </AlertDialogTrigger>
             <AlertDialogContent>
@@ -137,7 +147,11 @@ export default function ProductionAccessPanel({
       ) : (
         <div className="space-y-3">
           <p>El artista no tiene acceso a esta producción.</p>
-          <Button disabled={grantMutation.isPending} onClick={() => grantMutation.mutate()}>
+          <Button
+            className="w-full"
+            disabled={grantMutation.isPending}
+            onClick={() => grantMutation.mutate()}
+          >
             {grantMutation.isPending ? 'Enviando invitación…' : 'Dar acceso al artista'}
           </Button>
         </div>
@@ -146,9 +160,9 @@ export default function ProductionAccessPanel({
       {revoked.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-semibold">Historial</h3>
-          <ul className="space-y-1 text-sm text-muted-foreground">
+          <ul className="divide-y divide-border/50 text-sm text-muted-foreground">
             {revoked.map((access) => (
-              <li key={access.id}>
+              <li key={access.id} className="py-2">
                 {`${formatDateTime(access.granted_at)} → ${formatDateTime(access.revoked_at)}`}
               </li>
             ))}

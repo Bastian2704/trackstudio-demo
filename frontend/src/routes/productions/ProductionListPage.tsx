@@ -137,7 +137,7 @@ export default function ProductionListPage() {
                     </DropdownMenu>
                   )}
                 </div>
-                <h2 className="text-xl/7 font-semibold">
+                <h2 className="text-lg font-medium">
                   <Link
                     to={
                       esProductor
@@ -149,8 +149,8 @@ export default function ProductionListPage() {
                     {production.name}
                   </Link>
                 </h2>
-                <p className="text-sm text-muted-foreground">{production.artist.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-accent-foreground">{production.artist.name}</p>
+                <p className="border-t border-border/50 pt-3 text-xs text-muted-foreground">
                   Creada el{' '}
                   <time dateTime={production.created_at}>
                     {formatDateTime(production.created_at)}

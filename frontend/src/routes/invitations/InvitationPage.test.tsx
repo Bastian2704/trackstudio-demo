@@ -16,6 +16,8 @@ import { contextoAuth0 } from '@/test/auth0'
  * Contrato de POST /api/v1/invitations/{token}/accept: spec backend HU-20 §3.6.
  * La página es pública (§3.3): sin sesión ofrece registro o login y no llama
  * a la API; con sesión acepta una sola vez, también bajo StrictMode.
+ *
+ * TS-75 — ts-46.03, spec frontend TS-75 §4 tests 1 y 2 (pie del login en la invitación).
  */
 vi.mock('@auth0/auth0-react', () => ({ useAuth0: vi.fn() }))
 
@@ -168,5 +170,33 @@ describe('InvitationPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Invitación aceptada' })).toBeTruthy()
     await waitFor(() => expect(posts(peticiones)).toHaveLength(2))
+  })
+
+  describe('TS-75: tarjeta como la del login', () => {
+    const PIE = 'Acceso exclusivo para miembros autorizados.'
+
+    it('la invitación sin sesión muestra el pie de acceso exclusivo', () => {
+      vi.mocked(useAuth0).mockReturnValue(
+        contextoAuth0({ isLoading: false, isAuthenticated: false, loginWithRedirect: vi.fn() }),
+      )
+      simularApi(() => ({ status: 500 }))
+      renderInvitacion()
+
+      expect(screen.getByText(PIE)).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Crear cuenta' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Ya tengo cuenta' })).toBeTruthy()
+    })
+
+    it('la invitación aceptada mantiene el pie', async () => {
+      conSesion()
+      simularApi(() => ({ status: 200, data: { data: ARTISTA } }))
+      renderInvitacion()
+
+      expect(await screen.findByRole('heading', { name: 'Invitación aceptada' })).toBeTruthy()
+      expect(screen.getByText(PIE)).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'Ver mis producciones' }).getAttribute('href')).toBe(
+        '/producciones',
+      )
+    })
   })
 })

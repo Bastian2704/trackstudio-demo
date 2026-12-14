@@ -694,7 +694,8 @@ function crearAcceso(Production $production, array $cambios = []): string
         'production_id' => $production->id,
         'artist_id' => $production->artist_id,
         'granted_by' => User::factory()->create()->id,
-        'granted_at' => now(),
+        // Con `revoked_at` y sin `granted_at`, el otorgamiento no puede caer un segundo después.
+        'granted_at' => $cambios['revoked_at'] ?? now(),
         'revoked_at' => null,
     ], $cambios));
 

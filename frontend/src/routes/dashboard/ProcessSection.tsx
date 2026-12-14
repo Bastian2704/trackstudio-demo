@@ -39,10 +39,10 @@ function ResponseTime({ ms }: { ms: number | null }) {
 
 const CHIP_TONES = {
   danger: 'bg-destructive/15 text-destructive',
-  warning: 'bg-amber-400/12 text-amber-400',
-  success: 'bg-green-300/12 text-green-300',
-  info: 'bg-[#947dff]/15 text-[#cabeff]',
-  neutral: 'bg-[#938ea1]/15 text-muted-foreground',
+  warning: 'bg-warning/12 text-warning',
+  success: 'bg-success/12 text-success',
+  info: 'bg-primary/15 text-accent-foreground',
+  neutral: 'bg-placeholder/15 text-muted-foreground',
 }
 
 function Chip({ tone, children }: { tone: keyof typeof CHIP_TONES; children: ReactNode }) {
@@ -104,7 +104,7 @@ function SongsTable({ production }: { production: ProcessProduction }) {
             <td role="cell" data-label="Canción" className={cn(CELL_CLASS, 'px-4')}>
               <Link
                 to={`/canciones/${song.id}/editar`}
-                className="font-medium text-[#cabeff] underline"
+                className="font-medium text-accent-foreground underline"
               >
                 {song.name}
               </Link>
@@ -176,9 +176,9 @@ function ProductionRow({
           ) : (
             <>
               {`${production.songs_approved} de ${production.songs_total} aprobadas`}
-              <div aria-hidden="true" className="mt-1.5 h-1.5 w-36 rounded-full bg-[#2e2e2e]">
+              <div aria-hidden="true" className="mt-1.5 h-1.5 w-36 rounded-full bg-border/50">
                 <div
-                  className="h-full rounded-full bg-[#cabeff]"
+                  className="h-full rounded-full bg-accent-foreground"
                   style={{ width: `${progress * 100}%` }}
                 />
               </div>
@@ -221,7 +221,7 @@ function ProductionRow({
               onClick={onToggle}
               className={cn(
                 'flex h-7 items-center justify-center gap-1.5 rounded-md text-sm focus-visible:outline-2 focus-visible:outline-ring max-md:h-11 max-md:w-full max-md:border max-md:border-border md:w-7',
-                open && 'bg-[#cabeff]/12 text-[#cabeff]',
+                open && 'bg-accent-foreground/12 text-accent-foreground',
               )}
             >
               <span aria-hidden="true" className="md:hidden">

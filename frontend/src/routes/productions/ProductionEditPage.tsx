@@ -99,11 +99,17 @@ export default function ProductionEditPage() {
             onOpenChange={setEditOpen}
             onSaved={() => setNotice('Cambios guardados.')}
           />
-          {songCount !== undefined && (
-            <ProductionFormatNotice format={query.data.format} songCount={songCount} />
-          )}
-          <ProductionAccessPanel productionId={id} artistId={query.data.artist_id} />
-          <SongList productionId={id} />
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+            <div className="min-w-0 space-y-8">
+              {songCount !== undefined && (
+                <ProductionFormatNotice format={query.data.format} songCount={songCount} />
+              )}
+              <SongList productionId={id} />
+            </div>
+            <div className="xl:sticky xl:top-24">
+              <ProductionAccessPanel productionId={id} artistId={query.data.artist_id} />
+            </div>
+          </div>
         </>
       )}
     </main>

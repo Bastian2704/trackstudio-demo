@@ -18,6 +18,8 @@ import {
  *
  * Contrato de GET/POST /api/v1/productions/{production}/access y de
  * DELETE …/access/{access}: spec backend HU-20 §3.3–§3.5.
+ *
+ * TS-75 — ts-46.03, spec frontend TS-75 §4 tests 5 y 6 (chip de estado en la cabecera).
  */
 const PRODUCTION_ID = '9d3c6a52-1f2b-4c3d-8e4f-5a6b7c8d9e0f'
 const ARTIST_ID = '9d3b1a40-2e3f-4a5b-8c6d-7e8f9a0b1c2d'
@@ -252,5 +254,23 @@ describe('ProductionAccessPanel', () => {
     await waitFor(() =>
       expect(textoEnRol('alert', 'No se pudo cargar el acceso del artista.')).toBe(true),
     )
+  })
+
+  it('el panel marca el acceso vigente', async () => {
+    simularApi(conLecturas([[VIGENTE]]))
+    renderPanel()
+
+    const panel = await screen.findByRole('region', { name: 'Acceso del artista' })
+    expect(await within(panel).findByText('Vigente')).toBeTruthy()
+    expect(within(panel).queryByText('Sin acceso')).toBeNull()
+  })
+
+  it('el panel marca que no hay acceso', async () => {
+    simularApi(conLecturas([[REVOCADA_RECIENTE]]))
+    renderPanel()
+
+    const panel = await screen.findByRole('region', { name: 'Acceso del artista' })
+    expect(await within(panel).findByText('Sin acceso')).toBeTruthy()
+    expect(within(panel).queryByText('Vigente')).toBeNull()
   })
 })
