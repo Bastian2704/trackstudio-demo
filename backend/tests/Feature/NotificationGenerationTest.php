@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\ArtistStatus;
 use App\Mail\NotificationMail;
 use App\Models\Artist;
+use App\Models\Notification;
 use App\Models\Production;
 use App\Models\Song;
 use App\Models\User;
@@ -22,7 +23,7 @@ uses(RefreshDatabase::class);
 | TS-82 — Generación de avisos y correos
 |--------------------------------------------------------------------------
 |
-| Spec: docs/specs/backend/TS-82.md §3.2–§3.4 y §4 (#1–#10, #27, #28). Cada
+| Spec: docs/specs/backend/TS-82.md §3.2–§3.4 y §4 (#1–#10, #27–#29). Cada
 | evento crea un aviso para la otra parte de la producción y le envía un
 | correo. El correo es un doble de MailerContract (falsearCorreo).
 |
@@ -254,6 +255,35 @@ it('si el correo falla la acción y el aviso se guardan', function () {
         ->once();
     Exceptions::assertReported(RuntimeException::class);
 });
+
+it('si falla el aviso la acción ya guardada responde igual', function (string $accion) {
+    Exceptions::fake();
+    $this->travelTo(CarbonImmutable::parse(INSTANTE_DE_SESIONES));
+    Notification::creating(fn () => throw new RuntimeException('INSERT caído'));
+    $envios = falsearCorreo();
+
+    if ($accion === 'comentar') {
+        $version = versionConAcceso();
+        impersonarToken(claimsDeToken('artista'));
+
+        $id = $this->postJson(urlDeComentarios($version->id), datosDeComentario())->assertCreated()->json('data.id');
+
+        expect(DB::table('comments')->where('id', $id)->count())->toBe(1);
+    } else {
+        $id = solicitudEn(artistaConAcceso());
+        impersonarToken(claimsDelProductor());
+
+        $url = $accion === 'confirmar' ? urlDeConfirmacion($id) : urlDeRechazo($id);
+        $this->postJson($url, $accion === 'confirmar' ? [] : ['reason' => 'Ese día no hay ingeniero.'])->assertOk();
+
+        expect(DB::table('studio_sessions')->where('id', $id)->value('status'))
+            ->toBe($accion === 'confirmar' ? 'confirmada' : 'rechazada');
+    }
+
+    expect(avisos())->toBeEmpty()
+        ->and($envios)->toHaveCount(0);
+    Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === 'INSERT caído');
+})->with(['comentar', 'confirmar', 'rechazar']);
 
 it('sin dirección del productor se guarda el aviso y no se envía', function () {
     config(['app.studio_producer_email' => '']);
