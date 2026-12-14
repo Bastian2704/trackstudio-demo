@@ -1,6 +1,6 @@
 # TS-101 — Diseño del nuevo dashboard y del módulo de indicadores
 
-> **Jira:** `TS-101` (nació como Task de evaluación y el equipo la amplió el 2026-12-14 para diseñar e implementar) · **Fecha:** 2026-12-14 · **Estado:** borrador para aprobar por el equipo
+> **Jira:** `TS-101` (nació como Task de evaluación y el equipo la amplió el 2026-12-14 para diseñar e implementar) · **Fecha:** 2026-12-14 · **Estado:** aprobado por el equipo (2026-12-14); historias `TS-105`..`TS-109`
 > **Boceto aprobado:** v6 (sesión de bocetos del 2026-12-14, `completo-v6.html`, fuera del repo). Pasa a Figma antes de cada spec frontend.
 > **Relacionadas:** `TS-85` y `TS-95` (dashboard actual), `TS-91` (análisis técnico), `TS-92` (revisiones), `TS-33`/`TS-34`/`TS-102` (sesiones), `TS-31` (invitaciones)
 
@@ -233,7 +233,7 @@ Cada paso es una historia bajo `TS-4`, con su marco en Figma, spec backend, spec
 
 ## 11. Pendiente antes de la primera spec
 
-1. Alta de las cinco historias en Jira (bajo `TS-4`) con sus AC, y la nota de alcance en `roadmap.md` y `CLAUDE.md` §5. La redacta el agente y la aprueba el equipo.
+1. ~~Alta de las cinco historias en Jira (bajo `TS-4`) con sus AC, y la nota de alcance en `roadmap.md` y `CLAUDE.md` §5.~~ Hecho el 2026-12-14: `TS-105` (paso 1) a `TS-109` (paso 5); `TS-101` cerrada.
 2. Marco en Figma de la historia 1 (página de `TS-88`), a partir del boceto v6.
 
 ## 12. Lo que queda a quien construye

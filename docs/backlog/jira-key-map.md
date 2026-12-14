@@ -57,6 +57,12 @@ La correspondencia dentro de cada rango es consecutiva: HU-01 = `TS-12`, HU-02 =
 | `TS-95` | Story de `TS-4` (ampliación) | Dashboard del proceso: entregas, atrasos y rondas de revisión                    | Por hacer; `TS Sprint 6`, 5 SP (2026-11-16) |
 | `TS-96` | Story de `TS-2` (ampliación) | Varios productores: autoría visible en artistas y versiones                      | Descartada (2026-11-23, decisión del equipo); fuera de sprint |
 | `TS-98` | Task de `TS-1`, bloqueada por `TS-38`, relacionada con `TS-44` | Monitores de UptimeRobot de producción (sale del criterio 3 de `TS-44`, D9.5) | Por hacer, `TS Sprint 6` (2026-11-25) |
+| `TS-101` | Task de `TS-4` | Evaluar ampliaciones del dashboard del proceso | Listo (2026-12-14); entregable: `ts101-dashboard-diseno.md` |
+| `TS-105` | Story de `TS-4` (dashboard nuevo), bloquea `TS-106`..`TS-109` | Dashboard nuevo: KPIs del periodo, resumen y detalle de cada indicador | Por hacer; fuera de sprint (2026-12-14) |
+| `TS-106` | Story de `TS-4` (dashboard nuevo) | Dashboard: entregas y proyección de cada producción | Por hacer; fuera de sprint (2026-12-14) |
+| `TS-107` | Story de `TS-4` (dashboard nuevo) | Dashboard: para hoy y sesiones | Por hacer; fuera de sprint (2026-12-14) |
+| `TS-108` | Story de `TS-4` (dashboard nuevo) | Dashboard: revisiones y calidad del audio | Por hacer; fuera de sprint (2026-12-14) |
+| `TS-109` | Story de `TS-4` (dashboard nuevo) | Dashboard: qué produces y estado del estudio | Por hacer; fuera de sprint (2026-12-14) |
 
 ## Claves históricas
 
