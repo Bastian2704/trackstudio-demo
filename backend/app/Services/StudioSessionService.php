@@ -144,6 +144,9 @@ final class StudioSessionService
                 }
 
                 $this->ensureArtistCanUse($user, $datos['production_id']);
+            } elseif ($actual->status === SessionStatus::Solicitada && $datos['production_id'] !== $actual->production_id) {
+                // La solicitud es del artista que la pidió: en otra producción, sus avisos irían a otro artista.
+                throw ValidationException::withMessages(['production_id' => 'No se puede cambiar la producción de una solicitud pendiente.']);
             }
 
             $horario = $this->scheduleFrom($datos);
