@@ -398,9 +398,10 @@ describe('TS-105 · IndicatorDialog', () => {
     const { boton, dialogo } = await abrirCargado(user, 'approved_without_changes')
 
     await waitFor(() => expect(dialogo.contains(document.activeElement)).toBe(true))
+    // Base UI devuelve el foco desde sus centinelas en el siguiente frame.
     for (let i = 0; i < 10; i++) {
       await user.tab()
-      expect(dialogo.contains(document.activeElement)).toBe(true)
+      await waitFor(() => expect(dialogo.contains(document.activeElement)).toBe(true))
     }
 
     await user.keyboard('{Escape}')
