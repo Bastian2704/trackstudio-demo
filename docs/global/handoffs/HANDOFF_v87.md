@@ -27,13 +27,13 @@ C3 cerrada: de 56 mutaciones mueren 55, y la que sobrevive es equivalente y est�
 
 ## 4. Trampas y hallazgos
 
-1. **Hallazgos visuales menores, sin arreglar:**
-   - el esqueleto de carga apenas se distingue del fondo: las tarjetas vacías usan el mismo `bg-card`;
-   - a 1280 px, el valor de la tarjeta queda más abajo cuando su título ocupa dos líneas («Aprobadas sin cambios»).
+1. **Hallazgos visuales, arreglados por decisión del equipo:**
+   - el esqueleto de carga apenas se distinguía del fondo, porque `--muted` y `--card` casi coinciden. Todos los esqueletos del dashboard usan ahora `bg-placeholder/15`, el mismo tono que el chip neutro de `ProcessSection`;
+   - a 1280 px, el valor de la tarjeta quedaba más abajo cuando su título ocupaba dos líneas. El `h3` lleva `min-h-8` (alto de dos líneas).
 
-   Son de pulido. Se arreglan antes del PR solo si el equipo lo pide.
+   Comprobados con capturas a 390 y 1280 px.
 2. **Arnés de capturas** (v71-v80 §66): los dobles de `src/test/*.ts` importan `vitest`. En el navegador se resuelve con un `zz-vite.config.ts` que lleva un alias de `vitest` a un stub (`vi.fn` = identidad). En Playwright, cambiar solo el hash de la URL no recarga la página: cada caso necesita un parámetro de búsqueda distinto.
-3. **Bundle de 1,38 MB** (v86 §4.2): se propone una Task aparte con carga diferida por ruta. No toca `TS-105`.
+3. **Bundle de 1,38 MB** (v86 §4.2): se creó `TS-111` para **analizar** la carga diferida por ruta con `React.lazy` (decisión del equipo). Es solo un análisis, y no toca `TS-105`.
 
 ## 5. Drift detectado
 
@@ -42,7 +42,7 @@ C3 cerrada: de 56 mutaciones mueren 55, y la que sobrevive es equivalente y est�
 ## 6. Bloqueos y pendientes
 
 - **Equipo:** `ts-dash1.10` (PR con CI verde y comprobación en staging).
-- **Equipo:** decidir sobre los dos hallazgos visuales (§4.1) y la Task del bundle (§4.3).
+- El análisis del bundle queda en `TS-111`.
 - Siguen abiertos los pendientes del v84 §6 y del v85 §6.
 
 ## 7. Próximos pasos
