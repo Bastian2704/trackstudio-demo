@@ -59,10 +59,10 @@ function Skeleton() {
     <div aria-hidden="true" className="space-y-4">
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={cn(PANEL_CLASS, 'h-40 animate-pulse')} />
+          <div key={i} className={cn(PANEL_CLASS, 'h-40 animate-pulse bg-placeholder/15')} />
         ))}
       </div>
-      <div className="h-12 animate-pulse rounded-[8px] bg-muted" />
+      <div className="h-12 animate-pulse rounded-[8px] bg-placeholder/15" />
     </div>
   )
 }

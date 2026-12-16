@@ -146,7 +146,7 @@ export default function DashboardPage() {
           {kpis.isPending && (
             <div
               aria-hidden="true"
-              className="h-5 w-72 max-w-full animate-pulse rounded bg-muted"
+              className="h-5 w-72 max-w-full animate-pulse rounded bg-placeholder/15"
             />
           )}
           {texts && <p className="text-sm text-muted-foreground">{texts.header}</p>}
@@ -159,7 +159,10 @@ export default function DashboardPage() {
       {body}
 
       {kpis.isPending && (
-        <div aria-hidden="true" className="h-4 w-96 max-w-full animate-pulse rounded bg-muted" />
+        <div
+          aria-hidden="true"
+          className="h-4 w-96 max-w-full animate-pulse rounded bg-placeholder/15"
+        />
       )}
       {texts && kpis.data && (
         <footer>

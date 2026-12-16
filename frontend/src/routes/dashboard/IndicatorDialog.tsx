@@ -54,7 +54,7 @@ export default function IndicatorDialog({
   if (query.isPending) {
     body = (
       <div aria-busy="true">
-        <div aria-hidden="true" className="h-48 animate-pulse rounded-[8px] bg-muted" />
+        <div aria-hidden="true" className="h-48 animate-pulse rounded-[8px] bg-placeholder/15" />
       </div>
     )
   } else if (query.isError) {
