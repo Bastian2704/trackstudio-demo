@@ -45,13 +45,13 @@ const CAMPOS_DE_CONTRIBUYENTE = [
 function estudioDelIndicador(): array
 {
     $raices = produccionDeMetricas(['name' => 'Raíces', 'due_date' => '2026-12-05']);
-    $mar = cancionDeMetricas($raices, 1);
+    $mar = cancionDeMetricas($raices, 1, 'Mar');
     decididaDeMetricas($mar, 1, 'cambios_pedidos', '2026-12-01T15:00:00Z', 5);
     decididaDeMetricas($mar, 2, 'aprobada', '2026-12-03T15:00:00Z', 10);
-    decididaDeMetricas(cancionDeMetricas($raices, 2), 1, 'aprobada', '2026-12-04T15:00:00Z', 1.5);
+    decididaDeMetricas(cancionDeMetricas($raices, 2, 'Sal'), 1, 'aprobada', '2026-12-04T15:00:00Z', 1.5);
 
     $brisa = produccionDeMetricas(['name' => 'Brisa', 'due_date' => '2026-12-10']);
-    $viento = cancionDeMetricas($brisa);
+    $viento = cancionDeMetricas($brisa, 1, 'Viento');
     decididaDeMetricas($viento, 1, 'cambios_pedidos', '2026-12-02T15:00:00Z', 30);
     decididaDeMetricas($viento, 2, 'cambios_pedidos', '2026-12-06T15:00:00Z', 2);
     decididaDeMetricas($viento, 3, 'aprobada', '2026-12-11T15:00:00Z', 48);

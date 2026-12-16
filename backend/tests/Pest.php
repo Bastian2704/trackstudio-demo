@@ -1233,9 +1233,13 @@ function produccionDeMetricas(array $atributos = []): Production
     return Production::factory()->create(array_merge(['artist_id' => $artista->id, 'due_date' => null], $atributos));
 }
 
-function cancionDeMetricas(Production $produccion, int $posicion = 1): Song
+function cancionDeMetricas(Production $produccion, int $posicion = 1, ?string $nombre = null): Song
 {
-    return Song::factory()->create(['production_id' => $produccion->id, 'position' => $posicion]);
+    return Song::factory()->create(array_filter([
+        'production_id' => $produccion->id,
+        'position' => $posicion,
+        'name' => $nombre,
+    ], fn (mixed $valor): bool => $valor !== null));
 }
 
 /** Versión `verificada` en el instante dado (UTC). */
