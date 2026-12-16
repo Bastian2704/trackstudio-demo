@@ -209,7 +209,7 @@ Cuántas versiones verificadas, decisiones, comentarios y sesiones entraron en l
 ### 8.3 Frontend
 
 - Cada sección es un componente con su propia consulta de TanStack Query (clave `['dashboard', sección, period]`). El selector de periodo vive en la URL (`?period=month`), para poder enlazarlo y para que la vista sobreviva a una recarga.
-- **Gráficos: Recharts 3** (decisión del equipo, 2026-12-14), a través del componente de gráficas de shadcn, que el proyecto ya usa. Es compatible con React 19 y trae accesibilidad por defecto desde la 3.0. Se descartó el SVG propio porque habría que programar a mano el tooltip, el teclado y el lector de pantalla de 5 gráficos. Se instala en la primera historia que dibuje un gráfico (la 1, por las tendencias de los KPIs), con la versión fijada en el lockfile (D2.1).
+- **Gráficos: Recharts 3** (decisión del equipo, 2026-12-14), directamente para la línea de tendencia de los KPIs; el componente de gráficas de shadcn (`chart.tsx`, que el proyecto aún no tiene) se añade con la primera historia que dibuje donas. Es compatible con React 19 y trae accesibilidad por defecto desde la 3.0. Se descartó el SVG propio porque habría que programar a mano el tooltip, el teclado y el lector de pantalla de 5 gráficos. Se instala en la primera historia que dibuje un gráfico (la 1, por las tendencias de los KPIs), con la versión fijada en el lockfile (D2.1).
 - Las plantillas de texto (resumen, modal, estados vacíos) viven en el frontend, en un único archivo de textos del dashboard.
 
 ## 9. Rendimiento
