@@ -9,6 +9,7 @@ use App\Enums\ProductionFormat;
 use App\Enums\ReviewDecision;
 use App\Enums\SongStatus;
 use App\Enums\UploadStatus;
+use App\Metrics\Period;
 use App\Models\Artist;
 use App\Models\Production;
 use App\Models\Song;
@@ -32,7 +33,7 @@ final class DashboardService
     public const REVIEW_OVERDUE_AFTER_HOURS = 72;
 
     /** Zona en la que se calcula «hoy» para la fecha de entrega. */
-    private const STUDIO_TIMEZONE = 'America/Guayaquil';
+    private const STUDIO_TIMEZONE = Period::TIMEZONE;
 
     /**
      * Solo las claves de `analysis` que lee `TechnicalCheck`: las series pesan
@@ -163,7 +164,7 @@ final class DashboardService
                 'name' => $production->name,
                 'artist' => ['id' => $production->artist->id, 'name' => $production->artist->name],
                 'due_date' => $dueDate,
-                'is_overdue' => $dueDate !== null && $dueDate < $today && (count($songs) === 0 || $songsApproved < count($songs)),
+                'is_overdue' => self::isOverdue($dueDate, $today, count($songs), $songsApproved),
                 'songs_total' => count($songs),
                 'songs_approved' => $songsApproved,
                 'versions_verified' => $versionsVerified,
@@ -182,6 +183,15 @@ final class DashboardService
             'avg_response_ms' => $this->average($allResponses),
             'productions' => $rows,
         ];
+    }
+
+    /**
+     * Vencida: la fecha ya pasó y le falta alguna canción por aprobar. Sin
+     * canciones también cuenta, porque nada se ha entregado.
+     */
+    public static function isOverdue(?string $dueDate, string $today, int $songsTotal, int $songsApproved): bool
+    {
+        return $dueDate !== null && $dueDate < $today && ($songsTotal === 0 || $songsApproved < $songsTotal);
     }
 
     /**
