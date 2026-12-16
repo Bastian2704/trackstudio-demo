@@ -211,19 +211,20 @@ const DETALLES: Record<IndicatorId, Record<string, unknown>> = {
     inputs: 5,
     previous_inputs: 5,
     contributors: [
-      {
-        production: RAICES,
-        artist: { id: 'art-3', name: 'Ana Torres' },
-        due_date: '2026-12-09',
-        finished_on: null,
-        days_late: 5,
-      },
+      // Sin terminar con menos días que una terminada: el estado sale de finished_on.
       {
         production: { id: 'prod-e', name: 'Ecos del Puerto' },
         artist: MATEO,
         due_date: '2026-12-05',
         finished_on: '2026-12-08',
         days_late: 3,
+      },
+      {
+        production: RAICES,
+        artist: { id: 'art-3', name: 'Ana Torres' },
+        due_date: '2026-12-12',
+        finished_on: null,
+        days_late: 2,
       },
       {
         production: { id: 'prod-h', name: 'Horizonte Azul' },

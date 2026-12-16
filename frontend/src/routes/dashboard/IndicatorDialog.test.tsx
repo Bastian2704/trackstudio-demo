@@ -310,8 +310,8 @@ describe('TS-105 · IndicatorDialog', () => {
       id: 'on_time_deliveries' as const,
       subtitulo: 'Las que llegaron tarde o siguen sin terminar',
       filas: [
-        ['«Raíces» · Ana Torres', 'Sin terminar · 5 días tarde'],
         ['«Ecos del Puerto» · Mateo Salas', '3 días tarde'],
+        ['«Raíces» · Ana Torres', 'Sin terminar · 2 días tarde'],
         ['«Horizonte Azul» · Luna Rivera', '1 día tarde'],
       ],
     },
@@ -467,5 +467,49 @@ describe('TS-105 · IndicatorDialog', () => {
     expect(normalizar(dialogo.textContent)).toContain(
       'la semana anterior fueron 26 h (9 respuestas)',
     )
+  })
+
+  it('al cambiar de periodo no muestra el detalle del otro mientras carga', async () => {
+    // Si la clave de caché no lleva el periodo, el mes en caché se ve mientras llega la semana.
+    const semanaRetenida = retener()
+    const peticiones = simularDashboard({
+      detalle: (peticion) =>
+        periodoDe(peticion) === 'week'
+          ? semanaRetenida.responder()
+          : { status: 200, data: { data: detalle('artist_response_time') } },
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const pagina = (period: PeriodType) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <KpiSection period={period} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(pagina('month'))
+    const user = userEvent.setup()
+
+    const mes = await abrirCargado(user, 'artist_response_time')
+    await user.click(within(mes.dialogo).getByRole('button', { name: 'Cerrar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    rerender(pagina('week'))
+    const { dialogo } = await abrir(user, 'artist_response_time')
+
+    await waitFor(() => expect(dialogo.querySelector('[aria-busy="true"]')).not.toBeNull())
+    expect(normalizar(dialogo.textContent)).not.toContain('este mes')
+    expect(peticionesA(peticiones, URL_DETALLE).map((p) => p.params)).toEqual([
+      { period: 'month' },
+      { period: 'week' },
+    ])
+
+    semanaRetenida.soltar({
+      status: 200,
+      data: { data: detalle('artist_response_time', {}, 'week') },
+    })
+
+    expect(
+      await within(dialogo).findByText(conTexto('Promedio de las 12 respuestas de esta semana.')),
+    ).toBeTruthy()
   })
 })
