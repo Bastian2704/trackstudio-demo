@@ -1207,3 +1207,92 @@ function avisoDeSesion(Production $production, array $destinatario, string $tipo
         'studio_session_id' => $sessionId,
     ], $atributos));
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-105 (docs/specs/backend/TS-105.md §4)
+|--------------------------------------------------------------------------
+|
+| Los usan DashboardKpiTest y DashboardIndicatorTest. Son copia de los de
+| DashboardProcessTest con el sufijo «DeMetricas»: Pest carga todos los
+| archivos en el mismo proceso.
+|
+*/
+
+/** «Ahora» de los tests de métricas: lunes 14 de diciembre, 10:42 en Guayaquil. */
+const AHORA_DE_METRICAS = '2026-12-14T15:42:00Z';
+
+/** Los cuatro indicadores, en el orden de la spec §3.3. */
+const INDICADORES_DE_METRICAS = ['on_time_deliveries', 'approved_without_changes', 'artist_response_time', 'changes_per_song'];
+
+/** @param  array<string, mixed>  $atributos */
+function produccionDeMetricas(array $atributos = []): Production
+{
+    $artista = Artist::factory()->create(['status' => ArtistStatus::Activo]);
+
+    return Production::factory()->create(array_merge(['artist_id' => $artista->id, 'due_date' => null], $atributos));
+}
+
+function cancionDeMetricas(Production $produccion, int $posicion = 1): Song
+{
+    return Song::factory()->create(['production_id' => $produccion->id, 'position' => $posicion]);
+}
+
+/** Versión `verificada` en el instante dado (UTC). */
+function verificadaDeMetricas(Song $cancion, int $numero, string $verificadaEn): Version
+{
+    return Version::factory()->verificada()->create([
+        'song_id' => $cancion->id,
+        'version_number' => $numero,
+        'verified_at' => CarbonImmutable::parse($verificadaEn),
+    ]);
+}
+
+/**
+ * Versión verificada y decidida: `$horas` después de verificarla llega la decisión,
+ * en `$decididaEn`. Devuelve la versión.
+ */
+function decididaDeMetricas(Song $cancion, int $numero, string $decision, string $decididaEn, float $horas = 1.0): Version
+{
+    $decidida = CarbonImmutable::parse($decididaEn);
+    $version = verificadaDeMetricas($cancion, $numero, $decidida->subSeconds((int) round($horas * 3600))->toIso8601String());
+    decidirVersion($version, $decision, null, $decidida);
+
+    return $version;
+}
+
+function urlDeKpis(?string $periodo = 'month'): string
+{
+    return '/api/v1/dashboard/kpis'.($periodo === null ? '' : "?period={$periodo}");
+}
+
+function urlDeIndicador(string $indicador, ?string $periodo = 'month'): string
+{
+    return "/api/v1/dashboard/indicators/{$indicador}".($periodo === null ? '' : "?period={$periodo}");
+}
+
+/**
+ * Pide los KPIs como productor y devuelve `data`.
+ *
+ * @return array<string, mixed>
+ */
+function consultarKpis(?string $periodo = 'month'): array
+{
+    impersonarToken(claimsDeToken('productor'));
+
+    return test()->getJson(urlDeKpis($periodo))->assertOk()->json('data');
+}
+
+/**
+ * Un indicador de `/kpis` por su `id`. Falla si no está.
+ *
+ * @param  array<string, mixed>  $kpis
+ * @return array<string, mixed>
+ */
+function indicadorDeKpis(array $kpis, string $id): array
+{
+    $indicador = collect($kpis['indicators'])->firstWhere('id', $id);
+    expect($indicador)->not->toBeNull("Falta el indicador {$id}.");
+
+    return $indicador;
+}
