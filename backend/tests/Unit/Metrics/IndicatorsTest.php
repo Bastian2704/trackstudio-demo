@@ -211,6 +211,21 @@ it('da la media de respuesta en horas con un decimal', function () {
         ->toEqualCanonicalizing(['version', 'song', 'production', 'artist', 'hours', 'decided_at']);
 });
 
+it('promedia los milisegundos y redondea al final', function () {
+    // 4 × 1,04 h + 1,24 h = 5,4 h / 5 = 1,08 → 1,1. Redondeando cada una: 4 × 1,0 + 1,2 = 5,2 / 5 = 1,04 → 1,0.
+    $hechos = hechosDeIndicadores(respuestas: [
+        respuestaHecha('a', '2026-12-02T15:00:00Z', 3744),
+        respuestaHecha('b', '2026-12-03T15:00:00Z', 3744),
+        respuestaHecha('c', '2026-12-04T15:00:00Z', 3744),
+        respuestaHecha('d', '2026-12-05T15:00:00Z', 3744),
+        respuestaHecha('e', '2026-12-06T15:00:00Z', 4464),
+    ]);
+
+    $resultado = (new ArtistResponseTime)->compute(diciembreDeIndicadores(), $hechos, ahoraDeIndicadores());
+
+    expect($resultado->value)->toEqual(1.1);
+});
+
 // U6
 it('da la media de cambios por canción con un decimal', function () {
     $hechos = hechosDeIndicadores(canciones: [

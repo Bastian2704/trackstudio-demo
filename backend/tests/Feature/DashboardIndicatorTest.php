@@ -242,9 +242,9 @@ it('no crece en consultas ni lee las series', function (string $ruta) {
     expect($deVersiones)->not->toBeEmpty('No consulta `versions`.');
 
     foreach ($deVersiones as $columnas) {
-        expect($columnas)
-            ->not->toContain('*', "Selecciona todas las columnas de versions: {$columnas}")
-            ->not->toMatch('/\banalysis\b/i', "Lee la columna analysis: {$columnas}");
+        // `toContain` es variádico: un mensaje ahí sería otra aguja y el test no fallaría nunca.
+        expect(str_contains($columnas, '*'))->toBeFalse("Selecciona todas las columnas de versions: {$columnas}")
+            ->and($columnas)->not->toMatch('/\banalysis\b/i', "Lee la columna analysis: {$columnas}");
     }
 })->with([
     'kpis' => [urlDeKpis()],

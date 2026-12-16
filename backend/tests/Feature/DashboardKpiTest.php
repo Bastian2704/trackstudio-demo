@@ -158,7 +158,10 @@ it('toma la fecha de fin en Guayaquil', function () {
 
 it('nombra la producción vencida más antigua con el estado actual de sus canciones', function () {
     $mas = produccionDeMetricas(['name' => 'Raíces', 'due_date' => '2026-12-08']);
-    decididaDeMetricas(cancionDeMetricas($mas, 1), 1, 'aprobada', '2026-12-02T15:00:00Z');
+    $aprobada = cancionDeMetricas($mas, 1);
+    decididaDeMetricas($aprobada, 1, 'aprobada', '2026-12-02T15:00:00Z');
+    // Una v2 subida y sin verificar no la reabre: solo cuentan las verificadas.
+    Version::factory()->create(['song_id' => $aprobada->id, 'version_number' => 2]);
     // Reabierta: aprobada en v1, con una v2 sin decidir. Hoy está pendiente.
     $reabierta = cancionDeMetricas($mas, 2);
     decididaDeMetricas($reabierta, 1, 'aprobada', '2026-12-03T15:00:00Z');
