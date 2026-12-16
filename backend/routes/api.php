@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Http\Controllers\ArtistController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardIndicatorController;
+use App\Http\Controllers\DashboardKpiController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MeController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\SongController;
 use App\Http\Controllers\StudioSessionController;
 use App\Http\Controllers\VersionController;
 use App\Http\Controllers\VersionReviewController;
+use App\Metrics\Indicators;
 use App\Models\Artist;
 use App\Models\Comment;
 use App\Models\Notification;
@@ -30,6 +33,20 @@ Route::get('/health', HealthController::class);
 Route::get('/me', MeController::class)->middleware('auth:auth0-api');
 
 Route::get('/dashboard', DashboardController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::get('/dashboard/kpis', DashboardKpiController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+// Un indicador que no está en la lista responde 404 desde la ruta.
+Route::get('/dashboard/indicators/{indicator}', DashboardIndicatorController::class)
+    ->whereIn('indicator', Indicators::ids())
     ->middleware([
         'auth:auth0-api',
         'can:perform-producer-action',

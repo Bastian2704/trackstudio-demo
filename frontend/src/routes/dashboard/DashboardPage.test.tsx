@@ -1,12 +1,26 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { formatDateTime } from '@/lib/dates'
+import type { DashboardKpis } from '@/routes/dashboard/dashboardApi'
 import DashboardPage from '@/routes/dashboard/DashboardPage'
-import { problema, restaurarApi, simularApi, type RespuestaSimulada } from '@/test/api'
+import { problema, restaurarApi, type RespuestaSimulada } from '@/test/api'
+import {
+  conTexto,
+  kpis,
+  NOVIEMBRE,
+  peticionesA,
+  PIE_MES,
+  PIE_SEMANA,
+  semana,
+  simularDashboard,
+  simularResizeObserver,
+  URL_KPIS,
+  type OpcionesDashboard,
+} from '@/test/kpis'
 
 /*
  * TS-85 — ts-85.06, spec frontend TS-85 §4 tests 1 a 5.
@@ -16,6 +30,11 @@ import { problema, restaurarApi, simularApi, type RespuestaSimulada } from '@/te
  * TS-95 — ts-amp-dash.06, spec frontend TS-95 §4 tests 1 a 9: bloque `process`
  * (spec backend TS-95 §3.3). RESUMEN y VACIO lo llevan; los tests de TS-85 no
  * lo miran.
+ *
+ * TS-105 — ts-dash1.07, spec frontend TS-105 §4 tests 1 a 8: cabecera con el
+ * selector de periodo, estados de cada bloque por su cuenta y pie. La API
+ * simulada responde por URL (`simularDashboard`); el #1 de TS-85 pasa a
+ * `toContainEqual` porque la página ahora hace dos peticiones (decisión 9).
  */
 const URL_DASHBOARD = '/api/v1/dashboard'
 
@@ -194,19 +213,37 @@ const VACIO = {
   process: { review_overdue_after_hours: 72, avg_response_ms: null, productions: [] },
 }
 
+beforeEach(() => {
+  simularResizeObserver()
+})
+
 afterEach(() => {
   cleanup()
   restaurarApi()
+  vi.unstubAllGlobals()
 })
 
-function renderDashboard(respuesta: RespuestaSimulada) {
-  const peticiones = simularApi(() => respuesta)
+/** Muestra la búsqueda de la URL, para comprobar qué escribe el selector. */
+function Ubicacion() {
+  return <p data-testid="ubicacion">{useLocation().search}</p>
+}
+
+/**
+ * `respuesta` es la de GET /api/v1/dashboard; los KPIs y el detalle responden
+ * por defecto con los dobles de `@/test/kpis`.
+ */
+function renderDashboard(
+  respuesta: RespuestaSimulada,
+  { ruta = '/dashboard', ...opciones }: Omit<OpcionesDashboard, 'resumen'> & { ruta?: string } = {},
+) {
+  const peticiones = simularDashboard({ resumen: respuesta, ...opciones })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[ruta]}>
         <DashboardPage />
+        <Ubicacion />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -229,7 +266,7 @@ describe('DashboardPage', () => {
     const peticiones = renderDashboard({ status: 200, data: { data: RESUMEN } })
 
     const artistas = await tarjeta('Artistas')
-    expect(peticiones).toEqual([{ method: 'GET', url: URL_DASHBOARD, body: undefined }])
+    expect(peticiones).toContainEqual({ method: 'GET', url: URL_DASHBOARD, body: undefined })
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
 
     expect(within(artistas).getByText('4')).toBeTruthy()
@@ -365,7 +402,9 @@ function celda(tabla: HTMLElement, nombre: string, columna: number): HTMLElement
 }
 
 function respuestaMediaDelEstudio(seccion: HTMLElement): string | null {
-  const dt = within(seccion).getByText('Respuesta media del artista', { selector: 'dt' })
+  const dt = within(seccion).getByText('Respuesta media del artista, desde el inicio', {
+    selector: 'dt',
+  })
   return dt.nextElementSibling?.textContent ?? null
 }
 
@@ -536,5 +575,216 @@ describe('TS-95 · Proceso', () => {
     expect(within(seccion).getByText('Aún no hay producciones.')).toBeTruthy()
     expect(within(seccion).queryByRole('table')).toBeNull()
     expect(respuestaMediaDelEstudio(seccion)).toContain('Sin decisiones')
+  })
+})
+
+const RESUMEN_OK: RespuestaSimulada = { status: 200, data: { data: RESUMEN } }
+
+function conKpis(datos: DashboardKpis): RespuestaSimulada {
+  return { status: 200, data: { data: datos } }
+}
+
+function periodo() {
+  return screen.getByRole('group', { name: 'Periodo' })
+}
+
+function opcion(nombre: 'Este mes' | 'Esta semana') {
+  return within(periodo()).getByRole('button', { name: nombre })
+}
+
+function indicadores() {
+  return screen.getByRole('region', { name: 'Indicadores' })
+}
+
+async function tarjetasKpi() {
+  const seccion = await screen.findByRole('region', { name: 'Indicadores' })
+  return within(seccion).findAllByRole('heading', { level: 3 })
+}
+
+describe('TS-105 · página', () => {
+  it('pide los KPIs del mes por defecto', async () => {
+    const peticiones = renderDashboard(RESUMEN_OK)
+
+    expect(
+      await screen.findByText('Diciembre, del 1 al 14 · comparado con noviembre completo'),
+    ).toBeTruthy()
+
+    // La cabecera, la sección y el pie comparten una sola petición.
+    expect(peticionesA(peticiones, URL_KPIS)).toEqual([
+      { method: 'GET', url: URL_KPIS, body: undefined, params: { period: 'month' } },
+    ])
+    expect(peticiones).toContainEqual({ method: 'GET', url: URL_DASHBOARD, body: undefined })
+
+    expect(opcion('Este mes').getAttribute('aria-pressed')).toBe('true')
+    expect(opcion('Esta semana').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it.each([
+    {
+      caso: 'dentro del mes',
+      datos: semana(),
+      linea: 'Semana del 14 al 16 dic · comparada con la semana anterior completa',
+    },
+    {
+      caso: 'que cruza el mes',
+      datos: semana({
+        period: { type: 'week', start: '2026-12-28', end: '2027-01-03' },
+        previous_period: { type: 'week', start: '2026-12-21', end: '2026-12-27' },
+        footer: { ...PIE_SEMANA, generated_at: '2027-01-02T17:00:00+00:00' },
+      }),
+      linea: 'Semana del 28 dic al 2 ene · comparada con la semana anterior completa',
+    },
+  ])('lee la semana de la URL ($caso)', async ({ datos, linea }) => {
+    const peticiones = renderDashboard(RESUMEN_OK, {
+      ruta: '/dashboard?period=week',
+      kpis: conKpis(datos),
+    })
+
+    expect(await screen.findByText(linea)).toBeTruthy()
+    expect(peticionesA(peticiones, URL_KPIS).map((p) => p.params)).toEqual([{ period: 'week' }])
+    expect(opcion('Esta semana').getAttribute('aria-pressed')).toBe('true')
+    expect(opcion('Este mes').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('trata un periodo inválido como el mes', async () => {
+    const peticiones = renderDashboard(RESUMEN_OK, { ruta: '/dashboard?period=year' })
+
+    await tarjetasKpi()
+    expect(peticionesA(peticiones, URL_KPIS).map((p) => p.params)).toEqual([{ period: 'month' }])
+    expect(opcion('Este mes').getAttribute('aria-pressed')).toBe('true')
+    expect(opcion('Esta semana').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('el selector guarda el periodo en la URL y vuelve a pedir', async () => {
+    const peticiones = renderDashboard(RESUMEN_OK)
+    const user = userEvent.setup()
+    await tarjetasKpi()
+
+    await user.click(opcion('Esta semana'))
+
+    await waitFor(() => expect(screen.getByTestId('ubicacion').textContent).toBe('?period=week'))
+    await waitFor(() =>
+      expect(peticionesA(peticiones, URL_KPIS).map((p) => p.params)).toEqual([
+        { period: 'month' },
+        { period: 'week' },
+      ]),
+    )
+    expect(opcion('Esta semana').getAttribute('aria-pressed')).toBe('true')
+    expect(opcion('Este mes').getAttribute('aria-pressed')).toBe('false')
+    expect(
+      await screen.findByText(
+        'Semana del 14 al 16 dic · comparada con la semana anterior completa',
+      ),
+    ).toBeTruthy()
+
+    await user.click(opcion('Este mes'))
+
+    await waitFor(() => expect(screen.getByTestId('ubicacion').textContent).toBe('?period=month'))
+    expect(opcion('Este mes').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it.each([
+    {
+      caso: 'el día 1 del mes',
+      ruta: '/dashboard',
+      datos: kpis({ footer: { ...PIE_MES, generated_at: '2026-12-01T17:00:00+00:00' } }),
+      linea: 'Diciembre, día 1 · comparado con noviembre completo',
+    },
+    {
+      // A las 21:00 del 30 de noviembre en Guayaquil ya es 1 de diciembre en UTC.
+      caso: 'la última noche del mes',
+      ruta: '/dashboard',
+      datos: kpis({
+        period: NOVIEMBRE,
+        previous_period: { type: 'month', start: '2026-10-01', end: '2026-10-31' },
+        footer: { ...PIE_MES, generated_at: '2026-12-01T02:00:00+00:00' },
+      }),
+      linea: 'Noviembre, del 1 al 30 · comparado con octubre completo',
+    },
+    {
+      caso: 'el lunes',
+      ruta: '/dashboard?period=week',
+      datos: semana({ footer: { ...PIE_SEMANA, generated_at: '2026-12-14T17:00:00+00:00' } }),
+      linea: 'Semana del lunes 14 dic · comparada con la semana anterior completa',
+    },
+  ])('el día 1 del periodo dice «día 1» ($caso)', async ({ ruta, datos, linea }) => {
+    renderDashboard(RESUMEN_OK, { ruta, kpis: conKpis(datos) })
+
+    expect(await screen.findByText(linea)).toBeTruthy()
+  })
+
+  it('si fallan los KPIs, el resto del dashboard sigue', async () => {
+    let fallos = 1
+    const peticiones = renderDashboard(RESUMEN_OK, {
+      kpis: () => (fallos-- > 0 ? problema(500, 'INTERNAL_ERROR') : conKpis(kpis())),
+    })
+    const user = userEvent.setup()
+
+    expect(
+      await within(indicadores()).findByText('No pudimos cargar tus indicadores.'),
+    ).toBeTruthy()
+    expect(
+      within(indicadores()).getByText(
+        'El resto del dashboard sigue funcionando. Vuelve a intentarlo en un momento.',
+      ),
+    ).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Artistas' })).toBeTruthy()
+    expect(screen.queryByText(/comparad[oa] con/)).toBeNull()
+    expect(screen.queryByText(/^Datos de /)).toBeNull()
+
+    await user.click(within(indicadores()).getByRole('button', { name: 'Reintentar' }))
+
+    expect(await tarjetasKpi()).toHaveLength(4)
+    expect(peticionesA(peticiones, URL_KPIS)).toHaveLength(2)
+    expect(peticionesA(peticiones, URL_DASHBOARD)).toHaveLength(1)
+  })
+
+  it('si falla el resumen viejo, los KPIs siguen', async () => {
+    renderDashboard(problema(500, 'INTERNAL_ERROR'))
+
+    expect(await screen.findByText('No se pudo cargar el resumen del estudio.')).toBeTruthy()
+    expect(await tarjetasKpi()).toHaveLength(4)
+    expect(
+      await screen.findByText(
+        conTexto(
+          'Datos de este mes: 48 versiones verificadas y 30 respuestas de artistas. Actualizado a las 10:42.',
+        ),
+      ),
+    ).toBeTruthy()
+  })
+
+  it.each([
+    {
+      caso: 'mes',
+      ruta: '/dashboard',
+      datos: kpis(),
+      texto:
+        'Datos de este mes: 48 versiones verificadas y 30 respuestas de artistas. Actualizado a las 10:42.',
+    },
+    {
+      caso: 'singular',
+      ruta: '/dashboard',
+      datos: kpis({ footer: { ...PIE_MES, versions_verified: 1, responses: 1 } }),
+      texto:
+        'Datos de este mes: 1 versión verificada y 1 respuesta de artista. Actualizado a las 10:42.',
+    },
+    {
+      caso: 'cero',
+      ruta: '/dashboard',
+      datos: kpis({ footer: { ...PIE_MES, versions_verified: 0, responses: 0 } }),
+      texto:
+        'Datos de este mes: 0 versiones verificadas y 0 respuestas de artistas. Actualizado a las 10:42.',
+    },
+    {
+      caso: 'semana',
+      ruta: '/dashboard?period=week',
+      datos: semana(),
+      texto:
+        'Datos de esta semana: 48 versiones verificadas y 30 respuestas de artistas. Actualizado a las 10:00.',
+    },
+  ])('el pie cuenta los datos del periodo y la hora ($caso)', async ({ ruta, datos, texto }) => {
+    renderDashboard(RESUMEN_OK, { ruta, kpis: conKpis(datos) })
+
+    expect(await screen.findByText(conTexto(texto))).toBeTruthy()
   })
 })

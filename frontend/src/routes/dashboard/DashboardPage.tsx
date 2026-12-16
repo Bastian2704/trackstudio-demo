@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import ErrorAlert from '@/components/ErrorAlert'
 import { formatDateTime } from '@/lib/dates'
@@ -9,7 +9,10 @@ import { PANEL_CLASS, TITLE_CLASS } from '../artists/artistStyles'
 import { FORMAT_LABELS } from '../productions/productionSchema'
 import { STATUS_LABELS as SONG_STATUS_LABELS } from '../songs/songSchema'
 import { versionTitle } from '../versions/versionSchema'
-import { fetchDashboard, type DashboardSummary } from './dashboardApi'
+import { fetchDashboard, kpisQuery, type DashboardSummary, type PeriodType } from './dashboardApi'
+import KpiSection from './KpiSection'
+import { footerText, periodTexts } from './kpiTexts'
+import PeriodSelector from './PeriodSelector'
 import ProcessSection from './ProcessSection'
 
 const NUMBER = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 })
@@ -118,7 +121,12 @@ function Summary({ data }: { data: DashboardSummary }) {
 }
 
 export default function DashboardPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Cualquier valor que no sea «week» es el mes, y no se manda tal cual al servidor.
+  const period: PeriodType = searchParams.get('period') === 'week' ? 'week' : 'month'
+  const kpis = useQuery(kpisQuery(period))
   const query = useQuery({ queryKey: ['dashboard'], queryFn: fetchDashboard })
+  const texts = kpis.isSuccess ? periodTexts(kpis.data) : null
 
   let body
   if (query.isPending) {
@@ -131,8 +139,36 @@ export default function DashboardPage() {
 
   return (
     <main className="space-y-6">
-      <h1 className={TITLE_CLASS}>Dashboard</h1>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <h1 className={TITLE_CLASS}>Dashboard</h1>
+          {/* La línea del periodo sale del servidor; con error no se pinta. */}
+          {kpis.isPending && (
+            <div
+              aria-hidden="true"
+              className="h-5 w-72 max-w-full animate-pulse rounded bg-placeholder/15"
+            />
+          )}
+          {texts && <p className="text-sm text-muted-foreground">{texts.header}</p>}
+        </div>
+        <PeriodSelector value={period} onChange={(next) => setSearchParams({ period: next })} />
+      </header>
+
+      <KpiSection period={period} />
+
       {body}
+
+      {kpis.isPending && (
+        <div
+          aria-hidden="true"
+          className="h-4 w-96 max-w-full animate-pulse rounded bg-placeholder/15"
+        />
+      )}
+      {texts && kpis.data && (
+        <footer>
+          <p className="text-xs text-muted-foreground">{footerText(kpis.data, texts)}</p>
+        </footer>
+      )}
     </main>
   )
 }
