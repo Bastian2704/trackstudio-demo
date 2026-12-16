@@ -402,7 +402,9 @@ function celda(tabla: HTMLElement, nombre: string, columna: number): HTMLElement
 }
 
 function respuestaMediaDelEstudio(seccion: HTMLElement): string | null {
-  const dt = within(seccion).getByText('Respuesta media del artista', { selector: 'dt' })
+  const dt = within(seccion).getByText('Respuesta media del artista, desde el inicio', {
+    selector: 'dt',
+  })
   return dt.nextElementSibling?.textContent ?? null
 }
 

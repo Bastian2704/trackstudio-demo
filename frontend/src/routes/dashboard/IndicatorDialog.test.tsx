@@ -111,7 +111,7 @@ describe('TS-105 · IndicatorDialog', () => {
     expect(modal.getByText('Este mes · diciembre, del 1 al 14')).toBeTruthy()
     expect(
       modal.getByText(
-        'Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión.',
+        'Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión. Solo cuenta las respuestas de este mes; la de «Proceso» cuenta desde el inicio.',
       ),
     ).toBeTruthy()
     expect(modal.getByRole('heading', { level: 3, name: 'Cómo sale el número' })).toBeTruthy()
@@ -467,6 +467,37 @@ describe('TS-105 · IndicatorDialog', () => {
     expect(normalizar(dialogo.textContent)).toContain(
       'la semana anterior fueron 26 h (9 respuestas)',
     )
+    expect(normalizar(dialogo.textContent)).toContain('Solo cuenta las respuestas de esta semana;')
+  })
+
+  it.each([
+    {
+      id: 'on_time_deliveries' as const,
+      texto:
+        'De las producciones que vencían este mes, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. Cuenta la primera aprobación de cada canción, aunque después se reabra.',
+    },
+    {
+      id: 'approved_without_changes' as const,
+      texto:
+        'De las canciones aprobadas este mes, cuántas aprobó el artista sin pedirte cambios. Cuenta la primera aprobación de cada canción, aunque después se reabra.',
+    },
+    {
+      id: 'artist_response_time' as const,
+      texto:
+        'Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión. Solo cuenta las respuestas de este mes; la de «Proceso» cuenta desde el inicio.',
+    },
+    {
+      id: 'changes_per_song' as const,
+      texto:
+        'Cuántas veces, en promedio, el artista pidió cambios antes de aprobar cada canción. Solo cuentan los cambios anteriores a la primera aprobación, aunque la canción se reabra después.',
+    },
+  ])('«Qué mide» de $id dice qué aprobación y qué periodo cuentan', async ({ id, texto }) => {
+    renderKpis('month')
+    const user = userEvent.setup()
+
+    const { dialogo } = await abrirCargado(user, id)
+
+    expect(within(dialogo).getByText(texto)).toBeTruthy()
   })
 
   it('al cambiar de periodo no muestra el detalle del otro mientras carga', async () => {
