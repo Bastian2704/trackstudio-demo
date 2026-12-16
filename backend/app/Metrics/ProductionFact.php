@@ -21,4 +21,13 @@ final readonly class ProductionFact
         public int $songsApprovedNow,
         public bool $isOverdueNow,
     ) {}
+
+    /**
+     * Vencida: la fecha ya pasó y le falta alguna canción por aprobar. Sin
+     * canciones también cuenta, porque nada se ha entregado.
+     */
+    public static function isOverdue(?string $dueDate, string $today, int $songsTotal, int $songsApproved): bool
+    {
+        return $dueDate !== null && $dueDate < $today && ($songsTotal === 0 || $songsApproved < $songsTotal);
+    }
 }

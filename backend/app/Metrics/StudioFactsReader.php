@@ -8,7 +8,6 @@ use App\Enums\ReviewDecision;
 use App\Enums\UploadStatus;
 use App\Models\Production;
 use App\Models\Version;
-use App\Services\DashboardService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
@@ -118,7 +117,7 @@ final class StudioFactsReader
                 finishedOn: $finished ? max($firstApprovals)->setTimezone(Period::TIMEZONE)->toDateString() : null,
                 songsTotal: count($production->songs),
                 songsApprovedNow: $songsApprovedNow,
-                isOverdueNow: DashboardService::isOverdue($dueDate, $today, count($production->songs), $songsApprovedNow),
+                isOverdueNow: ProductionFact::isOverdue($dueDate, $today, count($production->songs), $songsApprovedNow),
             );
         }
 
