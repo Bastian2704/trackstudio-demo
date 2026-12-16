@@ -265,7 +265,7 @@ export default function ProcessSection({ process }: { process: ProcessSummary })
         </div>
         <dl className="text-right">
           <dt className="text-[11px] font-semibold tracking-[0.6px] text-muted-foreground uppercase">
-            Respuesta media del artista
+            Respuesta media del artista, desde el inicio
           </dt>
           <dd className="text-xl font-bold">
             <ResponseTime ms={process.avg_response_ms} />
