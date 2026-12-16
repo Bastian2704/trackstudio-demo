@@ -30,7 +30,7 @@ export default function KpiCard({ kpi, period, texts }: Props) {
         <div className="flex items-start justify-between gap-2">
           <h3
             id={titleId}
-            className="text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase"
+            className="min-h-8 text-xs font-semibold tracking-[0.6px] text-muted-foreground uppercase"
           >
             {title}
           </h3>
