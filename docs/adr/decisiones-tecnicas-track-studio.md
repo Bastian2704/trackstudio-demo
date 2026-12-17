@@ -114,7 +114,7 @@ Se decide **público** en GitHub (2026-07-21), decisión intencional del equipo 
 | 3.4 | Clave primaria | DECIDIDO | UUID (ver D6.1) |
 | 3.5 | Zona horaria | DECIDIDO | Ver D3.2 |
 | 3.6 | Nivel de adhesión a RFC 9457 | **DECIDIDO** (2026-09-17) | **Completo**, con `type` e `instance`. Ver D3.1 |
-| 3.7 | Origen del `trace_id` | **ABIERTO** | Frontend (`X-Trace-Id`) vs solo backend — **no bloquea**, ver D3.1 |
+| 3.7 | Origen del `trace_id` | **DECIDIDO** (2026-12-16) | **Solo backend**: un ULID por respuesta de error (D3.1). El frontend no envía `X-Trace-Id`; la correlación de extremo a extremo queda como trabajo futuro. Decisión del equipo |
 
 ### D3.1 — Formato estándar de error JSON
 
@@ -250,7 +250,7 @@ Request
 | 5.5 | Cliente HTTP | DECIDIDO | axios (con interceptor que lee `code` de D3.1) |
 | 5.6 | Routing | DECIDIDO | Rutas protegidas por rol |
 | 5.7 | Almacenamiento del token | DECIDIDO | Ver D5.1 |
-| 5.8 | Estado global | **ABIERTO** | Zustand (recomendado) vs Context vs Redux — verificar a posteriori |
+| 5.8 | Estado global | **DECIDIDO** (2026-12-16) | **Sin librería de estado global.** El estado del servidor vive en TanStack Query y el resto es estado local de los componentes; no surgió estado compartido que lo justifique. Decisión del equipo |
 
 ### D5.1 — Access token en memoria, gestionado por el SDK de Auth0 para React
 
@@ -592,7 +592,7 @@ Mientras no se confirmen, `TS-91` se implementa con estos valores. Cambiarlos de
 | 8.2 | Aclaración bcrypt/argon2id | DECIDIDO | Credenciales residen en Auth0; se documenta, no se implementa (D4.8) |
 | 8.3 | CORS del backend | DECIDIDO | Ver D8.3 |
 | 8.4 | Secretos | DECIDIDO | GitHub Secrets + variables Railway/Vercel; ningún `.env` en el repo |
-| 8.5 | Rate limiting | ABIERTO | — (separado de 8.3 el 2026-09-25) |
+| 8.5 | Rate limiting | **DECIDIDO** (2026-12-16) | **Se aplica antes del R3** con el throttle de Laravel, por usuario autenticado: un límite general para la API y uno más estricto para la firma de subidas. Responde 429 `RATE_LIMITED` (D3.1). Los valores exactos y si `/api/v1/health` lleva límite los fija la spec de `TS-116`. Decisión del equipo |
 
 ### D8.1 — Matriz RBAC: rol × recurso × acción (iniciada 2026-08-18)
 
@@ -723,7 +723,7 @@ Después de cualquier rollback se corrige **hacia adelante**: `git revert` o un 
 - **Exento de D3.1.** Health es un reporte de estado, no un error de una operación: el request siempre se atiende, y el 503 es una señal para el monitor. Además, en RFC 9457 `status` es el entero HTTP, mientras que aquí es `"ok"`/`"degraded"`. Un cuerpo híbrido sería ambiguo y rompería el keyword del monitor (`"status":"ok"`). La forma es la misma en los dos estados, así que Railway, UptimeRobot y una persona leen `checks.database` sin ramas. Hay precedente: el formato propio de health (draft IETF `application/health+json`) existe porque no encaja en Problem Details.
 - El controlador captura el fallo, así que el manejador de D3.1 no interviene. El fallo se **reporta** (`report()`), de modo que llega a Sentry con su `trace_id`. Su mensaje nunca va al cuerpo.
 - No se expone `environment` (repo público, D2.2). Staging y producción se distinguen por la URL.
-- **Sin rate limiting** mientras 8.5 siga ABIERTO.
+- **Rate limiting:** lo fija la spec de `TS-116` (8.5, decidido el 2026-12-16).
 
 **Rutas públicas: excepción justificada frente a RNF-01.** Solo existen dos rutas sin autenticación, y ninguna expone datos de negocio:
 - `/up` (Laravel por defecto, fuera de `api/*`). Solo confirma que la app arranca, y sirve de respaldo para la plataforma de despliegue.
@@ -771,9 +771,25 @@ Todas las demás rutas de `/api/v1` exigen el token de Auth0 (D4.8).
 |---|---|---|---|
 | 11.1 | Backend | DECIDIDO | Pest (D4.7) |
 | 11.2 | Frontend | DECIDIDO | Vitest + RTL (ver D11.2) |
-| 11.3 | E2E | ABIERTO | Playwright (Sprint 7) |
-| 11.4 | Metas de cobertura | ABIERTO | — |
-| 11.5 | Plan de medición por RNF | **ABIERTO** | Instrumento concreto para evidenciar RNF-01 a RNF-07 |
+| 11.3 | E2E | **DECIDIDO** (2026-12-16) | **Playwright** contra staging: recorridos de caja negra que además miden RNF-03 en la interfaz (D11.5). Sesión de Auth0 con una cuenta de prueba cuyas credenciales van en variables de entorno, nunca en el repo (D2.2). Decisión del equipo |
+| 11.4 | Metas de cobertura | **DECIDIDO** (2026-12-16) | **Se mide y se registra, sin umbral** que rompa el CI: PCOV en el backend y v8 en Vitest (`TS-112`). El porcentaje de `develop` va al inventario de `TS-35` y a la tesis. Decisión del equipo |
+| 11.5 | Plan de medición por RNF | **DECIDIDO** (2026-12-16) | Plan ligero aprobado por el equipo. Ver D11.5 |
+
+### D11.5 — Plan de medición por RNF (2026-12-16)
+
+Plan ligero: cada RNF se evidencia con lo que ya existe cuando es posible. Los resultados se registran en `TS-37` (HU-26); el trabajo nuevo vive en `TS-113`. Decisión del equipo.
+
+| RNF | Instrumento | Criterio |
+|---|---|---|
+| RNF-01 Control de acceso | Pruebas de RBAC de la API (403 por rol y recurso) | Todas en verde en el CI |
+| RNF-02 Confidencialidad | Pruebas de URLs firmadas y captura de una URL caducada que S3 rechaza | Pruebas en verde y evidencia |
+| RNF-03 Tiempo de respuesta | API: 30 peticiones con `curl` a 5 endpoints de staging (`/me`, listado de producciones, detalle de canción, URL de reproducción y firma de subida). Subida: tiempo hasta el primer progreso visible (D7.1). Interfaz: Playwright (11.3) mide 5 recorridos en staging (abrir el dashboard, abrir una producción, abrir una canción hasta que empieza a sonar, abrir el A/B y guardar un comentario), 10 repeticiones cada uno | p95 < 3 s |
+| RNF-04 Disponibilidad | UptimeRobot (D9.3), activo en producción con `TS-98` | Porcentaje de uptime del periodo |
+| RNF-05 Integridad | Pruebas de verificación por ETag (HU-14) | Pruebas en verde |
+| RNF-06 Facilidad de aprendizaje | Sesión de aceptación cronometrada con el productor (`TS-115`) | Flujo completo en < 10 min sin ayuda |
+| RNF-07 Accesibilidad | Lighthouse en 5 pantallas (dashboard, producción, canción con reproductor, A/B y calendario) y recorrido del flujo principal solo con teclado | Accesibilidad ≥ 90 y flujo completo con teclado |
+
+La cobertura (11.4) se registra sin umbral.
 
 ### D11.2 — Pruebas del frontend: Vitest + React Testing Library (2026-09-29)
 Vitest como runner de pruebas del frontend, ejecutado con `npm test` en local y en la CI (`frontend-ci.yml`), y React Testing Library para las pruebas de componentes. Vitest reutiliza la configuración de Vite (alias `@/*`, plugins), así que no hay un segundo pipeline de transformación que mantener. Es el equivalente frontend de D4.7 y el requisito de ts-02.04 (HU-02).
@@ -801,10 +817,10 @@ Vitest como runner de pruebas del frontend, ejecutado con `npm test` en local y 
 1. ~~**9.2 — Migraciones en deploy.**~~ — **cerrado 2026-10-15**: automáticas en cada despliegue de Railway con `--force` (ver D9.2).
 2. ~~**9.4 — Rollback.**~~ — **cerrado 2026-10-15**: rollback de plataforma, migraciones expand/contract, corrección hacia adelante y copia de BD antes de producción (ver D9.4).
 3. ~~**8.1 — Matriz RBAC, filas restantes.**~~ — **cerrado 2026-12-03**: filas del artista en `studio_sessions` añadidas con HU-23 (`TS-34`). Texto anterior: completar las filas del artista en `studio_sessions` con HU-23 (las del productor, cerradas el 2026-12-02 en `TS-33`; `comments` cerrada el 2026-11-19 en HU-17, `productions` el 2026-11-18 en HU-21, `songs` cerrada el 2026-10-19 en HU-11 y `versions` el 2026-10-20 en HU-13; «reordenar» entra cuando exista su HU). El ERD ya cerró (2026-10-06); la sección «Autorización» de cada entidad en `modelo-completo.md` es el insumo (D8.1 ya cubre lo que se podía llenar antes).
-4. ⚠️ **1.6 — Definition of Ready, certificación completa.** Confirmar si el prototipo de Figma existe para todas las pantallas (criterio 6), y cerrar 11.5 (criterio 7) para que deje de ser `PARCIAL`.
-5. ⚠️ **11.5 — Plan de medición de RNF, resto de RNF.** RNF-04 ya tiene instrumento (D9.3); falta confirmar el redactado exacto de RNF-03 en la tesis (ver D7.1) y definir instrumento para RNF-01, RNF-02, RNF-05, RNF-06, RNF-07.
+4. ⚠️ **1.6 — Definition of Ready, certificación completa.** Confirmar si el prototipo de Figma existe para todas las pantallas (criterio 6). El criterio 7 (11.5) quedó cumplido el 2026-12-16; solo falta el criterio 6 para que deje de ser `PARCIAL`.
+5. ~~**11.5 — Plan de medición de RNF, resto de RNF.**~~ — **cerrado 2026-12-16**: ver D11.5. Texto anterior: RNF-04 ya tiene instrumento (D9.3); falta confirmar el redactado exacto de RNF-03 en la tesis (ver D7.1) y definir instrumento para RNF-01, RNF-02, RNF-05, RNF-06, RNF-07.
 6. ~~**3.6 — Nivel de adhesión a RFC 9457.**~~ — **cerrado 2026-09-17**: completo, con `type` derivado del `code` sobre `trackstudio.site` (ver D3.1).
-7. ⚠️ **3.7 — Origen del `trace_id`.** ¿Lo genera el frontend (header `X-Trace-Id`) o únicamente el backend? **Ya no bloquea:** el backend genera un ULID por respuesta de error, comportamiento compatible con ambas salidas (ver D3.1). Queda por decidir si el frontend aporta el suyo para correlación end-to-end.
-8. ⚠️ **5.8 — Estado global de React.** Zustand (recomendado) vs Context vs Redux — verificar cuando exista estado compartido real que lo justifique.
+7. ~~**3.7 — Origen del `trace_id`.**~~ — **cerrado 2026-12-16**: solo backend (ver tabla 3.7). Texto anterior: ¿Lo genera el frontend (header `X-Trace-Id`) o únicamente el backend? **Ya no bloquea:** el backend genera un ULID por respuesta de error, comportamiento compatible con ambas salidas (ver D3.1). Queda por decidir si el frontend aporta el suyo para correlación end-to-end.
+8. ~~**5.8 — Estado global de React.**~~ — **cerrado 2026-12-16**: sin librería de estado global (ver tabla 5.8). Texto anterior: Zustand (recomendado) vs Context vs Redux — verificar cuando exista estado compartido real que lo justifique.
 9. **Cuentas externas (bloque 10)** — no es una decisión pendiente, es trámite: seguir el orden de `sprint-01-guia-arranque.md` §2 (dominio+Resend primero por lead time de DNS).
 10. ⚠️ **7.10 — Valores del chequeo técnico.** Confirmación del productor pendiente ([`consulta-productor-ts87.md`](../backlog/consulta-productor-ts87.md)). **No bloquea:** `TS-91` usa los valores propuestos y cambiarlos es editar una constante (ver D7.10).
