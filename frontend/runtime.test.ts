@@ -7,7 +7,8 @@
  * y en CI. Los mínimos de dependencias son los parches corregidos de §3.3: si
  * un update futuro o el lock vuelven a una versión vulnerable, la suite queda
  * en rojo. La cadena shadcn → braces no aparece aquí: es el riesgo aceptado
- * de §3.4.
+ * de §3.4. TS-55 sube los mínimos de react-router, vite y zod
+ * (spec: docs/specs/frontend/TS-55.md §3.1).
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -55,10 +56,11 @@ describe('Runtime de Node', () => {
 describe('Dependencias con aviso', () => {
   it.each([
     ['axios', '1.20.0'],
-    ['react-router-dom', '7.18.2'],
-    ['react-router', '7.18.2'],
-    ['vite', '8.1.6'],
+    ['react-router-dom', '7.18.5'],
+    ['react-router', '7.18.5'],
+    ['vite', '8.3.7'],
     ['vitest', '4.1.12'],
+    ['zod', '4.6.6'],
   ])('instala %s en una versión corregida (>= %s)', (nombre, minimo) => {
     const instalada = leerJson(join(raiz, 'node_modules', nombre, 'package.json')).version as string
 

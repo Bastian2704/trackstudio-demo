@@ -53,8 +53,8 @@ class StoreArtistRequest extends FormRequest
                 'bail',
                 'required',
                 'string',
-                'email',
                 'max:255',
+                'email',
                 Rule::unique('artists', 'email')
                     ->ignore($this->ignoredArtistId())
                     ->withoutTrashed(),
