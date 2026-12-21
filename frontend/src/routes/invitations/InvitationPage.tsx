@@ -14,7 +14,7 @@ import { acceptInvitation } from '@/routes/access/accessApi'
 import type { Artist } from '@/routes/artists/artistSchema'
 
 const FOOTER = 'Acceso exclusivo para miembros autorizados.'
-// Marcador fijo para la Action de Auth0 (spec TS-97 §3.1): el token nunca viaja a /authorize.
+// Marcador fijo para la Action de Auth0: el token nunca viaja a /authorize.
 const INVITATION_PARAM = { ts_invitation: '1' }
 
 export default function InvitationPage() {
@@ -22,7 +22,7 @@ export default function InvitationPage() {
   const { isAuthenticated, loginWithRedirect } = useAuth0()
   const queryClient = useQueryClient()
   const returnTo = `/invitacion/${token}`
-  // Sin rol, el accept daría 403: antes hay que pasar por Auth0 con el marcador (spec TS-97 §3.4).
+  // Sin rol, el accept daría 403: antes hay que pasar por Auth0 con el marcador.
   const roles = useRoles()
   const canAccept = isAuthenticated && roles.length > 0
 
