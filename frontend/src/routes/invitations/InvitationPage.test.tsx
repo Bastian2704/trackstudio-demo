@@ -18,6 +18,11 @@ import { contextoAuth0 } from '@/test/auth0'
  * a la API; con sesión acepta una sola vez, también bajo StrictMode.
  *
  * TS-75 — ts-46.03, spec frontend TS-75 §4 tests 1 y 2 (pie del login en la invitación).
+ *
+ * TS-97 — spec frontend TS-97 §4 tests 1 y 4: los botones mandan el marcador
+ * `ts_invitation: '1'` (nunca el token) para que la Action de Auth0 solo asigne
+ * `artista` a quien viene de una invitación. Con sesión y sin rol, la página no
+ * acepta: pide pasar por Auth0 con el marcador. Por eso conSesion() lleva el rol.
  */
 vi.mock('@auth0/auth0-react', () => ({ useAuth0: vi.fn() }))
 
@@ -40,9 +45,19 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function conSesion() {
+const ROLE_CLAIM = import.meta.env.VITE_AUTH0_ROLE_CLAIM
+
+function conSesion(
+  roles: string[] = ['artista'],
+  parcial: Parameters<typeof contextoAuth0>[0] = {},
+) {
   vi.mocked(useAuth0).mockReturnValue(
-    contextoAuth0({ isLoading: false, isAuthenticated: true, user: {} }),
+    contextoAuth0({
+      isLoading: false,
+      isAuthenticated: true,
+      user: { [ROLE_CLAIM]: roles },
+      ...parcial,
+    }),
   )
 }
 
@@ -86,12 +101,15 @@ describe('InvitationPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     expect(loginWithRedirect).toHaveBeenLastCalledWith({
-      authorizationParams: { screen_hint: 'signup' },
+      authorizationParams: { screen_hint: 'signup', ts_invitation: '1' },
       appState: { returnTo: RETURN_TO },
     })
 
     await user.click(screen.getByRole('button', { name: 'Ya tengo cuenta' }))
-    expect(loginWithRedirect).toHaveBeenLastCalledWith({ appState: { returnTo: RETURN_TO } })
+    expect(loginWithRedirect).toHaveBeenLastCalledWith({
+      authorizationParams: { ts_invitation: '1' },
+      appState: { returnTo: RETURN_TO },
+    })
 
     expect(peticiones).toHaveLength(0)
   })
@@ -170,6 +188,28 @@ describe('InvitationPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Invitación aceptada' })).toBeTruthy()
     await waitFor(() => expect(posts(peticiones)).toHaveLength(2))
+  })
+
+  it('con sesión y sin rol pide activar el acceso antes de aceptar', async () => {
+    const loginWithRedirect = vi.fn().mockResolvedValue(undefined)
+    const logout = vi.fn().mockResolvedValue(undefined)
+    conSesion([], { loginWithRedirect, logout })
+    const peticiones = simularApi(() => ({ status: 200, data: { data: ARTISTA } }))
+    const user = renderInvitacion()
+
+    expect(screen.getByRole('heading', { name: 'Activa tu acceso' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
+    // Dejar correr el temporizador del efecto: sin rol no debe salir ningún POST.
+    await new Promise((r) => setTimeout(r, 20))
+    expect(posts(peticiones)).toHaveLength(0)
+    expect(loginWithRedirect).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(loginWithRedirect).toHaveBeenCalledTimes(1)
+    expect(loginWithRedirect).toHaveBeenCalledWith({
+      authorizationParams: { ts_invitation: '1' },
+      appState: { returnTo: RETURN_TO },
+    })
   })
 
   describe('TS-75: tarjeta como la del login', () => {

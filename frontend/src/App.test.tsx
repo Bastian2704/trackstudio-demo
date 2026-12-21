@@ -343,6 +343,29 @@ describe('App', () => {
   })
 
   /*
+   * TS-97 — spec frontend TS-97 §4 test 3: una cuenta registrada sin invitación
+   * entra sin rol; tiene que terminar en el 403 y poder cerrar sesión.
+   */
+  it('una cuenta sin rol termina en el 403 y puede cerrar sesión', async () => {
+    simularApi(() => ({ status: 200, data: { data: [] } }))
+    renderApp(
+      contextoAuth0({
+        isLoading: false,
+        isAuthenticated: true,
+        error: undefined,
+        user: {},
+        getAccessTokenSilently: vi.fn().mockResolvedValue('token-de-prueba'),
+        loginWithRedirect: vi.fn().mockResolvedValue(undefined),
+        logout: vi.fn().mockResolvedValue(undefined),
+      }),
+      '/',
+    )
+
+    expect(await screen.findByRole('heading', { name: '403 · Acceso denegado' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy()
+  })
+
+  /*
    * TS-69 — ts-40.03, spec frontend TS-69 §4 tests 2 y 3.
    */
   function contextoConErrorDeAuth0(loginWithRedirect = vi.fn().mockResolvedValue(undefined)) {

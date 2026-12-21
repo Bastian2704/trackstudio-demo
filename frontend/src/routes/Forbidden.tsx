@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import AuthCard from '@/components/AuthCard'
+import LogoutButton from '@/components/LogoutButton'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -15,6 +16,7 @@ export default function Forbidden() {
         Volver al inicio
         <ArrowRight aria-hidden="true" />
       </Link>
+      <LogoutButton />
     </AuthCard>
   )
 }
