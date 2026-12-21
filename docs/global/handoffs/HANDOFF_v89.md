@@ -54,11 +54,11 @@ Cadena: 975 de 975 tests y lint con 0 errores. C3 con seis mutaciones, todas en 
 
 1. **El parámetro se llama `ts_invitation`, no `invitation`**, porque Auth0 reserva `invitation` para las invitaciones de Organizations. Lo aprobó el equipo.
 2. ~~Se manda el token real~~ → **sustituida en la review del PR:** se manda el marcador fijo `ts_invitation: '1'`, y la Action solo comprueba ese valor. Así el token no queda en los logs de Auth0 ni en el historial.
+3. **El backend no cambia.** Se mantiene la opción 1 de Jira, y la asignación del rol por Management API sigue descartada.
+4. **El Green lo escribió el agente** como excepción pedida por el equipo para esta tarea. Está registrado en la spec.
 5. **Review del PR, punto 1:** una cuenta con sesión y sin rol ve «Activa tu acceso». Con un clic en «Continuar» pasa por Auth0 con el marcador, y no hay redirección automática, para no entrar en bucle (spec §3.4).
 6. **Review del PR, punto 2:** el gate débil de la Action queda como riesgo residual aceptado (spec §1).
 7. **Review del PR, punto 4:** sin trailers de autoría en commits ni PR (`reglas-git.md` §3). Se quitaron del bloque de comandos de este handoff.
-3. **El backend no cambia.** Se mantiene la opción 1 de Jira, y la asignación del rol por Management API sigue descartada.
-4. **El Green lo escribió el agente** como excepción pedida por el equipo para esta tarea. Está registrado en la spec.
 
 ## 4. Trampas y hallazgos
 
@@ -78,11 +78,12 @@ Cadena: 975 de 975 tests y lint con 0 errores. C3 con seis mutaciones, todas en 
 
 1. Mover los commits de `TS-97` a su rama, commitear este handoff, hacer el push y abrir el PR (§7).
 2. Después del merge y del despliegue en staging, cambiar la Action «Assign artista role» según la spec §3.3. Es la versión **sin** regex, que comprueba `ts_invitation === '1'`.
-3. Hacer la comprobación `.09` (spec §5), sus cuatro pasos:
+3. Hacer la comprobación `.09` (spec §5), sus cinco pasos:
    - registrarse sin invitación lleva al 403;
    - «Cerrar sesión» funciona;
-   - un invitado entra sin pasar por el 403;
-   - los logs de Auth0 muestran `ts_invitation` solo en el login del invitado.
+   - un invitado nuevo entra sin pasar por el 403;
+   - con la sesión sin rol abierta, una invitación pasa por «Activa tu acceso» → «Continuar» sin pedir credenciales;
+   - en los logs de Auth0, `ts_invitation=1` solo aparece en los logins de invitados, y ninguno lleva el token.
 4. Quitar a mano el rol `artista` a las cuentas que lo recibieron sin invitación, si las hay.
 
 **De antes:**
