@@ -8,7 +8,7 @@
  * un update futuro o el lock vuelven a una versión vulnerable, la suite queda
  * en rojo. La cadena shadcn → braces no aparece aquí: es el riesgo aceptado
  * de §3.4. TS-55 sube los mínimos de react-router, vite y zod
- * (spec: docs/specs/frontend/TS-55.md §3.1).
+ * (spec: docs/specs/TS-55.md §3.1).
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

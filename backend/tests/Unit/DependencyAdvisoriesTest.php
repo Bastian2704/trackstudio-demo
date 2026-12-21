@@ -14,7 +14,7 @@ use Composer\InstalledVersions;
 |
 | TS-55 (2026-12-17) sube los mínimos tras 89 avisos en 16 paquetes. Los de
 | Symfony piden 8.2.2 porque 8.2.0 y 8.2.1 también son vulnerables. El detalle
-| está en docs/specs/frontend/TS-55.md §3.2.
+| está en docs/specs/TS-55.md §3.2.
 |
 */
 
@@ -26,6 +26,7 @@ it('instala el paquete en una versión corregida', function (string $package, st
     'laravel/mcp >= 1.2.1 (desarrollo)' => ['laravel/mcp', '1.2.1'],
     'laravel/pint >= 1.30.7 (desarrollo)' => ['laravel/pint', '1.30.7'],
     'league/commonmark >= 2.10.9' => ['league/commonmark', '2.10.9'],
+    'mtdowling/jmespath.php >= 2.9.4 (PKSA-wwx1-dfzk-vwf1, alto)' => ['mtdowling/jmespath.php', '2.9.4'],
     'nesbot/carbon >= 3.15.2' => ['nesbot/carbon', '3.15.2'],
     'symfony/error-handler >= 8.2.2' => ['symfony/error-handler', '8.2.2'],
     'symfony/filesystem >= 8.1.11' => ['symfony/filesystem', '8.1.11'],
