@@ -179,6 +179,8 @@ it('nombra la producción vencida más antigua con el estado actual de sus canci
         'due_date' => '2026-12-08',
         'songs_total' => 3,
         'songs_pending' => 2,
+        'state' => 'overdue',
+        'estimated_finish' => null,
     ]);
 
     // No depende del periodo elegido.
@@ -195,7 +197,54 @@ it('puede nombrar una vencida sin canciones', function () {
         'due_date' => '2026-12-01',
         'songs_total' => 0,
         'songs_pending' => 0,
+        'state' => 'overdue',
+        'estimated_finish' => null,
     ]);
+});
+
+/*
+| TS-106, F7 — Sin vencidas, la urgente es la primera que no llega
+| (docs/specs/backend/TS-106.md §3.5)
+*/
+
+it('prefiere la vencida a la que no llega', function () {
+    $vencida = produccionConAvance('Raíces', '2026-12-12', 9, 7, '2026-10-26T15:00:00Z');
+    produccionConAvance('Neón', '2026-12-16', 5, 3, '2026-11-23T15:00:00Z');
+
+    expect(consultarKpis()['summary']['urgent'])->toBe([
+        'id' => $vencida->id,
+        'name' => 'Raíces',
+        'due_date' => '2026-12-12',
+        'songs_total' => 9,
+        'songs_pending' => 2,
+        'state' => 'overdue',
+        'estimated_finish' => '2026-12-28',
+    ]);
+});
+
+it('nombra la que no llega de fecha más próxima si no hay vencidas', function () {
+    // Justo: vence antes que las dos que no llegan, y no se nombra.
+    produccionConAvance('Marea', '2026-12-15', 9, 8, '2026-12-07T15:00:00Z');
+    produccionConAvance('Alba', '2026-12-20', 5, 3, '2026-11-23T15:00:00Z');
+    $urgente = produccionConAvance('Neón', '2026-12-16', 5, 3, '2026-11-23T15:00:00Z');
+
+    expect(consultarKpis()['summary']['urgent'])->toBe([
+        'id' => $urgente->id,
+        'name' => 'Neón',
+        'due_date' => '2026-12-16',
+        'songs_total' => 5,
+        'songs_pending' => 2,
+        'state' => 'late',
+        'estimated_finish' => '2026-12-28',
+    ]);
+});
+
+it('no nombra a ninguna si todas llegan o no se sabe', function () {
+    produccionConAvance('Justo', '2026-12-21', 7, 6, '2026-11-02T15:00:00Z');
+    produccionConAvance('A tiempo', '2027-01-15', 7, 6, '2026-11-02T15:00:00Z');
+    produccionConAvance('Sin datos', '2026-12-15', 5, 1, '2026-11-02T15:00:00Z');
+
+    expect(consultarKpis()['summary']['urgent'])->toBeNull();
 });
 
 it('deja urgente en nulo si nada está vencido', function () {
