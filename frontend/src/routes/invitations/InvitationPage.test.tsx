@@ -18,6 +18,9 @@ import { contextoAuth0 } from '@/test/auth0'
  * a la API; con sesión acepta una sola vez, también bajo StrictMode.
  *
  * TS-75 — ts-46.03, spec frontend TS-75 §4 tests 1 y 2 (pie del login en la invitación).
+ *
+ * TS-97 — spec frontend TS-97 §4 test 1: los dos botones mandan `ts_invitation`
+ * para que la Action de Auth0 solo asigne `artista` a quien viene de una invitación.
  */
 vi.mock('@auth0/auth0-react', () => ({ useAuth0: vi.fn() }))
 
@@ -86,12 +89,15 @@ describe('InvitationPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     expect(loginWithRedirect).toHaveBeenLastCalledWith({
-      authorizationParams: { screen_hint: 'signup' },
+      authorizationParams: { screen_hint: 'signup', ts_invitation: TOKEN },
       appState: { returnTo: RETURN_TO },
     })
 
     await user.click(screen.getByRole('button', { name: 'Ya tengo cuenta' }))
-    expect(loginWithRedirect).toHaveBeenLastCalledWith({ appState: { returnTo: RETURN_TO } })
+    expect(loginWithRedirect).toHaveBeenLastCalledWith({
+      authorizationParams: { ts_invitation: TOKEN },
+      appState: { returnTo: RETURN_TO },
+    })
 
     expect(peticiones).toHaveLength(0)
   })
