@@ -1300,3 +1300,42 @@ function indicadorDeKpis(array $kpis, string $id): array
 
     return $indicador;
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-106 (docs/specs/backend/TS-106.md §4)
+|--------------------------------------------------------------------------
+|
+| Los usan DashboardDeliveriesTest y DashboardKpiTest (F7).
+|
+*/
+
+/**
+ * Producción con `$total` canciones: las `$aprobadas` primeras se verifican en
+ * `$primera` (UTC) y se aprueban una hora después; las demás no tienen versión.
+ */
+function produccionConAvance(string $nombre, ?string $vence, int $total, int $aprobadas, string $primera): Production
+{
+    $produccion = produccionDeMetricas(['name' => $nombre, 'due_date' => $vence]);
+
+    for ($posicion = 1; $posicion <= $total; $posicion++) {
+        $cancion = cancionDeMetricas($produccion, $posicion);
+        if ($posicion <= $aprobadas) {
+            decididaDeMetricas($cancion, 1, 'aprobada', CarbonImmutable::parse($primera)->addHour()->toIso8601String());
+        }
+    }
+
+    return $produccion;
+}
+
+/**
+ * Pide las entregas como productor y devuelve `data`.
+ *
+ * @return array<string, mixed>
+ */
+function consultarEntregas(): array
+{
+    impersonarToken(claimsDeToken('productor'));
+
+    return test()->getJson('/api/v1/dashboard/deliveries')->assertOk()->json('data');
+}
