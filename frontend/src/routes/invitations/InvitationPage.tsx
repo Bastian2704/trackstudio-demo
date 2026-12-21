@@ -43,7 +43,7 @@ export default function InvitationPage() {
           size="cta"
           onClick={() =>
             void loginWithRedirect({
-              authorizationParams: { screen_hint: 'signup' },
+              authorizationParams: { screen_hint: 'signup', ts_invitation: token },
               appState: { returnTo },
             })
           }
@@ -51,7 +51,15 @@ export default function InvitationPage() {
           Crear cuenta
           <ArrowRight aria-hidden="true" />
         </Button>
-        <Button variant="ghost" onClick={() => void loginWithRedirect({ appState: { returnTo } })}>
+        <Button
+          variant="ghost"
+          onClick={() =>
+            void loginWithRedirect({
+              authorizationParams: { ts_invitation: token },
+              appState: { returnTo },
+            })
+          }
+        >
           Ya tengo cuenta
         </Button>
       </AuthCard>
