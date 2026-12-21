@@ -58,20 +58,20 @@ Las herramientas de análisis estático se fijan por **versión exacta** (sin `^
 | Componente | Versión | Nota |
 |---|---|---|
 | PHP | **8.4.27** | Runtime real (contenedor Sail). Paridad con Railway. `config.platform.php` de `composer.json` pinneado al mismo valor. Mínimo de seguridad, ver nota TS-77 |
-| Laravel Framework | **13.35.0** | Esqueleto `laravel/laravel` 13.10.1. Mínimo de seguridad 13.30.0, ver nota TS-77 |
+| Laravel Framework | **13.48.0** | Esqueleto `laravel/laravel` 13.10.1. Mínimo de seguridad 13.46.0, ver nota TS-55 |
 | PostgreSQL | **18-alpine** | Contenedor Sail |
 | Laravel Sail | 1.67.0 | |
 | Composer | 2.10.3 | |
 | Pest | **5.1.3** | + `pest-plugin-laravel` 5.0.1 |
 | PHPUnit | 13.3.1 | Transitivo, lo exige Pest 5 |
 | Larastan | 3.10 | Nivel 5, sobre PHPStan 2.x |
-| Pint | 1.30.5 | Preset `laravel` |
+| Pint | 1.33.0 | Preset `laravel` |
 | `auth0/login` | **^7** | Ver D4.8 |
 | Vitest | **4.1.12** | Runner frontend (D11.2). Mínimo de seguridad, ver nota TS-78. La 5.x queda para una tarea propia |
 | Node | **24.22.1** | Runtime frontend: `.nvmrc` (local y CI) y `engines` en `frontend/package.json` (`>=24.22.1 <25`, Vercel). Mínimo de seguridad, ver nota TS-78 |
 
 > **Hotfix de seguridad (2026-10-22, `TS-78`):** Node 20 está en fin de vida y tiene vulnerabilidades altas sin parche (CVE-2026-111497, RCE en el decodificador Brotli). Se sube a la LTS activa **24.22.1** (decisión del equipo; 22 está en mantenimiento y 26 aún no es LTS). `npm ci` solo avisa del `engines`: el mínimo lo hace cumplir `frontend/runtime.test.ts`, que también fija los parches corregidos de `axios`, `react-router(-dom)`, `vite` y `vitest`. Las dependencias transitivas se corrigen con `npm audit fix` sin `--force`.
-> - **Riesgo aceptado (decisión del equipo):** quedan 7 avisos altos de la cadena `shadcn` → `fast-glob` → `micromatch` → `braces` (GHSA-vfj7-8cjw-p6xm, sin versión corregida de `braces`). `npm audit fix --force` propone bajar `shadcn` a 1.0.0, que rompe `@import 'shadcn/tailwind.css'`. Es solo de desarrollo: el CLI no llega al bundle. Detalle y criterio de revisión en `docs/specs/frontend/TS-78.md` §3.4.
+> - **Riesgo aceptado (decisión del equipo):** quedan 7 avisos altos de la cadena `shadcn` → `fast-glob` → `micromatch` → `braces` (GHSA-vfj7-8cjw-p6xm, sin versión corregida de `braces`). `npm audit fix --force` propone bajar `shadcn` a 1.0.0, que rompe `@import 'shadcn/tailwind.css'`. Es solo de desarrollo: el CLI no llega al bundle. Detalle y criterio de revisión en `docs/specs/frontend/TS-78.md` §3.4. **Cerrado el 2026-12-17 (`TS-55`):** `npm audit` ya no reporta la cadena.
 > - **Vercel/Railway:** el equipo verifica `node -v` en el log del build de staging (`CLAUDE.md` §0.6).
 
 > **Trampa registrada:** cuando el contenedor suba de parche de PHP (8.4.24 → 8.4.25), hay que actualizar `config.platform.php` al mismo valor o Composer falla la resolución.
@@ -84,6 +84,10 @@ Las herramientas de análisis estático se fijan por **versión exacta** (sin `^
 > - **Dependencias (ampliación de TS-77, decisión del equipo):** `composer audit` reportó `symfony/http-foundation` < 8.1.7 (CVE-2026-108082), `laravel/framework` < 13.30.0 (CVE-2026-102279) y `league/commonmark` < 2.10.2 (GHSA-97jj-33gv-5xf9, GHSA-3q6v-r5mr-hxv8). Se actualizan solo esos tres paquetes con un `composer update` dirigido (excepción deliberada al "nunca `composer update`" de CI, en esta rama dedicada). `tests/Unit/DependencyAdvisoriesTest.php` fija los mínimos.
 >
 > Drift corregido: el contenedor ya corría 8.4.26 (no 8.4.24) cuando se abrió TS-77; `config.platform.php` seguía en 8.4.24.
+
+> **Avisos de seguridad (2026-12-17, `TS-55`):** `composer audit` reportó 89 avisos en 16 paquetes (uno crítico, CVE-2026-149647 en `symfony/psr-http-message-bridge`) y `npm audit` 22 (2 críticos). Se resuelven con un `composer update` dirigido a esos paquetes y a `laravel/boost` (misma excepción que TS-77) y con `npm audit fix` sin `--force`. Las dos auditorías quedan en 0 (el 2026-12-21 se suma `mtdowling/jmespath.php` 2.9.4, cuyo aviso alto Packagist indexó después). Symfony pasa a 8.2 y ninguna dependencia directa cambia de mayor. Los mínimos los fijan `DependencyAdvisoriesTest` y `frontend/runtime.test.ts`; el detalle está en `docs/specs/TS-55.md`.
+> - **pnpm descartado (decisión del equipo):** se mantiene npm (D2.8). Migrar toca la CI, el build de Vercel y el lockfile, y no cierra ningún aviso.
+> - **Cambio de comportamiento:** desde Laravel 13.4x, la regla `email` rechaza los valores de más de 254 caracteres. En `StoreArtistRequest`, `max:255` pasa a ir antes que `email`, para mantener el mensaje de longitud de HU-05 §3.8.
 
 **Justificación:** garantiza reproducibilidad del pipeline a lo largo de los 8 sprints y evita el desfase "pasa en local, falla en CI".
 → *ISO 25010: fiabilidad (madurez), mantenibilidad. Cubre: DoD (pipeline verde), RNF-04.*
