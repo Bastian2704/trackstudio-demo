@@ -272,14 +272,15 @@ El access token se mantiene **en memoria** mediante el caché por defecto de `@a
 > | Directiva | Fuentes | Motivo |
 > |---|---|---|
 > | `default-src` | `'self'` | Base para las directivas que no se nombran |
-> | `script-src` | `'self'` | La defensa contra XSS: sin `'unsafe-inline'` ni `'unsafe-eval'`. El HTML del build solo carga el bundle del propio origen |
-> | `style-src` · `font-src` · `img-src` · `worker-src` | `'self'` | Tailwind, las fuentes de Inter, el favicon y el worker del análisis (`TS-91`) salen del build |
+> | `script-src` | `'self'` | La defensa contra XSS: sin `'unsafe-inline'` ni `'unsafe-eval'`. El HTML del build solo carga el bundle del propio origen, y Zod corre en modo `jitless` para no probar `new Function` |
+> | `style-src` · `font-src` · `img-src` | `'self'` | Tailwind, las fuentes de Inter y el favicon salen del build |
+> | `worker-src` | `'self'` | El worker del análisis (`TS-91`) y el del SDK de Auth0, que guarda los refresh tokens fuera del hilo principal. El de Auth0 se sirve como asset (`workerUrl`), porque el SDK lo crearía desde `blob:` |
 > | `connect-src` | `'self'`, el tenant de Auth0, las API de staging (Railway) y de producción (`api.trackstudio.site`) y el bucket | `/oauth/token` para la renovación (este punto), las llamadas con Bearer y la subida por POST firmado (D7.1) |
 > | `media-src` | `'self'`, `blob:` y el bucket | El `<audio>` con la URL firmada (D7.6) y la duración que se lee del archivo local antes de subirlo |
 > | `frame-src` · `object-src` · `frame-ancestors` | `'none'` | El SDK de Auth0 no usa el iframe de autenticación silenciosa (`useRefreshTokensFallback` es falso). Sin plugins y sin que otro sitio embeba la app |
 > | `base-uri` · `form-action` | `'self'` | Ningún formulario envía de forma nativa. El login y el logout son navegaciones |
 >
-> Los hosts exactos viven solo en `vercel.json`. Los tests de `frontend/vercel.test.ts` impiden que vuelvan `'unsafe-inline'` o los comodines. Contrato y pasos en `docs/specs/frontend/TS-56.md`. **Despliegue en dos pasos:** primero `Content-Security-Policy-Report-Only` en staging y, cuando el recorrido no muestre violaciones, la cabecera definitiva.
+> Los hosts exactos viven solo en `vercel.json`. `frontend/vercel.test.ts` compara la política completa con la de la spec, así que cualquier fuente o directiva nueva (`'unsafe-inline'`, un comodín, un origen de más) pone la suite en rojo. Contrato y pasos en `docs/specs/frontend/TS-56.md`. **Despliegue en dos pasos:** primero `Content-Security-Policy-Report-Only` en staging y, cuando el recorrido no muestre violaciones, la cabecera definitiva.
 
 **Modelo de auth del backend:** *stateless*. El SPA envía el JWT como Bearer en cada request; el middleware lee el rol del claim (coherente con D4.8). Sin BFF ni sesión server-side.
 
