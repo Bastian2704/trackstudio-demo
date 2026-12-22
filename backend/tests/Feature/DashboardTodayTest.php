@@ -229,6 +229,11 @@ it('mide la espera al productor hasta la siguiente versión vigente', function (
     Version::factory()->create(['song_id' => $cancion->id, 'version_number' => 3]);
     verificadaDeMetricas($cancion, 4, '2026-12-01T22:00:00Z');
 
+    // Tras una aprobación nadie esperaba al productor: su versión nueva no es una respuesta.
+    $aprobada = cancionDeMetricas($cancion->production, 2);
+    decididaDeMetricas($aprobada, 1, 'aprobada', '2026-12-02T12:00:00Z');
+    verificadaDeMetricas($aprobada, 2, '2026-12-04T12:00:00Z');
+
     expect(consultarParaHoy()['waiting']['producer'])->toEqual(['hours' => 10, 'inputs' => 1, 'share' => 91]);
 });
 

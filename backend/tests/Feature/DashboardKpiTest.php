@@ -299,6 +299,9 @@ it('cuenta en el pie lo que entró en el periodo', function () {
     $produccion = $cancion->production;
     crearSesion($produccion, '2026-12-02T15:00:00Z', '2026-12-02T17:00:00Z');
     crearSesion($produccion, '2026-12-20T15:00:00Z', '2026-12-20T17:00:00Z');
+    // El 31 a las 23:00 en Guayaquil: en UTC ya es enero.
+    crearSesion($produccion, '2027-01-01T04:00:00Z', '2027-01-01T06:00:00Z');
+    // El 30 de noviembre a las 23:00 en Guayaquil: no cuenta.
     crearSesion($produccion, '2026-12-01T04:00:00Z', '2026-12-01T06:00:00Z');
     crearSesion($produccion, '2026-12-21T15:00:00Z', '2026-12-21T17:00:00Z', 'solicitada');
     crearSesion($produccion, '2026-12-22T15:00:00Z', '2026-12-22T17:00:00Z', 'cancelada');
@@ -307,7 +310,7 @@ it('cuenta en el pie lo que entró en el periodo', function () {
     expect(consultarKpis()['footer'])->toBe([
         'versions_verified' => 1,
         'responses' => 1,
-        'sessions' => 2,
+        'sessions' => 3,
         'generated_at' => '2026-12-14T15:42:00+00:00',
     ]);
 });
