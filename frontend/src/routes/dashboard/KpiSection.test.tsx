@@ -436,7 +436,7 @@ describe('TS-105 · KpiSection', () => {
     expect(normalizar(parrafo.textContent)).toBe(texto)
     expect(
       within(parrafo).getByRole('link', { name: 'Ojo con «Raíces»' }).getAttribute('href'),
-    ).toBe('/producciones/prod-r')
+    ).toBe('/producciones/prod-r/editar')
   })
 
   it('mientras carga marca la sección como ocupada', async () => {

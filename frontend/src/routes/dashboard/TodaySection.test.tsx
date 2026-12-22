@@ -89,31 +89,34 @@ describe('TS-107 · TodaySection', () => {
     {
       caso: 'vencida',
       pendiente: VENCIDA,
-      texto: '«Raíces» venció el 12 dic Ana Vega · le faltan 2 canciones Abrir',
-      destino: '/producciones/prod-r',
+      texto: 'Producción «Raíces» venció el 12 dic Ana Vega · le faltan 2 canciones Abrir',
+      destino: '/producciones/prod-r/editar',
     },
     {
       caso: 'no llega',
       pendiente: NO_LLEGA,
-      texto: '«Neón» no llega a su fecha Los Pumas · vence el 16 dic; a este ritmo, 28 dic Abrir',
-      destino: '/producciones/prod-n',
+      texto:
+        'Producción «Neón» no llega a su fecha Los Pumas · vence el 16 dic; a este ritmo, 28 dic Abrir',
+      destino: '/producciones/prod-n/editar',
     },
     {
       caso: 'sin respuesta',
       pendiente: SIN_RESPUESTA,
-      texto: '«Mar adentro» v2 lleva 4 días sin respuesta Luna Rivera · «Marea alta» Abrir',
+      texto:
+        'Canción «Mar adentro» v2 lleva 4 días sin respuesta Luna Rivera · Producción «Marea alta» Abrir',
       destino: '/canciones/song-m/editar',
     },
     {
       caso: 'cambios pedidos',
       pendiente: CAMBIOS,
-      texto: 'Cambios pedidos en «Faro» v3 Los Pumas · «Neón» · hace 2 días Subir',
+      texto:
+        'Cambios pedidos en la canción «Faro» v3 Los Pumas · Producción «Neón» · hace 2 días Subir',
       destino: '/canciones/song-f/editar',
     },
     {
       caso: 'solicitud',
       pendiente: SOLICITUD_JUEVES,
-      texto: 'Solicitud de sesión: jue 17 dic, 15:00–18:00 Los Pumas · «Neón» Responder',
+      texto: 'Solicitud de sesión: jue 17 dic, 15:00–18:00 Los Pumas · Producción «Neón» Responder',
       destino: '/sesiones?vista=dia&fecha=2026-12-17',
     },
     {
@@ -139,34 +142,36 @@ describe('TS-107 · TodaySection', () => {
     {
       caso: 'falta una',
       pendiente: { ...VENCIDA, songs_pending: 1 },
-      texto: '«Raíces» venció el 12 dic Ana Vega · le falta 1 canción Abrir',
+      texto: 'Producción «Raíces» venció el 12 dic Ana Vega · le falta 1 canción Abrir',
     },
     {
       caso: 'sin canciones',
       pendiente: { ...VENCIDA, estimated_finish: null, songs_total: 0, songs_pending: 0 },
-      texto: '«Raíces» venció el 12 dic Ana Vega · aún no tiene canciones Abrir',
+      texto: 'Producción «Raíces» venció el 12 dic Ana Vega · aún no tiene canciones Abrir',
     },
     {
       caso: 'fecha a 184 días',
       pendiente: { ...NO_LLEGA, due_date: '2027-06-16', estimated_finish: '2027-06-28' },
       texto:
-        '«Neón» no llega a su fecha Los Pumas · vence el 16 jun 2027; a este ritmo, 28 jun 2027 Abrir',
+        'Producción «Neón» no llega a su fecha Los Pumas · vence el 16 jun 2027; a este ritmo, 28 jun 2027 Abrir',
     },
     {
       caso: 'hace un día',
       pendiente: { ...CAMBIOS, decided_at: '2026-12-13T15:00:00+00:00' },
-      texto: 'Cambios pedidos en «Faro» v3 Los Pumas · «Neón» · hace 1 día Subir',
+      texto:
+        'Cambios pedidos en la canción «Faro» v3 Los Pumas · Producción «Neón» · hace 1 día Subir',
     },
     {
       // Las 23:30 del domingo 13 en Ecuador; hace 11 horas y ya lunes en UTC.
       caso: 'ayer por la noche',
       pendiente: { ...CAMBIOS, decided_at: '2026-12-14T04:30:00+00:00' },
-      texto: 'Cambios pedidos en «Faro» v3 Los Pumas · «Neón» · hace 1 día Subir',
+      texto:
+        'Cambios pedidos en la canción «Faro» v3 Los Pumas · Producción «Neón» · hace 1 día Subir',
     },
     {
       caso: 'cambios de hoy',
       pendiente: { ...CAMBIOS, decided_at: '2026-12-14T14:00:00+00:00' },
-      texto: 'Cambios pedidos en «Faro» v3 Los Pumas · «Neón» · hoy Subir',
+      texto: 'Cambios pedidos en la canción «Faro» v3 Los Pumas · Producción «Neón» · hoy Subir',
     },
     {
       caso: 'invitación vencida hoy',
@@ -183,7 +188,7 @@ describe('TS-107 · TodaySection', () => {
           ends_at: '2026-12-15T06:30:00+00:00',
         },
       },
-      texto: 'Solicitud de sesión: hoy, 23:30–01:30 Dúo Sal · «Luz» Responder',
+      texto: 'Solicitud de sesión: hoy, 23:30–01:30 Dúo Sal · Producción «Luz» Responder',
       destino: '/sesiones?vista=dia&fecha=2026-12-14',
     },
   ])(
@@ -216,10 +221,10 @@ describe('TS-107 · TodaySection', () => {
       'Venció la invitación de Marco',
       'Solicitud de sesión: jue 17',
       'Solicitud de sesión: hoy, 19:00–21:00',
-      'Cambios pedidos en «Faro» v3',
-      '«Mar adentro» v2 lleva 4',
-      '«Neón» no llega a su',
-      '«Raíces» venció el 12 dic',
+      'Cambios pedidos en la canción',
+      'Canción «Mar adentro» v2 lleva',
+      'Producción «Neón» no llega a',
+      'Producción «Raíces» venció el 12',
     ])
     expect(within(seccion()).getByRole('heading', { level: 2, name: 'Para hoy' })).toBeTruthy()
     expect(within(seccion()).getByText('Lo que tienes pendiente y a quién se espera.')).toBeTruthy()

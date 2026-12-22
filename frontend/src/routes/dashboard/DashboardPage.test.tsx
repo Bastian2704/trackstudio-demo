@@ -428,7 +428,7 @@ describe('TS-95 · Proceso', () => {
 
     const ecos = within(celda(tabla, 'Ecos del Puerto', 0))
     expect(ecos.getByRole('link', { name: 'Ecos del Puerto' }).getAttribute('href')).toBe(
-      '/producciones/prod-e',
+      '/producciones/prod-e/editar',
     )
     expect(ecos.getByText('Mateo Salas')).toBeTruthy()
     expect(celda(tabla, 'Ecos del Puerto', 1).textContent?.trim()).toBe('20 dic 2026')

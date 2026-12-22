@@ -331,7 +331,7 @@ describe('TS-106 · DeliveriesSection', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await user.click(screen.getByRole('link', { name: abrir('Neón') }))
-    expect(screen.getByTestId('ubicacion').textContent).toBe('/producciones/prod-n')
+    expect(screen.getByTestId('ubicacion').textContent).toBe('/producciones/prod-n/editar')
   })
 
   it('mientras carga marca la sección como ocupada', async () => {
