@@ -19,7 +19,7 @@ function sessionDay(startsAt: string, today: string): string {
   return day === today ? 'hoy' : `${shortWeekday(day)} ${dateText(day, today, 'short')}`
 }
 
-export interface PendingTexts {
+interface PendingTexts {
   what: string
   detail: string
   action: string
