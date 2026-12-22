@@ -86,8 +86,11 @@ export function stateReason(delivery: Delivery, rules: DashboardDeliveries['rule
     case 'on_time':
       return `El fin estimado cae más de ${rules.tight_days} días antes de la fecha de entrega.`
     case 'insufficient_data':
-      return delivery.songs_total === 1
-        ? 'Con una sola canción no hay ritmo que medir.'
-        : `Hacen falta al menos ${rules.min_approvals} canciones aprobadas y ${rules.min_days} días desde la primera versión.`
+      if (delivery.songs_total === 1) return 'Con una sola canción no hay ritmo que medir.'
+      // Con 2 aprobadas ya estaría terminada, así que el mínimo general no se podría cumplir.
+      if (delivery.songs_total === 2) {
+        return `Hace falta al menos 1 canción aprobada y ${rules.min_days} días desde la primera versión.`
+      }
+      return `Hacen falta al menos ${rules.min_approvals} canciones aprobadas y ${rules.min_days} días desde la primera versión.`
   }
 }
