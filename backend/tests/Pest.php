@@ -1372,3 +1372,24 @@ function consultarSesionesDelDashboard(string $periodo = 'month'): array
 
     return test()->getJson("/api/v1/dashboard/sessions?period={$periodo}")->assertOk()->json('data');
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-108 (docs/specs/backend/TS-108.md §4)
+|--------------------------------------------------------------------------
+|
+| Los usan DashboardQualityTest y DemoSeederTest.
+|
+*/
+
+/**
+ * Pide «Revisiones y calidad del audio» como productor y devuelve `data`.
+ *
+ * @return array<string, mixed>
+ */
+function consultarCalidad(string $periodo = 'month'): array
+{
+    impersonarToken(claimsDeToken('productor'));
+
+    return test()->getJson("/api/v1/dashboard/quality?period={$periodo}")->assertOk()->json('data');
+}

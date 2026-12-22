@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\Comment;
 use App\Models\Version;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,6 +59,7 @@ it('da la forma exacta de los KPIs para el mes y la semana', function (?string $
             'versions_verified' => 0,
             'responses' => 0,
             'sessions' => 0,
+            'comments' => 0,
             'generated_at' => '2026-12-14T15:42:00+00:00',
         ]);
 })->with([
@@ -307,13 +309,38 @@ it('cuenta en el pie lo que entró en el periodo', function () {
     crearSesion($produccion, '2026-12-22T15:00:00Z', '2026-12-22T17:00:00Z', 'cancelada');
     crearSesion($produccion, '2026-12-23T15:00:00Z', '2026-12-23T17:00:00Z', 'rechazada');
 
+    // Comentarios: cuentan los escritos en el mes, aunque la versión sea de noviembre.
+    foreach ([
+        [$diciembre, '2027-01-01T04:00:00Z'], // El 31 a las 23:00 en Guayaquil.
+        [$noviembre, '2026-12-03T15:00:00Z'],
+        [$diciembre, '2026-12-01T04:00:00Z'], // El 30 de noviembre a las 23:00.
+        [$noviembre, '2026-11-28T16:00:00Z'],
+    ] as [$version, $escrito]) {
+        Comment::factory()->create(['version_id' => $version->id, 'created_at' => CarbonImmutable::parse($escrito)]);
+    }
+
     expect(consultarKpis()['footer'])->toBe([
         'versions_verified' => 1,
         'responses' => 1,
         'sessions' => 3,
+        'comments' => 2,
         'generated_at' => '2026-12-14T15:42:00+00:00',
     ]);
 });
+
+it('no cuenta en el pie los comentarios de lo borrado', function (string $borrar) {
+    $cancion = cancionDeMetricas(produccionDeMetricas());
+    $version = verificadaDeMetricas($cancion, 1, '2026-12-02T15:00:00Z');
+    Comment::factory()->create(['version_id' => $version->id, 'created_at' => now()]);
+
+    match ($borrar) {
+        'versión' => $version->delete(),
+        'canción' => $cancion->delete(),
+        'producción' => $cancion->production->delete(),
+    };
+
+    expect(consultarKpis()['footer']['comments'])->toBe(0);
+})->with(['versión', 'canción', 'producción']);
 
 /*
 | F7 — Periodo inválido (los dos endpoints)

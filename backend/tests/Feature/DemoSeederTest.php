@@ -134,6 +134,22 @@ it('se salta las sesiones que chocan con las que ya había', function () {
         ->and(array_map(fn (StudioSession $sesion) => $sesion->fresh()?->getAttributes(), $propias))->toBe($antes);
 });
 
+/*
+| TS-108 — S7 (docs/specs/backend/TS-108.md §3.6 y §4)
+*/
+
+it('da datos a la sección de calidad a mitad de mes', function () {
+    $this->travelTo(CarbonImmutable::parse(AHORA_DE_METRICAS));
+    $this->seed(DemoSeeder::class);
+
+    $calidad = consultarCalidad();
+
+    expect(min($calidad['versions']))->toBeGreaterThan(0)
+        ->and(min($calidad['technical_check']))->toBeGreaterThan(0)
+        ->and(min(array_column($calidad['problems'], 'versions')))->toBeGreaterThan(0)
+        ->and(consultarKpis()['footer']['comments'])->toBeGreaterThan(0);
+});
+
 it('no duplica los datos ni toca los que ya había', function () {
     $previa = Production::factory()->create(['name' => 'Producción propia']);
 
