@@ -45,6 +45,8 @@ it('clasifica y protege todas las rutas de la API', function () {
         'GET api/v1/dashboard/deliveries' => ['auth:auth0-api', 'can:perform-producer-action'],
         'GET api/v1/dashboard/indicators/{indicator}' => ['auth:auth0-api', 'can:perform-producer-action'],
         'GET api/v1/dashboard/kpis' => ['auth:auth0-api', 'can:perform-producer-action'],
+        'GET api/v1/dashboard/sessions' => ['auth:auth0-api', 'can:perform-producer-action'],
+        'GET api/v1/dashboard/today' => ['auth:auth0-api', 'can:perform-producer-action'],
         'GET api/v1/health' => [],
         'GET api/v1/me' => ['auth:auth0-api'],
         'GET api/v1/notifications' => ['auth:auth0-api', 'can:viewAny,App\\Models\\Notification'],
