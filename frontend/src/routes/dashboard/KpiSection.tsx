@@ -75,7 +75,7 @@ function Summary({ data, texts }: { data: DashboardKpis; texts: PeriodTexts }) {
           <>
             {' '}
             <Link
-              to={`/producciones/${urgent.id}`}
+              to={`/producciones/${urgent.id}/editar`}
               className="font-semibold text-accent-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
               {`Ojo con «${urgent.name}»`}

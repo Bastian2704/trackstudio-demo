@@ -142,7 +142,10 @@ function ProductionRow({
         className="border-t border-border max-md:block max-md:rounded-lg max-md:border max-md:bg-muted max-md:p-3"
       >
         <td role="cell" data-label="Producción" className={CELL_CLASS}>
-          <Link to={`/producciones/${production.id}`} className="font-semibold hover:underline">
+          <Link
+            to={`/producciones/${production.id}/editar`}
+            className="font-semibold hover:underline"
+          >
             {production.name}
           </Link>
           <p className="text-xs text-muted-foreground">{production.artist.name}</p>
