@@ -9,13 +9,16 @@ import type { DashboardKpis } from '@/routes/dashboard/dashboardApi'
 import DashboardPage from '@/routes/dashboard/DashboardPage'
 import { problema, restaurarApi, type RespuestaSimulada } from '@/test/api'
 import { URL_ENTREGAS } from '@/test/entregas'
+import { hoy, muchos, sesionesHoy, SOLICITUD_HOY, URL_HOY, URL_SESIONES } from '@/test/hoy'
 import {
   conTexto,
   kpis,
   NOVIEMBRE,
   peticionesA,
+  periodoDe,
   PIE_MES,
   PIE_SEMANA,
+  retener,
   semana,
   simularDashboard,
   simularResizeObserver,
@@ -39,6 +42,9 @@ import {
  *
  * TS-106 — ts-dash2.07, spec frontend TS-106 §4 tests 14 y 15: dónde va
  * «Entregas» y que cada sección falla por su cuenta.
+ *
+ * TS-107 — ts-dash3.07, spec frontend TS-107 §4 tests 13 a 17: orden, periodo,
+ * caché y fallos de «Para hoy» y «Sesiones». El pie cuenta también las sesiones.
  */
 const URL_DASHBOARD = '/api/v1/dashboard'
 
@@ -751,7 +757,7 @@ describe('TS-105 · página', () => {
     expect(
       await screen.findByText(
         conTexto(
-          'Datos de este mes: 48 versiones verificadas y 30 respuestas de artistas. Actualizado a las 10:42.',
+          'Datos de este mes: 48 versiones verificadas, 30 respuestas de artistas y 20 sesiones. Actualizado a las 10:42.',
         ),
       ),
     ).toBeTruthy()
@@ -763,28 +769,28 @@ describe('TS-105 · página', () => {
       ruta: '/dashboard',
       datos: kpis(),
       texto:
-        'Datos de este mes: 48 versiones verificadas y 30 respuestas de artistas. Actualizado a las 10:42.',
+        'Datos de este mes: 48 versiones verificadas, 30 respuestas de artistas y 20 sesiones. Actualizado a las 10:42.',
     },
     {
       caso: 'singular',
       ruta: '/dashboard',
-      datos: kpis({ footer: { ...PIE_MES, versions_verified: 1, responses: 1 } }),
+      datos: kpis({ footer: { ...PIE_MES, versions_verified: 1, responses: 1, sessions: 1 } }),
       texto:
-        'Datos de este mes: 1 versión verificada y 1 respuesta de artista. Actualizado a las 10:42.',
+        'Datos de este mes: 1 versión verificada, 1 respuesta de artista y 1 sesión. Actualizado a las 10:42.',
     },
     {
       caso: 'cero',
       ruta: '/dashboard',
-      datos: kpis({ footer: { ...PIE_MES, versions_verified: 0, responses: 0 } }),
+      datos: kpis({ footer: { ...PIE_MES, versions_verified: 0, responses: 0, sessions: 0 } }),
       texto:
-        'Datos de este mes: 0 versiones verificadas y 0 respuestas de artistas. Actualizado a las 10:42.',
+        'Datos de este mes: 0 versiones verificadas, 0 respuestas de artistas y 0 sesiones. Actualizado a las 10:42.',
     },
     {
       caso: 'semana',
       ruta: '/dashboard?period=week',
       datos: semana(),
       texto:
-        'Datos de esta semana: 48 versiones verificadas y 30 respuestas de artistas. Actualizado a las 10:00.',
+        'Datos de esta semana: 48 versiones verificadas, 30 respuestas de artistas y 20 sesiones. Actualizado a las 10:00.',
     },
   ])('el pie cuenta los datos del periodo y la hora ($caso)', async ({ ruta, datos, texto }) => {
     renderDashboard(RESUMEN_OK, { ruta, kpis: conKpis(datos) })
@@ -832,6 +838,154 @@ describe('TS-106 · página', () => {
     ).toBeTruthy()
     expect(
       await within(await seccionEntregas()).findByRole('group', { name: 'Filtrar por plazo' }),
+    ).toBeTruthy()
+  })
+})
+
+describe('TS-107 · página', () => {
+  const FALLO = problema(500, 'INTERNAL_ERROR')
+
+  async function region(nombre: 'Entregas' | 'Para hoy' | 'Sesiones') {
+    return screen.findByRole('region', { name: nombre })
+  }
+
+  it('las secciones van en su orden', async () => {
+    renderDashboard(RESUMEN_OK)
+    await tarjeta('Artistas')
+
+    const orden = ['Indicadores', 'Entregas', 'Para hoy', 'Sesiones', 'Artistas']
+    const regiones = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label') ?? '')
+    expect(regiones.filter((nombre) => orden.includes(nombre))).toEqual(orden)
+  })
+
+  it('el periodo de la URL llega a las dos secciones', async () => {
+    const peticiones = renderDashboard(RESUMEN_OK, { ruta: '/dashboard?period=week' })
+
+    expect(
+      await screen.findByRole('heading', { name: '¿A quién se espera? · esta semana' }),
+    ).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { name: '¿Confirman que vienen? · esta semana' }),
+    ).toBeTruthy()
+    for (const url of [URL_HOY, URL_SESIONES]) {
+      expect(peticionesA(peticiones, url).map((p) => p.params)).toEqual([{ period: 'week' }])
+    }
+  })
+
+  it('cambiar el periodo no borra la lista', async () => {
+    const retenida = retener()
+    const pending = muchos(10)
+    renderDashboard(RESUMEN_OK, {
+      hoy: (peticion) =>
+        periodoDe(peticion) === 'week'
+          ? retenida.responder()
+          : { status: 200, data: { data: hoy({ pending }) } },
+    })
+    const user = userEvent.setup()
+    const seccion = await region('Para hoy')
+    await user.click(await within(seccion).findByRole('button', { name: 'Ver todos (10)' }))
+
+    await user.click(opcion('Esta semana'))
+
+    await waitFor(() => expect(seccion.getAttribute('aria-busy')).toBe('true'))
+    expect(within(seccion).getAllByRole('listitem')).toHaveLength(10)
+    // La cifra que se ve aún es la del mes, y la etiqueta lo dice.
+    expect(
+      within(seccion).getByRole('heading', { name: '¿A quién se espera? · este mes' }),
+    ).toBeTruthy()
+
+    retenida.soltar({ status: 200, data: { data: hoy({ pending }, 'week') } })
+
+    expect(
+      await within(seccion).findByRole('heading', { name: '¿A quién se espera? · esta semana' }),
+    ).toBeTruthy()
+    expect(within(seccion).getAllByRole('listitem')).toHaveLength(10)
+    expect(seccion.getAttribute('aria-busy')).toBeNull()
+  })
+
+  it('cambiar el periodo no borra la agenda', async () => {
+    const retenida = retener()
+    renderDashboard(RESUMEN_OK, {
+      sesiones: (peticion) =>
+        periodoDe(peticion) === 'week'
+          ? retenida.responder()
+          : { status: 200, data: { data: sesionesHoy() } },
+    })
+    const user = userEvent.setup()
+    const seccion = await region('Sesiones')
+    await within(seccion).findByRole('heading', { name: 'Hoy · lunes 14' })
+
+    await user.click(opcion('Esta semana'))
+
+    await waitFor(() => expect(seccion.getAttribute('aria-busy')).toBe('true'))
+    expect(within(seccion).getAllByRole('listitem')).toHaveLength(3)
+    expect(
+      within(seccion).getByRole('heading', { name: '¿Confirman que vienen? · este mes' }),
+    ).toBeTruthy()
+
+    retenida.soltar({ status: 200, data: { data: sesionesHoy({}, 'week') } })
+
+    expect(
+      await within(seccion).findByRole('heading', { name: '¿Confirman que vienen? · esta semana' }),
+    ).toBeTruthy()
+  })
+
+  it('al volver a la página se piden otra vez', async () => {
+    let resuelto = false
+    const peticiones = simularDashboard({
+      resumen: RESUMEN_OK,
+      hoy: () => ({
+        status: 200,
+        data: { data: hoy({ pending: resuelto ? [] : [SOLICITUD_HOY] }) },
+      }),
+    })
+    // La caché del proyecto: 30 s (lib/queryClient.ts).
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    })
+    const pagina = (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <DashboardPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const visita = render(pagina)
+    await screen.findByRole('heading', { name: 'Por hacer · 1' })
+    await screen.findByRole('heading', { name: 'Hoy · lunes 14' })
+    await screen.findByRole('group', { name: 'Filtrar por plazo' })
+
+    visita.unmount()
+    resuelto = true
+    render(pagina)
+
+    expect(await screen.findByRole('heading', { name: 'Por hacer · 0' })).toBeTruthy()
+    await waitFor(() => expect(peticionesA(peticiones, URL_SESIONES)).toHaveLength(2))
+    expect(peticionesA(peticiones, URL_HOY)).toHaveLength(2)
+    expect(peticionesA(peticiones, URL_ENTREGAS)).toHaveLength(1)
+  })
+
+  it('si falla «Para hoy», las demás siguen', async () => {
+    renderDashboard(RESUMEN_OK, { hoy: FALLO })
+
+    expect(
+      await within(await region('Para hoy')).findByText('No pudimos cargar tus pendientes.'),
+    ).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Hoy · lunes 14' })).toBeTruthy()
+    expect(
+      await within(await region('Entregas')).findByRole('group', { name: 'Filtrar por plazo' }),
+    ).toBeTruthy()
+  })
+
+  it('si falla «Sesiones», las demás siguen', async () => {
+    renderDashboard(RESUMEN_OK, { sesiones: FALLO })
+
+    expect(
+      await within(await region('Sesiones')).findByText('No pudimos cargar tus sesiones.'),
+    ).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Por hacer · 7' })).toBeTruthy()
+    expect(
+      await within(await region('Entregas')).findByRole('group', { name: 'Filtrar por plazo' }),
     ).toBeTruthy()
   })
 })
