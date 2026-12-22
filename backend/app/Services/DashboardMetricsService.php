@@ -11,21 +11,28 @@ use App\Metrics\DeliveryForecast;
 use App\Metrics\Indicator;
 use App\Metrics\IndicatorResult;
 use App\Metrics\Indicators;
+use App\Metrics\PendingTasks;
 use App\Metrics\Period;
 use App\Metrics\ResponseFact;
+use App\Metrics\SessionFactsReader;
+use App\Metrics\SessionStats;
 use App\Metrics\StudioFacts;
 use App\Metrics\StudioFactsReader;
 use App\Metrics\VerifiedVersionFact;
+use App\Metrics\WaitingTimes;
 use App\Metrics\WrittenSummary;
 use Carbon\CarbonImmutable;
 
 /**
- * KPIs del dashboard, el detalle de cada uno y las entregas. «Ahora» se toma una sola vez
- * por petición para que todos los cálculos vean el mismo día.
+ * KPIs del dashboard, el detalle de cada uno, las entregas, los pendientes de hoy y las
+ * sesiones. «Ahora» se toma una sola vez por petición para que todos los cálculos vean el mismo día.
  */
 final class DashboardMetricsService
 {
-    public function __construct(private StudioFactsReader $reader) {}
+    public function __construct(
+        private StudioFactsReader $reader,
+        private SessionFactsReader $sessions,
+    ) {}
 
     /** @return array<string, mixed> */
     public function kpis(PeriodType $type): array
@@ -63,6 +70,7 @@ final class DashboardMetricsService
                     $facts->responses,
                     fn (ResponseFact $response): bool => $period->contains($response->decidedAt),
                 )),
+                'sessions' => $this->sessions->countConfirmed($period),
                 'generated_at' => $now->toIso8601String(),
             ],
         ];
@@ -88,12 +96,49 @@ final class DashboardMetricsService
         $now = CarbonImmutable::now();
 
         return [
-            ...Deliveries::build($this->reader->read($now)->productions, $this->today($now)),
+            ...Deliveries::build($this->reader->read($now)->productions, $this->studioDate($now)),
             'rules' => [
                 'min_approvals' => DeliveryForecast::MIN_APPROVALS,
                 'min_days' => DeliveryForecast::MIN_DAYS,
                 'tight_days' => DeliveryForecast::TIGHT_DAYS,
             ],
+            'generated_at' => $now->toIso8601String(),
+        ];
+    }
+
+    /**
+     * El periodo solo cambia las esperas: los pendientes son el estado de hoy.
+     *
+     * @return array<string, mixed>
+     */
+    public function today(PeriodType $type): array
+    {
+        $now = CarbonImmutable::now();
+        $period = Period::containing($type, $now);
+        $facts = $this->reader->read($now);
+
+        return [
+            'period' => $period->toArray(),
+            'pending' => PendingTasks::build(
+                $facts,
+                $this->sessions->futureRequests($now),
+                $this->reader->expiredInvitations($now),
+                $now,
+            ),
+            'waiting' => WaitingTimes::compute($period, $facts),
+            'generated_at' => $now->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function sessions(PeriodType $type): array
+    {
+        $now = CarbonImmutable::now();
+        $period = Period::containing($type, $now);
+
+        return [
+            'period' => $period->toArray(),
+            ...SessionStats::build($this->sessions->forStats($period, $now), $period, $now),
             'generated_at' => $now->toIso8601String(),
         ];
     }
@@ -107,7 +152,7 @@ final class DashboardMetricsService
     private function urgent(StudioFacts $facts, CarbonImmutable $now): ?array
     {
         // La lista ya viene ordenada: primero las vencidas y después las que no llegan.
-        $first = Deliveries::build($facts->productions, $this->today($now))['productions'][0] ?? null;
+        $first = Deliveries::build($facts->productions, $this->studioDate($now))['productions'][0] ?? null;
         if ($first === null || ! in_array($first['state'], [DeliveryState::Overdue->value, DeliveryState::Late->value], true)) {
             return null;
         }
@@ -123,7 +168,7 @@ final class DashboardMetricsService
         ];
     }
 
-    private function today(CarbonImmutable $now): string
+    private function studioDate(CarbonImmutable $now): string
     {
         return $now->setTimezone(Period::TIMEZONE)->toDateString();
     }

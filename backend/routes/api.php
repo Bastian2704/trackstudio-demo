@@ -8,6 +8,8 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardDeliveriesController;
 use App\Http\Controllers\DashboardIndicatorController;
 use App\Http\Controllers\DashboardKpiController;
+use App\Http\Controllers\DashboardSessionsController;
+use App\Http\Controllers\DashboardTodayController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\MeController;
@@ -46,6 +48,18 @@ Route::get('/dashboard/kpis', DashboardKpiController::class)
     ]);
 
 Route::get('/dashboard/deliveries', DashboardDeliveriesController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::get('/dashboard/today', DashboardTodayController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::get('/dashboard/sessions', DashboardSessionsController::class)
     ->middleware([
         'auth:auth0-api',
         'can:perform-producer-action',
