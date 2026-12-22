@@ -158,12 +158,25 @@ class DemoSeeder extends Seeder
         SessionStatus $status = SessionStatus::Confirmada,
     ): void {
         $created = $this->now->min($startsAt->subDays(2))->utc();
+        // Eloquent guarda la hora sin convertirla de zona.
+        $start = $startsAt->utc();
+        $end = $startsAt->addHours($hours)->utc();
+
+        // La base no admite dos confirmadas a la vez: si la hora ya está ocupada, esta se omite.
+        $taken = $status === SessionStatus::Confirmada && StudioSession::query()
+            ->where('status', SessionStatus::Confirmada)
+            ->where('starts_at', '<', $end)
+            ->where('ends_at', '>', $start)
+            ->exists();
+
+        if ($taken) {
+            return;
+        }
 
         StudioSession::forceCreate([
             'production_id' => $production->id,
-            // Eloquent guarda la hora sin convertirla de zona.
-            'starts_at' => $startsAt->utc(),
-            'ends_at' => $startsAt->addHours($hours)->utc(),
+            'starts_at' => $start,
+            'ends_at' => $end,
             'status' => $status,
             'artist_attendance' => $attendance,
             'created_by' => $status === SessionStatus::Solicitada ? $production->artist->user_id : $this->producer->id,
