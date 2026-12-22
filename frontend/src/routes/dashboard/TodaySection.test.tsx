@@ -122,8 +122,8 @@ describe('TS-107 · TodaySection', () => {
     {
       caso: 'invitación',
       pendiente: INVITACION,
-      texto: 'Venció la invitación de Marco Ríos Hace 3 días Ir a Artistas',
-      destino: '/artistas',
+      texto: 'Venció la invitación de Marco Ríos Producción «Primera toma» · hace 3 días Abrir',
+      destino: '/producciones/prod-t/editar',
     },
   ])(
     'pinta cada pendiente con su texto, su acción y su destino ($caso)',
@@ -176,7 +176,7 @@ describe('TS-107 · TodaySection', () => {
     {
       caso: 'invitación vencida hoy',
       pendiente: { ...INVITACION, expired_at: '2026-12-14T14:00:00+00:00' },
-      texto: 'Venció la invitación de Marco Ríos Hoy Ir a Artistas',
+      texto: 'Venció la invitación de Marco Ríos Producción «Primera toma» · hoy Abrir',
     },
     {
       caso: 'solicitud para esta noche',

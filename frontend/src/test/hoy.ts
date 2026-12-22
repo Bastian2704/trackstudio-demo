@@ -98,6 +98,7 @@ export const SOLICITUD_JUEVES = {
 
 export const INVITACION = {
   type: 'invitation_expired',
+  production: { id: 'prod-t', name: 'Primera toma' },
   artist: { id: 'art-m', name: 'Marco Ríos' },
   expired_at: '2026-12-11T15:00:00+00:00',
 } satisfies PendingTask

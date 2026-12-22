@@ -37,7 +37,7 @@ it('muestra las mismas entregas cualquier día', function (string $ahora) {
         'Luz' => 'insufficient_data',
     ])
         ->and($entregas['counts'])->toBe(['overdue' => 1, 'two_days' => 2, 'this_week' => 1, 'later' => 2])
-        ->and(array_column($entregas['undated'], 'name'))->toBe(['Demo acústica'])
+        ->and(array_column($entregas['undated'], 'name'))->toBe(['Demo acústica', 'Primera toma'])
         ->and(VersionReview::query()->where('created_at', '>', now())->count())->toBe(0);
 })->with([
     'a mitad de mes' => [AHORA_DE_METRICAS],

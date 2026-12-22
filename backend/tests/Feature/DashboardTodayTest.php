@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\ArtistStatus;
 use App\Enums\UploadStatus;
 use App\Models\Artist;
+use App\Models\Production;
 use App\Models\Version;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,13 +28,22 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse(AHORA_DE_METRICAS));
 });
 
+/** Con acceso vigente a «Primera toma», que no da ningún otro pendiente. */
 function artistaConInvitacionQueVence(string $nombre, ?string $vence, ArtistStatus $estado = ArtistStatus::Invitado): Artist
 {
-    return Artist::factory()->create([
+    $artista = Artist::factory()->create([
         'name' => $nombre,
         'status' => $estado,
         'invitation_expires_at' => $vence === null ? null : CarbonImmutable::parse($vence),
     ]);
+    crearAcceso(produccionDeInvitado($artista, 'Primera toma'));
+
+    return $artista;
+}
+
+function produccionDeInvitado(Artist $artista, string $nombre): Production
+{
+    return Production::factory()->create(['artist_id' => $artista->id, 'name' => $nombre, 'due_date' => null]);
 }
 
 /** @return list<string> */
@@ -103,6 +113,7 @@ it('da la forma exacta con un pendiente de cada tipo', function () {
             ],
             [
                 'type' => 'invitation_expired',
+                'production' => ['id' => $marco->productions()->sole()->id, 'name' => 'Primera toma'],
                 'artist' => $persona($marco),
                 'expired_at' => '2026-12-11T15:00:00+00:00',
             ],
@@ -151,12 +162,15 @@ it('quita el pendiente al resolverse', function (string $caso, string $tipo) {
 
             return fn () => DB::table('studio_sessions')->where('id', $id)->update($cambios);
         })(),
-        'se renueva', 'se acepta' => (function () use ($caso): Closure {
+        'se renueva', 'se acepta', 'se revoca', 'se borra su producción' => (function () use ($caso): Closure {
             $artista = artistaConInvitacionQueVence('Marco Ríos', '2026-12-11T15:00:00Z');
 
-            return fn () => $artista->update($caso === 'se renueva'
-                ? ['invitation_expires_at' => now()->addDays(7)]
-                : ['status' => ArtistStatus::Activo]);
+            return fn () => match ($caso) {
+                'se renueva' => $artista->update(['invitation_expires_at' => now()->addDays(7)]),
+                'se acepta' => $artista->update(['status' => ArtistStatus::Activo]),
+                'se revoca' => $artista->accesses()->update(['revoked_at' => now()]),
+                'se borra su producción' => $artista->productions()->sole()->delete(),
+            };
         })(),
     };
 
@@ -173,6 +187,8 @@ it('quita el pendiente al resolverse', function (string $caso, string $tipo) {
     'solicitud rechazada' => ['se rechaza', 'session_request'],
     'invitación renovada' => ['se renueva', 'invitation_expired'],
     'invitación aceptada' => ['se acepta', 'invitation_expired'],
+    'invitación con el acceso revocado' => ['se revoca', 'invitation_expired'],
+    'invitación a una producción borrada' => ['se borra su producción', 'invitation_expired'],
 ]);
 
 /*
@@ -309,6 +325,31 @@ it('avisa solo de las invitaciones vencidas', function (?string $vence, string $
     'activo' => ['2026-12-11T15:00:00Z', 'activo', false],
     'inactivo' => ['2026-12-11T15:00:00Z', 'inactivo', false],
 ]);
+
+it('enlaza la invitación con la producción de su acceso vigente más reciente', function () {
+    $artista = Artist::factory()->create([
+        'status' => ArtistStatus::Invitado,
+        'invitation_expires_at' => CarbonImmutable::parse('2026-12-11T15:00:00Z'),
+    ]);
+    $dar = function (string $nombre, string $cuando, ?string $revocado = null) use ($artista): Production {
+        $produccion = produccionDeInvitado($artista, $nombre);
+        crearAcceso($produccion, ['granted_at' => $cuando, 'revoked_at' => $revocado]);
+
+        return $produccion;
+    };
+    $reciente = $dar('Reciente', '2026-12-04T15:00:00Z');
+    $dar('Antigua', '2026-12-01T15:00:00Z');
+    $dar('Revocada', '2026-12-05T15:00:00Z', '2026-12-06T15:00:00Z');
+    $dar('Borrada', '2026-12-07T15:00:00Z')->delete();
+
+    $producciones = fn (): array => array_column(array_column(consultarParaHoy()['pending'], 'production'), 'name');
+
+    expect($producciones())->toBe(['Reciente']);
+
+    $reciente->delete();
+
+    expect($producciones())->toBe(['Antigua']);
+});
 
 it('avisa solo de las solicitudes que no han empezado', function (string $inicio, string $estado, bool $avisa) {
     crearSesion(produccionDeMetricas(), $inicio, '2026-12-18T15:00:00Z', $estado);

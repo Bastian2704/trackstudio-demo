@@ -82,7 +82,13 @@ function solicitudHecha(string $id, string $inicio): SessionFact
 
 function invitacionVencida(string $id, string $vencio): ExpiredInvitationFact
 {
-    return new ExpiredInvitationFact(artistId: $id, artistName: 'Marco Ríos', expiredAt: CarbonImmutable::parse($vencio));
+    return new ExpiredInvitationFact(
+        artistId: $id,
+        artistName: 'Marco Ríos',
+        productionId: 'prod-toma',
+        productionName: 'Primera toma',
+        expiredAt: CarbonImmutable::parse($vencio),
+    );
 }
 
 /**
@@ -105,7 +111,9 @@ function pendientesDe(array $producciones = [], array $canciones = [], array $so
 /** El id de lo que hay que atender: la canción, la sesión, la producción o el artista. */
 function idDelPendiente(array $pendiente): string
 {
-    return $pendiente['song']['id'] ?? $pendiente['session']['id'] ?? $pendiente['production']['id'] ?? $pendiente['artist']['id'];
+    return $pendiente['type'] === 'invitation_expired'
+        ? $pendiente['artist']['id']
+        : $pendiente['song']['id'] ?? $pendiente['session']['id'] ?? $pendiente['production']['id'];
 }
 
 /*
@@ -247,6 +255,7 @@ it('da los campos de cada tipo', function (): void {
         ],
         [
             'type' => 'invitation_expired',
+            'production' => ['id' => 'prod-toma', 'name' => 'Primera toma'],
             'artist' => ['id' => 'artist-a', 'name' => 'Marco Ríos'],
             'expired_at' => '2026-12-11T15:00:00+00:00',
         ],

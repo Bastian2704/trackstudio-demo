@@ -965,6 +965,41 @@ describe('TS-107 · página', () => {
     expect(peticionesA(peticiones, URL_ENTREGAS)).toHaveLength(1)
   })
 
+  it.each([
+    { nombre: 'Para hoy', url: URL_HOY, titulo: 'Por hacer · 7' },
+    { nombre: 'Sesiones', url: URL_SESIONES, titulo: 'Hoy · lunes 14' },
+  ] as const)(
+    'si falla la actualización, los datos siguen ($nombre)',
+    async ({ nombre, url, titulo }) => {
+      let falla = false
+      const peticiones = simularDashboard({
+        resumen: RESUMEN_OK,
+        hoy: () => (falla ? FALLO : { status: 200, data: { data: hoy() } }),
+        sesiones: () => (falla ? FALLO : { status: 200, data: { data: sesionesHoy() } }),
+      })
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const pagina = (
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/dashboard']}>
+            <DashboardPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      )
+      const visita = render(pagina)
+      await screen.findByRole('heading', { name: titulo })
+
+      visita.unmount()
+      falla = true
+      render(pagina)
+      await waitFor(() => expect(peticionesA(peticiones, url)).toHaveLength(2))
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+
+      const seccion = await region(nombre)
+      expect(within(seccion).queryByText(/No pudimos cargar/)).toBeNull()
+      expect(within(seccion).getByRole('heading', { name: titulo })).toBeTruthy()
+    },
+  )
+
   it('si falla «Para hoy», las demás siguen', async () => {
     renderDashboard(RESUMEN_OK, { hoy: FALLO })
 

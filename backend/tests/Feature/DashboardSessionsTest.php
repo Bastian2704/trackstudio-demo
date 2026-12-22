@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Models\Artist;
+use App\Models\Production;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -163,6 +165,8 @@ it('no crece en consultas ni lee las series', function (string $ruta) {
         $produccion = produccionConAvance("Producción {$dia}", '2026-12-12', 3, 1, '2026-12-01T15:00:00Z');
         crearSesion($produccion, "2026-12-{$dia}T15:00:00Z", "2026-12-{$dia}T17:00:00Z");
         crearSesion($produccion, "2026-12-{$dia}T20:00:00Z", "2026-12-{$dia}T22:00:00Z", 'solicitada');
+        $invitado = Artist::factory()->create(['invitation_expires_at' => now()->subDay()]);
+        crearAcceso(Production::factory()->create(['artist_id' => $invitado->id, 'due_date' => null]));
     };
 
     $llenar(15);
