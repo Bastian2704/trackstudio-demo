@@ -95,7 +95,7 @@ export const PRODUCCIONES: Delivery[] = [
     songs_total: 2,
     songs_approved: 1,
     songs_pending: 1,
-    forecast: { days_elapsed: 12, ...SIN_PROYECCION },
+    forecast: { days_elapsed: 5, ...SIN_PROYECCION },
   }),
 ]
 

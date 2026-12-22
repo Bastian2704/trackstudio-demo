@@ -126,6 +126,11 @@ describe('TS-106 · DeliveryDialog', () => {
       cambios: { state: 'insufficient_data', songs_total: 1, songs_approved: 0, songs_pending: 1 },
       regla: 'Con una sola canción no hay ritmo que medir.',
     },
+    {
+      caso: 'dos canciones',
+      cambios: { state: 'insufficient_data', songs_total: 2, songs_approved: 0, songs_pending: 2 },
+      regla: 'Hace falta al menos 1 canción aprobada y 10 días desde la primera versión.',
+    },
   ])('explica cada estado con las reglas del servidor ($caso)', async ({ cambios, regla }) => {
     renderEntregas({
       productions: [entrega(cambios)],
