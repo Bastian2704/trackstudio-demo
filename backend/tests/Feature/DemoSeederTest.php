@@ -32,8 +32,8 @@ it('muestra las mismas entregas cualquier día', function (string $ahora) {
         'Neón' => 'late',
         'Marea alta' => 'tight',
         'Ecos del Puerto' => 'on_time',
+        'Cartas al mar' => 'on_time',
         'Luz' => 'insufficient_data',
-        'Cartas al mar' => 'insufficient_data',
     ])
         ->and($entregas['counts'])->toBe(['overdue' => 1, 'two_days' => 2, 'this_week' => 1, 'later' => 2])
         ->and(array_column($entregas['undated'], 'name'))->toBe(['Demo acústica'])

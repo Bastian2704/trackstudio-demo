@@ -239,6 +239,20 @@ it('nombra la que no llega de fecha más próxima si no hay vencidas', function 
     ]);
 });
 
+it('nombra una producción de 2 canciones que no llega', function () {
+    $urgente = produccionConAvance('Cartas al mar', '2026-12-16', 2, 1, '2026-11-23T15:00:00Z');
+
+    expect(consultarKpis()['summary']['urgent'])->toBe([
+        'id' => $urgente->id,
+        'name' => 'Cartas al mar',
+        'due_date' => '2026-12-16',
+        'songs_total' => 2,
+        'songs_pending' => 1,
+        'state' => 'late',
+        'estimated_finish' => '2027-01-04',
+    ]);
+});
+
 it('no nombra a ninguna si llega o no se sabe', function (string $vence, int $total, int $aprobadas) {
     // De una en una: juntas, la primera de la lista taparía a las demás.
     produccionConAvance('Raíces', $vence, $total, $aprobadas, '2026-11-02T15:00:00Z');

@@ -76,7 +76,26 @@ it('no proyecta sin datos suficientes', function (
     'sin versiones' => ['2027-01-15', 5, 0, null, 'insufficient_data', null],
     'sin canciones' => ['2027-01-15', 0, 0, null, 'insufficient_data', null],
     'primera versión hoy' => ['2027-01-15', 5, 2, '2026-12-14', 'insufficient_data', 0],
+    '1 de 3' => ['2027-01-15', 3, 1, '2026-11-02', 'insufficient_data', 42],
+    'sencillo' => ['2027-01-15', 1, 0, '2026-11-02', 'insufficient_data', 42],
+    '2 canciones, ninguna aprobada' => ['2027-01-15', 2, 0, '2026-11-02', 'insufficient_data', 42],
+    '2 canciones y 6 días' => ['2027-01-15', 2, 1, '2026-12-08', 'insufficient_data', 6],
     'vencida sin datos' => ['2026-12-10', 5, 1, '2026-11-02', 'overdue', 42],
+]);
+
+// La segunda aprobación termina la producción: con 2 canciones solo se puede medir con la primera.
+it('con 2 canciones le basta 1 aprobada', function (
+    string $primera, string $vence, string $estado, float $ritmo, string $fin, int $margen,
+): void {
+    $proyeccion = DeliveryForecast::compute($vence, HOY_DE_PROYECCION, 2, 1, $primera);
+
+    expect($proyeccion->state->value)->toBe($estado)
+        ->and($proyeccion->pacePerWeek)->toBe($ritmo)
+        ->and($proyeccion->estimatedFinish)->toBe($fin)
+        ->and($proyeccion->daysFromDue)->toBe($margen);
+})->with([
+    'no llega' => ['2026-11-04', '2027-01-03', 'late', 0.2, '2027-01-23', 20],
+    'justo 7 días' => ['2026-12-07', '2027-01-15', 'on_time', 1.0, '2026-12-21', -25],
 ]);
 
 it('proyecta con 2 aprobadas y 7 días', function (): void {
