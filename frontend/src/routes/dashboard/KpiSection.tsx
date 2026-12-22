@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
-import ErrorAlert from '@/components/ErrorAlert'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { PANEL_CLASS } from '../artists/artistStyles'
 import { kpisQuery, type DashboardKpis, type PeriodType } from './dashboardApi'
 import KpiCard from './KpiCard'
 import { firstSentence, periodTexts, urgentTail, type PeriodTexts } from './kpiTexts'
+import SectionError from './SectionError'
 
 // Carga y falla por su cuenta: un error aquí no esconde el resto del dashboard.
 export default function KpiSection({ period }: { period: PeriodType }) {
@@ -18,15 +17,10 @@ export default function KpiSection({ period }: { period: PeriodType }) {
     body = <Skeleton />
   } else if (query.isError) {
     body = (
-      <div className="space-y-3">
-        <ErrorAlert>
-          <p>No pudimos cargar tus indicadores.</p>
-          <p>El resto del dashboard sigue funcionando. Vuelve a intentarlo en un momento.</p>
-        </ErrorAlert>
-        <Button type="button" variant="outline" onClick={() => void query.refetch()}>
-          Reintentar
-        </Button>
-      </div>
+      <SectionError
+        message="No pudimos cargar tus indicadores."
+        onRetry={() => void query.refetch()}
+      />
     )
   } else {
     const texts = periodTexts(query.data)
