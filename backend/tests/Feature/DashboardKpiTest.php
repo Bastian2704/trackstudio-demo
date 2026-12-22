@@ -57,6 +57,7 @@ it('da la forma exacta de los KPIs para el mes y la semana', function (?string $
         ->and($kpis['footer'])->toBe([
             'versions_verified' => 0,
             'responses' => 0,
+            'sessions' => 0,
             'generated_at' => '2026-12-14T15:42:00+00:00',
         ]);
 })->with([
@@ -294,9 +295,19 @@ it('cuenta en el pie lo que entró en el periodo', function () {
     decidirVersion($borrada, 'aprobada', null, CarbonImmutable::parse('2026-12-04T15:00:00Z'));
     $borrada->delete();
 
+    // Sesiones: cuentan las confirmadas del mes, pasadas y futuras.
+    $produccion = $cancion->production;
+    crearSesion($produccion, '2026-12-02T15:00:00Z', '2026-12-02T17:00:00Z');
+    crearSesion($produccion, '2026-12-20T15:00:00Z', '2026-12-20T17:00:00Z');
+    crearSesion($produccion, '2026-12-01T04:00:00Z', '2026-12-01T06:00:00Z');
+    crearSesion($produccion, '2026-12-21T15:00:00Z', '2026-12-21T17:00:00Z', 'solicitada');
+    crearSesion($produccion, '2026-12-22T15:00:00Z', '2026-12-22T17:00:00Z', 'cancelada');
+    crearSesion($produccion, '2026-12-23T15:00:00Z', '2026-12-23T17:00:00Z', 'rechazada');
+
     expect(consultarKpis()['footer'])->toBe([
         'versions_verified' => 1,
         'responses' => 1,
+        'sessions' => 2,
         'generated_at' => '2026-12-14T15:42:00+00:00',
     ]);
 });
