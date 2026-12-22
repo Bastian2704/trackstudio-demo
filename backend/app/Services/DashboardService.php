@@ -9,6 +9,7 @@ use App\Enums\ProductionFormat;
 use App\Enums\ReviewDecision;
 use App\Enums\SongStatus;
 use App\Enums\UploadStatus;
+use App\Metrics\LatestVersionFact;
 use App\Metrics\Period;
 use App\Metrics\ProductionFact;
 use App\Models\Artist;
@@ -31,7 +32,7 @@ final class DashboardService
     private const RECENT_VERSIONS_LIMIT = 5;
 
     /** Horas sin decisión del artista tras las que una revisión está vencida */
-    public const REVIEW_OVERDUE_AFTER_HOURS = 72;
+    public const REVIEW_OVERDUE_AFTER_HOURS = LatestVersionFact::REVIEW_OVERDUE_AFTER_HOURS;
 
     /** Zona en la que se calcula «hoy» para la fecha de entrega. */
     private const STUDIO_TIMEZONE = Period::TIMEZONE;
@@ -107,7 +108,6 @@ final class DashboardService
     {
         $now = CarbonImmutable::now();
         $today = $now->setTimezone(self::STUDIO_TIMEZONE)->toDateString();
-        $overdueBefore = $now->subHours(self::REVIEW_OVERDUE_AFTER_HOURS);
 
         $productions = Production::query()
             ->with([
@@ -152,7 +152,8 @@ final class DashboardService
                         ->count(),
                     'is_approved' => $latest?->review?->decision === ReviewDecision::Aprobada,
                     'waiting_since' => $waitingSince?->toIso8601String(),
-                    'is_review_overdue' => $waitingSince !== null && $waitingSince->lt($overdueBefore),
+                    'is_review_overdue' => $waitingSince !== null
+                        && (new LatestVersionFact($latest->version_number, $waitingSince->toImmutable()))->isReviewOverdue($now),
                 ];
             }
 

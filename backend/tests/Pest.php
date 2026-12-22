@@ -1339,3 +1339,36 @@ function consultarEntregas(): array
 
     return test()->getJson('/api/v1/dashboard/deliveries')->assertOk()->json('data');
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-107 (docs/specs/backend/TS-107.md §4)
+|--------------------------------------------------------------------------
+|
+| Los usan DashboardTodayTest, DashboardSessionsTest y DemoSeederTest.
+|
+*/
+
+/**
+ * Pide «Para hoy» como productor y devuelve `data`.
+ *
+ * @return array<string, mixed>
+ */
+function consultarParaHoy(string $periodo = 'month'): array
+{
+    impersonarToken(claimsDeToken('productor'));
+
+    return test()->getJson("/api/v1/dashboard/today?period={$periodo}")->assertOk()->json('data');
+}
+
+/**
+ * Pide «Sesiones» como productor y devuelve `data`.
+ *
+ * @return array<string, mixed>
+ */
+function consultarSesionesDelDashboard(string $periodo = 'month'): array
+{
+    impersonarToken(claimsDeToken('productor'));
+
+    return test()->getJson("/api/v1/dashboard/sessions?period={$periodo}")->assertOk()->json('data');
+}

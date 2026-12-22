@@ -4,6 +4,7 @@ import type {
   IndicatorDetail,
   IndicatorId,
   KpiIndicator,
+  PeriodType,
   UrgentProduction,
 } from './dashboardApi'
 
@@ -44,6 +45,7 @@ const day = (ymd: string) => Number(ymd.slice(8, 10))
 const monthName = (ymd: string) => MONTH.format(utc(ymd))
 const shortDate = (ymd: string) => DAY_SHORT_MONTH.format(utc(ymd))
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+export const longWeekday = (ymd: string) => WEEKDAY.format(utc(ymd))
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export const daysBetween = (from: string, to: string) =>
@@ -90,22 +92,26 @@ function periodRange({ period, footer }: Pick<DashboardKpis, 'period' | 'footer'
     return day(end) === 1 ? `${month}, día 1` : `${month}, del 1 al ${day(end)}`
   }
   if (end === period.start) {
-    return `del ${WEEKDAY.format(utc(period.start))} ${shortDate(period.start)}`
+    return `del ${longWeekday(period.start)} ${shortDate(period.start)}`
   }
   const sameMonth = period.start.slice(0, 7) === end.slice(0, 7)
   return `del ${sameMonth ? day(period.start) : shortDate(period.start)} al ${shortDate(end)}`
 }
+
+export const periodName = (type: PeriodType) => (type === 'week' ? 'esta semana' : 'este mes')
 
 export function periodTexts(
   data: Pick<DashboardKpis, 'period' | 'previous_period' | 'footer'>,
 ): PeriodTexts {
   const range = periodRange(data)
   const generatedAt = data.footer.generated_at
+  const thisPeriod = periodName(data.period.type)
+  const ThisPeriod = capitalize(thisPeriod)
 
   if (data.period.type === 'week') {
     return {
-      thisPeriod: 'esta semana',
-      ThisPeriod: 'Esta semana',
+      thisPeriod,
+      ThisPeriod,
       previousIn: 'la semana anterior',
       previousName: 'la semana anterior',
       versus: 'vs. semana anterior',
@@ -120,8 +126,8 @@ export function periodTexts(
 
   const previous = monthName(data.previous_period.start)
   return {
-    thisPeriod: 'este mes',
-    ThisPeriod: 'Este mes',
+    thisPeriod,
+    ThisPeriod,
     previousIn: `en ${previous}`,
     previousName: previous,
     versus: `vs. ${previous}`,
@@ -216,6 +222,14 @@ export function firstSentence(data: DashboardKpis, t: PeriodTexts): string {
     : `${still} Cuando subas versiones y tus artistas respondan, aquí verás cómo vas.`
 }
 
+export function missingSongs({
+  songs_total,
+  songs_pending,
+}: Pick<UrgentProduction, 'songs_total' | 'songs_pending'>): string {
+  if (songs_total === 0) return 'aún no tiene canciones'
+  return songs_pending === 1 ? 'le falta 1 canción' : `le faltan ${songs_pending} canciones`
+}
+
 // Lo que sigue al enlace «Ojo con …».
 export function urgentTail(urgent: UrgentProduction, generatedAt: string): string {
   const today = ecuadorDay(generatedAt)
@@ -224,18 +238,15 @@ export function urgentTail(urgent: UrgentProduction, generatedAt: string): strin
     const finish = dateText(urgent.estimated_finish, today, 'long')
     return `: vence el ${date} y, a este ritmo, terminarás el ${finish}.`
   }
-  let rest
-  if (urgent.songs_total === 0) rest = 'aún no tiene canciones'
-  else if (urgent.songs_pending === 1) rest = 'le falta 1 canción'
-  else rest = `le faltan ${urgent.songs_pending} canciones`
-  return `: venció el ${date} y ${rest}.`
+  return `: venció el ${date} y ${missingSongs(urgent)}.`
 }
 
 export function footerText(data: DashboardKpis, t: PeriodTexts): string {
-  const { versions_verified, responses, generated_at } = data.footer
+  const { versions_verified, responses, sessions, generated_at } = data.footer
   const versions = plural(versions_verified, 'versión verificada', 'versiones verificadas')
   const answers = plural(responses, 'respuesta de artista', 'respuestas de artistas')
-  return `Datos de ${t.thisPeriod}: ${versions} y ${answers}. Actualizado a las ${ecuadorTime(generated_at)}.`
+  const booked = plural(sessions, 'sesión', 'sesiones')
+  return `Datos de ${t.thisPeriod}: ${versions}, ${answers} y ${booked}. Actualizado a las ${ecuadorTime(generated_at)}.`
 }
 
 // Los KPIs no cambian si una canción se reabre, aunque «Ojo con…» y «Proceso»

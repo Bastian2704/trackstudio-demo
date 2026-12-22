@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ArtistStatus;
+use Carbon\CarbonImmutable;
 use Database\Factories\ArtistFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * @property ArtistStatus $status
+ * @property ?CarbonImmutable $invitation_expires_at
  */
 #[Fillable([
     'name',

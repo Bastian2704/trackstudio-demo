@@ -10,6 +10,7 @@ import type {
 } from '@/routes/dashboard/dashboardApi'
 import { problema, simularApi, type PeticionRegistrada, type RespuestaSimulada } from '@/test/api'
 import { entregas, URL_ENTREGAS } from '@/test/entregas'
+import { hoy, sesionesHoy, URL_HOY, URL_SESIONES } from '@/test/hoy'
 
 /*
  * TS-105 — dobles del dashboard nuevo (spec frontend TS-105 §4).
@@ -48,6 +49,7 @@ export const SEMANA_7: PeriodRange = { type: 'week', start: '2026-12-07', end: '
 export const PIE_MES = {
   versions_verified: 48,
   responses: 30,
+  sessions: 20,
   generated_at: '2026-12-14T15:42:00+00:00',
 }
 export const PIE_SEMANA = { ...PIE_MES, generated_at: '2026-12-16T15:00:00+00:00' }
@@ -301,6 +303,10 @@ export interface OpcionesDashboard {
   detalle?: Responder
   /** GET /api/v1/dashboard/deliveries (TS-106). Por defecto, `entregas()`. */
   entregas?: Responder
+  /** GET /api/v1/dashboard/today (TS-107). Por defecto, `hoy()` del periodo pedido. */
+  hoy?: Responder
+  /** GET /api/v1/dashboard/sessions (TS-107). Por defecto, `sesionesHoy()` del periodo pedido. */
+  sesiones?: Responder
 }
 
 export function periodoDe(peticion: PeticionRegistrada): PeriodType {
@@ -326,6 +332,14 @@ export function simularDashboard(opciones: OpcionesDashboard = {}): PeticionRegi
     }
     if (peticion.url === URL_ENTREGAS) {
       return responder(opciones.entregas ?? { status: 200, data: { data: entregas() } }, peticion)
+    }
+    if (peticion.url === URL_HOY) {
+      const datos = hoy({}, periodoDe(peticion))
+      return responder(opciones.hoy ?? { status: 200, data: { data: datos } }, peticion)
+    }
+    if (peticion.url === URL_SESIONES) {
+      const datos = sesionesHoy({}, periodoDe(peticion))
+      return responder(opciones.sesiones ?? { status: 200, data: { data: datos } }, peticion)
     }
     if (peticion.url === '/api/v1/dashboard' && opciones.resumen) {
       return responder(opciones.resumen, peticion)

@@ -6,7 +6,7 @@ namespace App\Metrics;
 
 use Carbon\CarbonImmutable;
 
-/** Una canción vigente: cuándo se aprobó por primera vez y cuántos cambios se pidieron antes. */
+/** Una canción vigente: cuándo se aprobó por primera vez, cuántos cambios se pidieron antes y en qué está su última versión. */
 final readonly class SongFact
 {
     public function __construct(
@@ -18,5 +18,6 @@ final readonly class SongFact
         public string $artistName,
         public ?CarbonImmutable $firstApprovedAt,
         public int $changesBeforeApproval,
+        public ?LatestVersionFact $latest = null,
     ) {}
 }

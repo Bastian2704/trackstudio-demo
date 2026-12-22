@@ -15,6 +15,8 @@ import KpiSection from './KpiSection'
 import { footerText, periodTexts } from './kpiTexts'
 import PeriodSelector from './PeriodSelector'
 import ProcessSection from './ProcessSection'
+import SessionsSection from './SessionsSection'
+import TodaySection from './TodaySection'
 
 const NUMBER = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 })
 const MB = 1024 ** 2
@@ -157,6 +159,8 @@ export default function DashboardPage() {
 
       <KpiSection period={period} />
       <DeliveriesSection />
+      <TodaySection period={period} />
+      <SessionsSection period={period} />
 
       {body}
 

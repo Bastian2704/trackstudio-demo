@@ -1,7 +1,8 @@
-import { queryOptions } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 
 import type { Artist } from '../artists/artistSchema'
 import type { PRODUCTION_FORMATS } from '../productions/productionSchema'
+import type { SessionAttendance } from '../sessions/sessionApi'
 import type { SongStatus } from '../songs/songSchema'
 
 import { api } from '@/lib/api'
@@ -96,7 +97,12 @@ export interface DashboardKpis {
     worsened: { id: IndicatorId; variation: number } | null
     urgent: UrgentProduction | null
   }
-  footer: { versions_verified: number; responses: number; generated_at: string }
+  footer: {
+    versions_verified: number
+    responses: number
+    sessions: number
+    generated_at: string
+  }
 }
 
 // Vencida o, si no hay ninguna, la primera que no llega: esa siempre trae fin estimado.
@@ -197,6 +203,69 @@ export async function fetchDashboardDeliveries(): Promise<DashboardDeliveries> {
   return res.data.data
 }
 
+interface PendingBase {
+  production: Named
+  artist: Named
+}
+
+interface PendingSong extends PendingBase {
+  song: Named
+  version_number: number
+}
+
+export type PendingTask =
+  | (PendingBase & {
+      type: 'delivery'
+      due_date: string
+      songs_total: number
+      songs_pending: number
+    } & (
+        | { state: 'overdue'; estimated_finish: string | null }
+        | { state: 'late'; estimated_finish: string }
+      ))
+  | (PendingSong & { type: 'review_overdue'; waiting_since: string })
+  | (PendingSong & { type: 'changes_requested'; decided_at: string })
+  | (PendingBase & {
+      type: 'session_request'
+      session: { id: string; starts_at: string; ends_at: string }
+    })
+  | (PendingBase & { type: 'invitation_expired'; expired_at: string })
+
+export interface WaitingSide {
+  hours: number | null
+  inputs: number
+  // Parte de la espera total, en %. Es null si no hay con qué comparar.
+  share: number | null
+}
+
+export interface DashboardToday {
+  period: PeriodRange
+  pending: PendingTask[]
+  waiting: { artist: WaitingSide; producer: WaitingSide }
+  generated_at: string
+}
+
+export interface TodaySession {
+  id: string
+  production: Named
+  artist: Named
+  starts_at: string
+  ends_at: string
+  status: 'confirmada' | 'solicitada'
+  artist_attendance: SessionAttendance
+}
+
+export interface DashboardSessions {
+  period: PeriodRange
+  today: TodaySession[]
+  this_week: number
+  pending_requests: number
+  weekly_average: number
+  studio_hours: number
+  attendance: Record<SessionAttendance, number>
+  generated_at: string
+}
+
 // El periodo va siempre explícito: la petición dice lo que pinta la pantalla.
 export async function fetchDashboardKpis(period: PeriodType): Promise<DashboardKpis> {
   const res = await api.get<{ data: DashboardKpis }>('/api/v1/dashboard/kpis', {
@@ -220,5 +289,39 @@ export function kpisQuery(period: PeriodType) {
   return queryOptions({
     queryKey: ['dashboard', 'kpis', period],
     queryFn: () => fetchDashboardKpis(period),
+  })
+}
+
+export async function fetchDashboardToday(period: PeriodType): Promise<DashboardToday> {
+  const res = await api.get<{ data: DashboardToday }>('/api/v1/dashboard/today', {
+    params: { period },
+  })
+  return res.data.data
+}
+
+export async function fetchDashboardSessions(period: PeriodType): Promise<DashboardSessions> {
+  const res = await api.get<{ data: DashboardSessions }>('/api/v1/dashboard/sessions', {
+    params: { period },
+  })
+  return res.data.data
+}
+
+// Lo pendiente se resuelve en otras pantallas: al volver se pide de nuevo, sin esperar a la caché.
+// Al cambiar de periodo se conserva lo anterior a la vista hasta que llega la respuesta.
+const ALWAYS_FRESH = { staleTime: 0, placeholderData: keepPreviousData }
+
+export function todayQuery(period: PeriodType) {
+  return queryOptions({
+    queryKey: ['dashboard', 'today', period],
+    queryFn: () => fetchDashboardToday(period),
+    ...ALWAYS_FRESH,
+  })
+}
+
+export function sessionsQuery(period: PeriodType) {
+  return queryOptions({
+    queryKey: ['dashboard', 'sessions', period],
+    queryFn: () => fetchDashboardSessions(period),
+    ...ALWAYS_FRESH,
   })
 }

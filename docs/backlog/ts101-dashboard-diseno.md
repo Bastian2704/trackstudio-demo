@@ -134,7 +134,7 @@ Notación: **periodo** = el mes o la semana elegidos, en `America/Guayaquil`; **
 2. Versión esperando al artista desde hace más de `REVIEW_OVERDUE_AFTER_HOURS` (72 h, la misma constante de `TS-95`) → «Abrir» (la canción).
 3. Última versión de una canción con `cambios_pedidos` → «Subir» (la canción).
 4. Solicitud de sesión `solicitada` con inicio futuro → «Responder» (la sesión).
-5. Artista `invitado` con `invitation_expires_at` pasado → «Artistas».
+5. Artista `invitado` con `invitation_expires_at` pasado y un acceso vigente → «Abrir» (la producción de ese acceso, desde donde se renueva).
 
 Dentro de cada tipo, del más antiguo al más nuevo. Como mucho 8 visibles y «Ver todos (N)».
 

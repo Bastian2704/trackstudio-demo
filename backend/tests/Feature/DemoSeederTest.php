@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Artist;
 use App\Models\Production;
 use App\Models\Song;
+use App\Models\StudioSession;
 use App\Models\VersionReview;
 use Carbon\CarbonImmutable;
 use Database\Seeders\DemoSeeder;
@@ -36,7 +37,7 @@ it('muestra las mismas entregas cualquier día', function (string $ahora) {
         'Luz' => 'insufficient_data',
     ])
         ->and($entregas['counts'])->toBe(['overdue' => 1, 'two_days' => 2, 'this_week' => 1, 'later' => 2])
-        ->and(array_column($entregas['undated'], 'name'))->toBe(['Demo acústica'])
+        ->and(array_column($entregas['undated'], 'name'))->toBe(['Demo acústica', 'Primera toma'])
         ->and(VersionReview::query()->where('created_at', '>', now())->count())->toBe(0);
 })->with([
     'a mitad de mes' => [AHORA_DE_METRICAS],
@@ -63,6 +64,74 @@ it('incluye una canción con cuatro versiones por decidir', function () {
         ->count();
 
     expect($conCuatro)->toBe(1);
+});
+
+/*
+| TS-107 — S5 (docs/specs/backend/TS-107.md §3.9 y §4)
+*/
+
+it('da un pendiente de cada tipo y cifras de sesiones', function (string $ahora) {
+    $this->travelTo(CarbonImmutable::parse($ahora));
+    $this->seed(DemoSeeder::class);
+
+    $tipos = array_values(array_unique(array_column(consultarParaHoy()['pending'], 'type')));
+    $sesiones = consultarSesionesDelDashboard();
+
+    expect($tipos)->toBe(['delivery', 'review_overdue', 'changes_requested', 'session_request', 'invitation_expired'])
+        ->and($sesiones['today'])->not->toBeEmpty()
+        ->and($sesiones['this_week'])->toBeGreaterThan(0)
+        ->and($sesiones['pending_requests'])->toBe(2)
+        ->and($sesiones['weekly_average'])->toBeGreaterThan(0)
+        ->and($sesiones['studio_hours'])->toBeGreaterThan(0)
+        ->and(min($sesiones['attendance']))->toBeGreaterThan(0);
+})->with([
+    'a mitad de mes' => [AHORA_DE_METRICAS],
+    'el día 1' => ['2027-03-01T15:00:00Z'],
+    'de noche' => ['2026-12-15T03:00:00Z'],
+]);
+
+it('da la espera de los dos lados a mitad de mes', function () {
+    $this->travelTo(CarbonImmutable::parse(AHORA_DE_METRICAS));
+    $this->seed(DemoSeeder::class);
+
+    $espera = consultarParaHoy()['waiting'];
+
+    expect($espera['artist']['share'])->toBeGreaterThan(0)
+        ->and($espera['producer']['share'])->toBeGreaterThan(0);
+});
+
+/*
+| TS-107 — S6 (docs/specs/backend/TS-107.md §3.9 y §4)
+*/
+
+it('se salta las sesiones que chocan con las que ya había', function () {
+    $this->travelTo(CarbonImmutable::parse(AHORA_DE_METRICAS));
+    // Hoy, las de demostración van de 09:00 a 11:00, de 14:00 a 17:00 y de 18:00 a 20:00.
+    $propia = fn (string $desde, string $hasta, string $estado) => StudioSession::factory()->create([
+        'starts_at' => CarbonImmutable::parse("2026-12-14 {$desde}", 'America/Guayaquil')->utc(),
+        'ends_at' => CarbonImmutable::parse("2026-12-14 {$hasta}", 'America/Guayaquil')->utc(),
+        'status' => $estado,
+        'cancelled_at' => $estado === 'cancelada' ? now() : null,
+    ]);
+    $propias = [
+        // Una acaba justo cuando empieza la de las 09:00 y la otra empieza cuando acaba: no se pisan.
+        $propia('08:00', '09:00', 'confirmada'),
+        $propia('11:00', '12:00', 'confirmada'),
+        $propia('09:30', '10:00', 'cancelada'),
+        $propia('16:00', '17:30', 'confirmada'),
+    ];
+    $antes = array_map(fn (StudioSession $sesion) => $sesion->fresh()?->getAttributes(), $propias);
+
+    $this->seed(DemoSeeder::class);
+
+    $agenda = array_map(
+        fn (array $sesion) => CarbonImmutable::parse($sesion['starts_at'])->setTimezone('America/Guayaquil')->format('H:i'),
+        consultarSesionesDelDashboard()['today'],
+    );
+    expect($agenda)->toBe(['08:00', '09:00', '11:00', '16:00', '18:00'])
+        // Las 13 de demostración menos la que choca, más las 4 propias.
+        ->and(StudioSession::count())->toBe(16)
+        ->and(array_map(fn (StudioSession $sesion) => $sesion->fresh()?->getAttributes(), $propias))->toBe($antes);
 });
 
 it('no duplica los datos ni toca los que ya había', function () {

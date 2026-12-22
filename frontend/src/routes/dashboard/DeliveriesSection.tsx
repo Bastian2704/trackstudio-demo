@@ -233,7 +233,7 @@ function DeliveryRow({ delivery, rules, today }: RowProps) {
         </button>
       </div>
       <Link
-        to={`/producciones/${delivery.id}`}
+        to={`/producciones/${delivery.id}/editar`}
         aria-label={`Abrir «${delivery.name}»`}
         className="justify-self-end text-sm font-semibold text-accent-foreground outline-none [grid-area:open] after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
       >

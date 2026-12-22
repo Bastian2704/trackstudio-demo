@@ -8,16 +8,21 @@ use App\Enums\ArtistStatus;
 use App\Enums\AudioContentType;
 use App\Enums\ProductionFormat;
 use App\Enums\ReviewDecision;
+use App\Enums\SessionAttendance;
+use App\Enums\SessionStatus;
 use App\Enums\SongStatus;
 use App\Enums\UploadStatus;
 use App\Metrics\Period;
 use App\Models\Artist;
 use App\Models\Production;
+use App\Models\ProductionAccess;
 use App\Models\Song;
+use App\Models\StudioSession;
 use App\Models\User;
 use App\Models\Version;
 use App\Models\VersionReview;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -70,11 +75,11 @@ class DemoSeeder extends Seeder
         $duo = $this->artist('Dúo Sal');
 
         // En curso: un estado de cada tipo. `start` es hace cuántos días se verificó la primera versión.
-        $this->production($ana, 'Raíces', ProductionFormat::Album, dueIn: -2, songs: 9, approved: 7, start: 49);
-        $this->production($pumas, 'Neón', ProductionFormat::Ep, dueIn: 2, songs: 5, approved: 3, start: 21);
+        $raices = $this->production($ana, 'Raíces', ProductionFormat::Album, dueIn: -2, songs: 9, approved: 7, start: 49);
+        $neon = $this->production($pumas, 'Neón', ProductionFormat::Ep, dueIn: 2, songs: 5, approved: 3, start: 21);
         $this->production($luna, 'Marea alta', ProductionFormat::Album, dueIn: 7, songs: 7, approved: 6, start: 42);
         $this->production($mateo, 'Ecos del Puerto', ProductionFormat::Ep, dueIn: 32, songs: 6, approved: 4, start: 28);
-        $this->production($duo, 'Luz', ProductionFormat::Sencillo, dueIn: 1, songs: 1, approved: 0, start: 0);
+        $luz = $this->production($duo, 'Luz', ProductionFormat::Sencillo, dueIn: 1, songs: 1, approved: 0, start: 0);
         $this->production($duo, 'Cartas al mar', ProductionFormat::Ep, dueIn: 40, songs: 2, approved: 1, start: 12);
 
         $demo = $this->production($mateo, 'Demo acústica', ProductionFormat::Sencillo, dueIn: null, songs: 1, approved: 0, start: 0);
@@ -98,6 +103,95 @@ class DemoSeeder extends Seeder
             $this->production($artist, $name, ProductionFormat::Ep, dueIn: -$dueAgo, songs: 3, approved: 3,
                 start: $dueAgo + ($onTime ? 25 : 10), end: $dueAgo + ($onTime ? 1 : -14));
         }
+
+        $this->pendingTasks($raices, $neon, $pumas);
+        $this->sessions($raices, $neon, $luz);
+    }
+
+    /** Una revisión vencida, unos cambios por hacer y una invitación que nadie aceptó. */
+    private function pendingTasks(Production $raices, Production $neon, Artist $pumas): void
+    {
+        $unanswered = $raices->songs()->where('position', 9)->firstOrFail();
+        $this->version($unanswered, 1, $this->now->subDays(4));
+        $unanswered->update(['status' => SongStatus::EnProgreso]);
+
+        // Dos rondas de cambios: la primera ya tiene respuesta del productor y la segunda, no.
+        $reworked = $neon->songs()->where('position', 5)->firstOrFail();
+        $requestedAt = $this->review($this->version($reworked, 1, $this->now->subDays(8)), $pumas, ReviewDecision::CambiosPedidos);
+        $this->review($this->version($reworked, 2, $requestedAt->addHours(20)), $pumas, ReviewDecision::CambiosPedidos);
+        $reworked->update(['status' => SongStatus::EnProgreso]);
+
+        $marco = Artist::forceCreate([
+            'name' => 'Marco Ríos',
+            'email' => 'demo.marco-rios@example.com',
+            'status' => ArtistStatus::Invitado,
+            'invited_at' => $this->now->subDays(10),
+            'invitation_expires_at' => $this->now->subDays(3),
+            'created_by' => $this->producer->id,
+        ]);
+        // Sin un acceso vigente, su invitación vencida no saldría entre los pendientes.
+        $production = $this->production($marco, 'Primera toma', ProductionFormat::Sencillo, dueIn: null, songs: 0, approved: 0, start: 10);
+        ProductionAccess::forceCreate([
+            'production_id' => $production->id,
+            'artist_id' => $marco->id,
+            'granted_by' => $this->producer->id,
+            'granted_at' => $this->now->subDays(10),
+        ]);
+    }
+
+    private function sessions(Production $raices, Production $neon, Production $luz): void
+    {
+        $today = $this->now->setTimezone(Period::TIMEZONE)->startOfDay();
+
+        // Una respuesta de cada tipo hoy: así la asistencia tiene datos en cualquier periodo.
+        $this->session($raices, $today->setTime(9, 0), 2, SessionAttendance::Asistira);
+        $this->session($neon, $today->setTime(14, 0), 3, SessionAttendance::SinResponder);
+        $this->session($luz, $today->setTime(18, 0), 2, SessionAttendance::NoAsistira);
+
+        $monday = $today->startOfWeek(CarbonInterface::MONDAY);
+        foreach ([1, 2, 3, 4] as $weeksAgo) {
+            $this->session($raices, $monday->subWeeks($weeksAgo)->addDays(1)->setTime(10, 0), 3, SessionAttendance::Asistira);
+            $this->session($neon, $monday->subWeeks($weeksAgo)->addDays(3)->setTime(15, 0), 2, SessionAttendance::Asistira);
+        }
+
+        // La pide el artista, así que ya cuenta como que asistirá.
+        $this->session($luz, $today->addDay()->setTime(10, 0), 2, SessionAttendance::Asistira, SessionStatus::Solicitada);
+        $this->session($neon, $today->addDays(3)->setTime(16, 0), 2, SessionAttendance::Asistira, SessionStatus::Solicitada);
+    }
+
+    private function session(
+        Production $production,
+        CarbonImmutable $startsAt,
+        int $hours,
+        SessionAttendance $attendance,
+        SessionStatus $status = SessionStatus::Confirmada,
+    ): void {
+        $created = $this->now->min($startsAt->subDays(2))->utc();
+        // Eloquent guarda la hora sin convertirla de zona.
+        $start = $startsAt->utc();
+        $end = $startsAt->addHours($hours)->utc();
+
+        // La base no admite dos confirmadas a la vez: si la hora ya está ocupada, esta se omite.
+        $taken = $status === SessionStatus::Confirmada && StudioSession::query()
+            ->where('status', SessionStatus::Confirmada)
+            ->where('starts_at', '<', $end)
+            ->where('ends_at', '>', $start)
+            ->exists();
+
+        if ($taken) {
+            return;
+        }
+
+        StudioSession::forceCreate([
+            'production_id' => $production->id,
+            'starts_at' => $start,
+            'ends_at' => $end,
+            'status' => $status,
+            'artist_attendance' => $attendance,
+            'created_by' => $status === SessionStatus::Solicitada ? $production->artist->user_id : $this->producer->id,
+            'created_at' => $created,
+            'updated_at' => $created,
+        ]);
     }
 
     /** Reparte las aprobaciones entre hace `$start` y hace `$end` días. */
