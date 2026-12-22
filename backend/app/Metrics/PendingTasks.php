@@ -139,6 +139,7 @@ final class PendingTasks
 
         return array_map(fn (ExpiredInvitationFact $invitation): array => [
             'type' => PendingTaskType::InvitationExpired->value,
+            'production' => ['id' => $invitation->productionId, 'name' => $invitation->productionName],
             'artist' => ['id' => $invitation->artistId, 'name' => $invitation->artistName],
             'expired_at' => $invitation->expiredAt->toIso8601String(),
         ], $invitations);

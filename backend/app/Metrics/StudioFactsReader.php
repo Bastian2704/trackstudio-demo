@@ -142,19 +142,38 @@ final class StudioFactsReader
         return new StudioFacts($songs, $productionFacts, $responses, $verifiedVersions, $producerWaits);
     }
 
-    /** @return list<ExpiredInvitationFact> */
+    /**
+     * Solo se renuevan desde una producción: sin un acceso vigente no hay nada que renovar.
+     *
+     * @return list<ExpiredInvitationFact>
+     */
     public function expiredInvitations(CarbonImmutable $now): array
     {
         $artists = Artist::query()
             ->where('status', ArtistStatus::Invitado)
             ->where('invitation_expires_at', '<=', $now->utc())
+            ->with(['accesses' => fn (Relation $query) => $query
+                ->whereNull('revoked_at')
+                ->whereHas('production')
+                ->with('production:id,name')
+                ->orderByDesc('granted_at')])
             ->get(['id', 'name', 'invitation_expires_at']);
 
         $facts = [];
         foreach ($artists as $artist) {
-            if ($artist->invitation_expires_at !== null) {
-                $facts[] = new ExpiredInvitationFact($artist->id, $artist->name, $artist->invitation_expires_at);
+            // El acceso más reciente, si el artista tiene varios.
+            $production = $artist->accesses->first()?->production;
+            if ($artist->invitation_expires_at === null || $production === null) {
+                continue;
             }
+
+            $facts[] = new ExpiredInvitationFact(
+                artistId: $artist->id,
+                artistName: $artist->name,
+                productionId: $production->id,
+                productionName: $production->name,
+                expiredAt: $artist->invitation_expires_at,
+            );
         }
 
         return $facts;
