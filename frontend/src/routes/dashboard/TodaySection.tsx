@@ -28,7 +28,8 @@ export default function TodaySection({ period }: { period: PeriodType }) {
   let body
   if (query.isPending) {
     body = <Skeleton />
-  } else if (query.isError) {
+  } else if (query.isLoadingError) {
+    // Solo sin datos: si falla una actualización, lo ya cargado sigue a la vista.
     body = (
       <SectionError
         message="No pudimos cargar tus pendientes."
