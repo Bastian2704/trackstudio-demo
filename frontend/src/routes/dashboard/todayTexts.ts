@@ -1,5 +1,5 @@
 import { ecuadorDay } from '@/lib/dates'
-import { capitalize, shortWeekday, timeRange } from '../sessions/calendar'
+import { shortWeekday, timeRange } from '../sessions/calendar'
 import type { PendingTask, WaitingSide } from './dashboardApi'
 import { dateText, daysBetween, missingSongs, plural, withUnit } from './kpiTexts'
 
@@ -74,9 +74,9 @@ export function pendingTexts(task: PendingTask, today: string): PendingTexts {
     case 'invitation_expired':
       return {
         what: `Venció la invitación de ${artist}`,
-        detail: capitalize(agoText(task.expired_at, today)),
-        action: 'Ir a Artistas',
-        to: '/artistas',
+        detail: `Producción «${task.production.name}» · ${agoText(task.expired_at, today)}`,
+        action: 'Abrir',
+        to: `/producciones/${task.production.id}/editar`,
       }
   }
 }

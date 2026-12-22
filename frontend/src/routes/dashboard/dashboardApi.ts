@@ -204,11 +204,11 @@ export async function fetchDashboardDeliveries(): Promise<DashboardDeliveries> {
 }
 
 interface PendingBase {
+  production: Named
   artist: Named
 }
 
 interface PendingSong extends PendingBase {
-  production: Named
   song: Named
   version_number: number
 }
@@ -216,7 +216,6 @@ interface PendingSong extends PendingBase {
 export type PendingTask =
   | (PendingBase & {
       type: 'delivery'
-      production: Named
       due_date: string
       songs_total: number
       songs_pending: number
@@ -228,7 +227,6 @@ export type PendingTask =
   | (PendingSong & { type: 'changes_requested'; decided_at: string })
   | (PendingBase & {
       type: 'session_request'
-      production: Named
       session: { id: string; starts_at: string; ends_at: string }
     })
   | (PendingBase & { type: 'invitation_expired'; expired_at: string })
