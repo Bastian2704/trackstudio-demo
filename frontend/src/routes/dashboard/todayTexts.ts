@@ -31,9 +31,9 @@ export function pendingTexts(task: PendingTask, today: string): PendingTexts {
 
   switch (task.type) {
     case 'delivery': {
-      const name = `«${task.production.name}»`
+      const name = `Producción «${task.production.name}»`
       const due = dateText(task.due_date, today, 'short')
-      const link = { action: 'Abrir', to: `/producciones/${task.production.id}` }
+      const link = { action: 'Abrir', to: `/producciones/${task.production.id}/editar` }
       if (task.state === 'overdue') {
         return {
           what: `${name} venció el ${due}`,
@@ -51,23 +51,23 @@ export function pendingTexts(task: PendingTask, today: string): PendingTexts {
     case 'review_overdue': {
       const waited = plural(daysSince(task.waiting_since, today), 'día', 'días')
       return {
-        what: `«${task.song.name}» v${task.version_number} lleva ${waited} sin respuesta`,
-        detail: `${artist} · «${task.production.name}»`,
+        what: `Canción «${task.song.name}» v${task.version_number} lleva ${waited} sin respuesta`,
+        detail: `${artist} · Producción «${task.production.name}»`,
         action: 'Abrir',
         to: `/canciones/${task.song.id}/editar`,
       }
     }
     case 'changes_requested':
       return {
-        what: `Cambios pedidos en «${task.song.name}» v${task.version_number}`,
-        detail: `${artist} · «${task.production.name}» · ${agoText(task.decided_at, today)}`,
+        what: `Cambios pedidos en la canción «${task.song.name}» v${task.version_number}`,
+        detail: `${artist} · Producción «${task.production.name}» · ${agoText(task.decided_at, today)}`,
         action: 'Subir',
         to: `/canciones/${task.song.id}/editar`,
       }
     case 'session_request':
       return {
         what: `Solicitud de sesión: ${sessionDay(task.session.starts_at, today)}, ${timeRange(task.session)}`,
-        detail: `${artist} · «${task.production.name}»`,
+        detail: `${artist} · Producción «${task.production.name}»`,
         action: 'Responder',
         to: calendarDayPath(task.session.starts_at),
       }
