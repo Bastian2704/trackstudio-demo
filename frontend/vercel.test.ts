@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const raiz = import.meta.dirname
-const CLAVES_CSP = ['Content-Security-Policy', 'Content-Security-Policy-Report-Only']
+const CLAVES_CSP = ['content-security-policy', 'content-security-policy-report-only']
 const BUCKET = 'https://trackstudio-audio-staging.s3.amazonaws.com'
 
 /** La política de la spec §3.1, en orden. Cualquier fuente o directiva de más la rompe. */
@@ -53,9 +53,15 @@ interface VercelJson {
 
 const vercel = JSON.parse(readFileSync(join(raiz, 'vercel.json'), 'utf8')) as VercelJson
 
+/** Las CSP de todos los bloques: una segunda se sumaría a la primera o cambiaría la de una ruta. */
+function cabecerasCsp(): (Cabecera & { source: string })[] {
+  return (vercel.headers ?? []).flatMap(({ source, headers }) =>
+    headers.filter((c) => CLAVES_CSP.includes(c.key.toLowerCase())).map((c) => ({ source, ...c })),
+  )
+}
+
 function cabeceraCsp(): Cabecera | undefined {
-  const todas = vercel.headers?.find((h) => h.source === '/(.*)')?.headers ?? []
-  return todas.find((c) => CLAVES_CSP.includes(c.key))
+  return cabecerasCsp()[0]
 }
 
 /**
@@ -72,8 +78,8 @@ function directivas(): [string, string[]][] {
 }
 
 describe('CSP en vercel.json', () => {
-  it('declara una CSP para todas las rutas', () => {
-    expect(cabeceraCsp()).toBeDefined()
+  it('declara una sola CSP, para todas las rutas', () => {
+    expect(cabecerasCsp().map((c) => c.source)).toEqual(['/(.*)'])
   })
 
   it('la política es exactamente la de la spec', () => {
