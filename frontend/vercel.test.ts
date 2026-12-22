@@ -1,11 +1,11 @@
 // @vitest-environment node
 /**
- * TS-56 — Content Security Policy estricta (spec: docs/specs/frontend/TS-56.md §4, tests 1-4).
+ * TS-56 — Content Security Policy estricta (spec: docs/specs/frontend/TS-56.md §4, tests 1-4 y 7).
  *
  * D5.1 guarda el token en memoria y exige una CSP estricta contra XSS. La
  * cabecera la sirve Vercel desde vercel.json, así que estos tests leen ese
- * archivo. Aceptan la clave Report-Only y la definitiva para servir en los dos
- * pasos de §3.3. El test 7 (solo la definitiva) llega con el paso B.
+ * archivo. Los tests 1-4 aceptan la clave Report-Only y la definitiva (§3.3);
+ * el 7 exige la definitiva, que es la que bloquea.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -78,6 +78,10 @@ describe('CSP en vercel.json', () => {
 
   it('la política es exactamente la de la spec', () => {
     expect(directivas()).toEqual(POLITICA)
+  })
+
+  it('sirve la cabecera definitiva', () => {
+    expect(cabeceraCsp()?.key).toBe('Content-Security-Policy')
   })
 
   it('mantiene el rewrite del SPA', () => {
