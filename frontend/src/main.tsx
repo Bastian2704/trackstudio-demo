@@ -1,6 +1,8 @@
+import './lib/zodConfig'
 import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Auth0Provider, type AppState } from '@auth0/auth0-react'
+import auth0WorkerUrl from '@auth0/auth0-spa-js/dist/auth0-spa-js.worker.production.js?url&no-inline'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, useNavigate } from 'react-router-dom'
 import './index.css'
@@ -20,6 +22,7 @@ function Auth0ProviderRouter({ children }: { children: ReactNode }) {
       }}
       useRefreshTokens
       cacheLocation="memory"
+      workerUrl={auth0WorkerUrl}
       onRedirectCallback={(appState?: AppState) =>
         void navigate(appState?.returnTo ?? '/', { replace: true })
       }

@@ -267,6 +267,21 @@ El access token se mantiene **en memoria** mediante el caché por defecto de `@a
 - Dependencias pinneadas con lockfile versionado (D2.1).
 - Sanitización de todo input renderizado en el DOM.
 
+> **CSP aplicada (2026-12-21, `TS-56`, decisión del equipo).** Vercel sirve la política desde `frontend/vercel.json` para todas las rutas. Es una sola política para staging y producción, porque comparten proyecto de Vercel, tenant de Auth0 y bucket (D9.5). No usa comodines, con el mismo criterio que D7.5 y el CORS de la API.
+>
+> | Directiva | Fuentes | Motivo |
+> |---|---|---|
+> | `default-src` | `'self'` | Base para las directivas que no se nombran |
+> | `script-src` | `'self'` | La defensa contra XSS: sin `'unsafe-inline'` ni `'unsafe-eval'`. El HTML del build solo carga el bundle del propio origen, y Zod corre en modo `jitless` para no probar `new Function` |
+> | `style-src` · `font-src` · `img-src` | `'self'` | Tailwind, las fuentes de Inter y el favicon salen del build |
+> | `worker-src` | `'self'` | El worker del análisis (`TS-91`) y el del SDK de Auth0, que guarda los refresh tokens fuera del hilo principal. El de Auth0 se sirve como asset (`workerUrl`), porque el SDK lo crearía desde `blob:` |
+> | `connect-src` | `'self'`, el tenant de Auth0, las API de staging (Railway) y de producción (`api.trackstudio.site`) y el bucket | `/oauth/token` para la renovación (este punto), las llamadas con Bearer y la subida por POST firmado (D7.1) |
+> | `media-src` | `'self'`, `blob:` y el bucket | El `<audio>` con la URL firmada (D7.6) y la duración que se lee del archivo local antes de subirlo |
+> | `frame-src` · `object-src` · `frame-ancestors` | `'none'` | El SDK de Auth0 no usa el iframe de autenticación silenciosa (`useRefreshTokensFallback` es falso). Sin plugins y sin que otro sitio embeba la app |
+> | `base-uri` · `form-action` | `'self'` | Ningún formulario envía de forma nativa. El login y el logout son navegaciones |
+>
+> Los hosts exactos viven solo en `vercel.json`. `frontend/vercel.test.ts` compara la política completa con la de la spec, así que cualquier fuente o directiva nueva (`'unsafe-inline'`, un comodín, un origen de más) pone la suite en rojo. Contrato y pasos en `docs/specs/frontend/TS-56.md`. **Despliegue en dos pasos:** primero `Content-Security-Policy-Report-Only` en staging y, cuando el recorrido no muestre violaciones, la cabecera definitiva.
+
 **Modelo de auth del backend:** *stateless*. El SPA envía el JWT como Bearer en cada request; el middleware lee el rol del claim (coherente con D4.8). Sin BFF ni sesión server-side.
 
 **Alternativa evaluada y descartada — cookie `httpOnly` + BFF:** objetivamente más resistente al robo de token por XSS (el token nunca llega al navegador), y soportada nativamente por el SDK de Auth0 para Laravel en modo autenticación. Se descarta por quedar fuera del alcance de la arquitectura SPA desacoplada: exigiría dominio propio con subdominios compartidos (el split Vercel/Railway obliga a `SameSite=None`, que debilita la protección CSRF que motivaba el patrón), store de sesión en BD/Redis (el driver de cookie de Laravel no es viable en producción por el límite de 4 KB), protección CSRF explícita, y modificaciones al modelo C4, a D4.8 y a la estimación del Sprint 1.
