@@ -17,10 +17,10 @@ use App\Metrics\ProductionFact;
 
 const HOY_DE_ENTREGAS = '2026-12-14';
 
-function entregaHecha(string $nombre, ?string $vence, int $total = 5, int $aprobadas = 0, ?string $primera = null): ProductionFact
+function entregaHecha(string $nombre, ?string $vence, int $total = 5, int $aprobadas = 0, ?string $primera = null, ?string $id = null): ProductionFact
 {
     return new ProductionFact(
-        productionId: "prod-{$nombre}",
+        productionId: $id ?? "prod-{$nombre}",
         productionName: $nombre,
         artistId: 'artist-ana',
         artistName: 'Ana Vega',
@@ -101,3 +101,17 @@ it('ordena por estado, fecha y nombre y separa las que no tienen fecha', functio
         // Las que no tienen fecha y las terminadas no cuentan.
         ->and($entregas['counts'])->toBe(['overdue' => 1, 'two_days' => 2, 'this_week' => 1, 'later' => 4]);
 });
+
+it('desempata por nombre y después por id', function (?string $vence, string $lista): void {
+    // Los ids contradicen el orden por nombre.
+    $entregas = Deliveries::build([
+        entregaHecha('Brisa', $vence, id: 'prod-1'),
+        entregaHecha('Alba', $vence, id: 'prod-3'),
+        entregaHecha('Alba', $vence, id: 'prod-2'),
+    ], HOY_DE_ENTREGAS);
+
+    expect(array_column($entregas[$lista], 'id'))->toBe(['prod-2', 'prod-3', 'prod-1']);
+})->with([
+    'con fecha' => ['2026-12-20', 'productions'],
+    'sin fecha' => [null, 'undated'],
+]);

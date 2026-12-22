@@ -239,13 +239,16 @@ it('nombra la que no llega de fecha más próxima si no hay vencidas', function 
     ]);
 });
 
-it('no nombra a ninguna si todas llegan o no se sabe', function () {
-    produccionConAvance('Justo', '2026-12-21', 7, 6, '2026-11-02T15:00:00Z');
-    produccionConAvance('A tiempo', '2027-01-15', 7, 6, '2026-11-02T15:00:00Z');
-    produccionConAvance('Sin datos', '2026-12-15', 5, 1, '2026-11-02T15:00:00Z');
+it('no nombra a ninguna si llega o no se sabe', function (string $vence, int $total, int $aprobadas) {
+    // De una en una: juntas, la primera de la lista taparía a las demás.
+    produccionConAvance('Raíces', $vence, $total, $aprobadas, '2026-11-02T15:00:00Z');
 
     expect(consultarKpis()['summary']['urgent'])->toBeNull();
-});
+})->with([
+    'justo' => ['2026-12-21', 7, 6],
+    'a tiempo' => ['2027-01-15', 7, 6],
+    'sin datos' => ['2026-12-15', 5, 1],
+]);
 
 it('deja urgente en nulo si nada está vencido', function () {
     $terminada = produccionDeMetricas(['due_date' => '2026-12-08']);

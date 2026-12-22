@@ -117,6 +117,18 @@ it('cuenta los días desde la primera versión en Guayaquil', function () {
         ->and($produccion['state'])->toBe('on_time');
 });
 
+it('toma el día de hoy en Guayaquil', function () {
+    // El 15 a las 03:00 UTC sigue siendo el 14 en Guayaquil: vence hoy, no está vencida.
+    $this->travelTo(CarbonImmutable::parse('2026-12-15T03:00:00Z'));
+    produccionConAvance('Raíces', '2026-12-14', 3, 2, '2026-12-07T15:00:00Z');
+
+    $produccion = consultarEntregas()['productions'][0];
+
+    expect($produccion['bucket'])->toBe('two_days')
+        ->and($produccion['state'])->toBe('late')
+        ->and($produccion['forecast']['days_elapsed'])->toBe(7);
+});
+
 it('toma la versión más antigua de toda la producción', function () {
     $produccion = produccionDeMetricas(['due_date' => '2027-01-15']);
     decididaDeMetricas(cancionDeMetricas($produccion, 1), 1, 'aprobada', '2026-12-09T15:00:00Z');
