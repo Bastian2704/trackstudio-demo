@@ -25,7 +25,10 @@ export default function KpiCard({ kpi, period, texts }: Props) {
     <li className="min-w-0">
       <section
         aria-labelledby={titleId}
-        className={cn(PANEL_CLASS, 'flex h-full flex-col gap-2 p-4')}
+        className={cn(
+          PANEL_CLASS,
+          'flex h-full flex-col gap-2 bg-transparent bg-[linear-gradient(165.6deg,rgb(116_85_245/0.18),rgb(26_26_26/0.6)_46.875%)] p-4',
+        )}
       >
         <div className="flex items-start justify-between gap-2">
           <h3
