@@ -9,6 +9,7 @@ import type {
   PeriodType,
 } from '@/routes/dashboard/dashboardApi'
 import { problema, simularApi, type PeticionRegistrada, type RespuestaSimulada } from '@/test/api'
+import { entregas, URL_ENTREGAS } from '@/test/entregas'
 
 /*
  * TS-105 — dobles del dashboard nuevo (spec frontend TS-105 §4).
@@ -115,6 +116,9 @@ const RESUMEN_MARCO_39: DashboardKpis['summary'] = {
     due_date: '2026-12-12',
     songs_total: 9,
     songs_pending: 2,
+    // Vencida y con fin estimado: la frase la decide `state` (TS-106 §3.7).
+    state: 'overdue',
+    estimated_finish: '2026-12-28',
   },
 }
 
@@ -295,6 +299,8 @@ export interface OpcionesDashboard {
   kpis?: Responder
   /** GET /api/v1/dashboard/indicators/{id}. Por defecto, `detalle(id)` del periodo pedido. */
   detalle?: Responder
+  /** GET /api/v1/dashboard/deliveries (TS-106). Por defecto, `entregas()`. */
+  entregas?: Responder
 }
 
 export function periodoDe(peticion: PeticionRegistrada): PeriodType {
@@ -317,6 +323,9 @@ export function simularDashboard(opciones: OpcionesDashboard = {}): PeticionRegi
       if (opciones.detalle) return responder(opciones.detalle, peticion)
       const id = peticion.url.slice(URL_DETALLE.length) as IndicatorId
       return { status: 200, data: { data: detalle(id, {}, periodoDe(peticion)) } }
+    }
+    if (peticion.url === URL_ENTREGAS) {
+      return responder(opciones.entregas ?? { status: 200, data: { data: entregas() } }, peticion)
     }
     if (peticion.url === '/api/v1/dashboard' && opciones.resumen) {
       return responder(opciones.resumen, peticion)
