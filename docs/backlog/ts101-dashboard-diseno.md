@@ -69,7 +69,7 @@ Orden de arriba abajo, de lo urgente a lo analítico. El selector **Este mes / E
 | Entregas | Contadores: Vencidas · Vencen en 2 días · Vencen esta semana · Más adelante. Al tocar uno se filtra la lista de proyección. |
 | Para hoy | «Por hacer» (pendientes automáticos con su acción) y «¿A quién se espera?» (al artista / a ti). |
 | Sesiones | Agenda de hoy con la asistencia · esta semana · por responder · promedio por semana · horas de estudio del periodo · «¿Confirman que vienen?». |
-| Revisiones y calidad del audio | Dona «Versiones que enviaste» + «Nadie comentó» · dona «Revisión técnica del audio» · «Problemas más comunes» (sin problemas / con problemas de N revisadas + barras). |
+| Revisiones y calidad del audio | Dona «Versiones que enviaste» + «Nadie comentó» · dona «Revisión técnica del audio» · «Problemas más comunes» (barras sobre N versiones revisadas). |
 | Qué produces · 6 meses | Dona «Terminadas por formato» · tabla «Cuánto trabajo lleva cada formato». |
 | Estudio | «Espacio usado» de 100 GB (en uso / borrado / subidas que fallaron) · «Qué ocupa más» (producción o artista) · «Artistas» por estado e invitaciones. |
 | Todas las producciones | La tabla actual de `TS-95`, plegada. |
@@ -150,7 +150,7 @@ Dentro de cada tipo, del más antiguo al más nuevo. Como mucho 8 visibles y «V
 
 - **Versiones que enviaste:** aprobada / con cambios / sin respuesta (sin fila en `version_reviews`). **Nadie comentó:** versiones sin ningún comentario.
 - **Revisión técnica del audio:** sin problemas (con `analysis` y ningún chequeo en `warning`) / con problemas / sin revisar (`analysis` nulo).
-- **Problemas más comunes:** sobre las revisadas, cuántas versiones tienen cada chequeo en `warning`. El de volumen se parte por el signo: «muy bajo» si `integrated_lufs` < objetivo − tolerancia y «muy alto» si está por encima. Se muestra «sin problemas N de M» y «con problemas N de M». Volumen y pico solo aplican a masters (`TechnicalCheck`).
+- **Problemas más comunes:** sobre las revisadas, cuántas versiones tienen cada chequeo en `warning`. El de volumen se parte por el signo: «muy bajo» si `integrated_lufs` < objetivo − tolerancia y «muy alto» si está por encima. Encima de las barras, «De N versiones revisadas». Las cifras «sin problemas» y «con problemas» solo van en la dona (decisión del equipo, 2026-12-22). Volumen y pico solo aplican a masters (`TechnicalCheck`).
 
 ### 6.8 Qué produces (últimos 6 meses)
 
