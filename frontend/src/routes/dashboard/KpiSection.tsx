@@ -71,15 +71,18 @@ function Summary({ data, texts }: { data: DashboardKpis; texts: PeriodTexts }) {
   const { urgent } = data.summary
 
   return (
-    <section aria-label="Resumen" className="border-l-2 border-primary py-1 pl-4">
-      <p className="text-sm">
+    <section
+      aria-label="Resumen"
+      className="rounded-r-[8px] border-l-3 border-primary bg-[#947dff0f] px-4 py-3"
+    >
+      <p className="text-sm/[1.55]">
         {firstSentence(data, texts)}
         {urgent && (
           <>
             {' '}
             <Link
               to={`/producciones/${urgent.id}`}
-              className="font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              className="font-semibold text-accent-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
               {`Ojo con «${urgent.name}»`}
             </Link>

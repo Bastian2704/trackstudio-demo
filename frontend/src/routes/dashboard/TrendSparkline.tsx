@@ -17,13 +17,15 @@ export default function TrendSparkline({ kpi, texts }: { kpi: KpiIndicator; text
         <YAxis hide domain={['dataMin', 'dataMax']} />
         {/* Un periodo sin datos queda como hueco, no se une con sus vecinos. */}
         <Line
-          type="monotone"
+          type="linear"
           dataKey="value"
           dot={false}
           isAnimationActive={false}
           connectNulls={false}
-          stroke="var(--primary)"
+          stroke="#9887ef"
           strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
       </LineChart>
     </div>
