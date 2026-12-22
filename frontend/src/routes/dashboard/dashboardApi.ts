@@ -94,16 +94,22 @@ export interface DashboardKpis {
   summary: {
     improved: { id: IndicatorId; variation: number } | null
     worsened: { id: IndicatorId; variation: number } | null
-    urgent: {
-      id: string
-      name: string
-      due_date: string
-      songs_total: number
-      songs_pending: number
-    } | null
+    urgent: UrgentProduction | null
   }
   footer: { versions_verified: number; responses: number; generated_at: string }
 }
+
+// Vencida o, si no hay ninguna, la primera que no llega: esa siempre trae fin estimado.
+export type UrgentProduction = {
+  id: string
+  name: string
+  due_date: string
+  songs_total: number
+  songs_pending: number
+} & (
+  | { state: 'overdue'; estimated_finish: string | null }
+  | { state: 'late'; estimated_finish: string }
+)
 
 interface Named {
   id: string
@@ -154,6 +160,42 @@ export type IndicatorDetail =
   | DetailBase<'on_time_deliveries', LateProduction>
   | DetailBase<'approved_without_changes' | 'changes_per_song', SongChanges>
   | DetailBase<'artist_response_time', ArtistResponse>
+
+export type DeliveryBucket = 'overdue' | 'two_days' | 'this_week' | 'later'
+
+export type DeliveryState = 'overdue' | 'late' | 'tight' | 'on_time' | 'insufficient_data'
+
+export interface Delivery {
+  id: string
+  name: string
+  artist: Named
+  due_date: string
+  bucket: DeliveryBucket
+  state: DeliveryState
+  songs_total: number
+  songs_approved: number
+  songs_pending: number
+  forecast: {
+    days_elapsed: number | null
+    pace_per_week: number | null
+    estimated_finish: string | null
+    // Positivo si el fin estimado se pasa de la fecha; negativo si sobra tiempo.
+    days_from_due: number | null
+  }
+}
+
+export interface DashboardDeliveries {
+  counts: Record<DeliveryBucket, number>
+  productions: Delivery[]
+  undated: Named[]
+  rules: { min_approvals: number; min_days: number; tight_days: number }
+  generated_at: string
+}
+
+export async function fetchDashboardDeliveries(): Promise<DashboardDeliveries> {
+  const res = await api.get<{ data: DashboardDeliveries }>('/api/v1/dashboard/deliveries')
+  return res.data.data
+}
 
 // El periodo va siempre explícito: la petición dice lo que pinta la pantalla.
 export async function fetchDashboardKpis(period: PeriodType): Promise<DashboardKpis> {
