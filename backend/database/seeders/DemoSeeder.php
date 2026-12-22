@@ -15,6 +15,7 @@ use App\Enums\UploadStatus;
 use App\Metrics\Period;
 use App\Models\Artist;
 use App\Models\Production;
+use App\Models\ProductionAccess;
 use App\Models\Song;
 use App\Models\StudioSession;
 use App\Models\User;
@@ -120,13 +121,21 @@ class DemoSeeder extends Seeder
         $this->review($this->version($reworked, 2, $requestedAt->addHours(20)), $pumas, ReviewDecision::CambiosPedidos);
         $reworked->update(['status' => SongStatus::EnProgreso]);
 
-        Artist::forceCreate([
+        $marco = Artist::forceCreate([
             'name' => 'Marco Ríos',
             'email' => 'demo.marco-rios@example.com',
             'status' => ArtistStatus::Invitado,
             'invited_at' => $this->now->subDays(10),
             'invitation_expires_at' => $this->now->subDays(3),
             'created_by' => $this->producer->id,
+        ]);
+        // Sin un acceso vigente, su invitación vencida no saldría entre los pendientes.
+        $production = $this->production($marco, 'Primera toma', ProductionFormat::Sencillo, dueIn: null, songs: 0, approved: 0, start: 10);
+        ProductionAccess::forceCreate([
+            'production_id' => $production->id,
+            'artist_id' => $marco->id,
+            'granted_by' => $this->producer->id,
+            'granted_at' => $this->now->subDays(10),
         ]);
     }
 
