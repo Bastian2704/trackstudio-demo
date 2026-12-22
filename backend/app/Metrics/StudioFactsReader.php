@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Metrics;
 
+use App\Enums\ArtistStatus;
 use App\Enums\ReviewDecision;
 use App\Enums\UploadStatus;
+use App\Models\Artist;
 use App\Models\Production;
 use App\Models\Version;
 use Carbon\CarbonImmutable;
@@ -41,6 +43,7 @@ final class StudioFactsReader
         $productionFacts = [];
         $responses = [];
         $verifiedVersions = [];
+        $producerWaits = [];
 
         foreach ($productions as $production) {
             $artist = $production->artist;
@@ -62,6 +65,9 @@ final class StudioFactsReader
                         && ($firstApproval === null || $version->review->created_at->lt($firstApproval)))
                     ->count();
 
+                $versions = $song->versions->sortBy('version_number')->values();
+                $latest = $versions->last();
+
                 $songs[] = new SongFact(
                     songId: $song->id,
                     songName: $song->name,
@@ -71,16 +77,16 @@ final class StudioFactsReader
                     artistName: $artist->name,
                     firstApprovedAt: $firstApproval,
                     changesBeforeApproval: $changes,
+                    latest: $this->latestVersion($latest),
                 );
                 $firstApprovals[] = $firstApproval;
 
                 // Estado de hoy: aprobada si la última versión verificada lo está.
-                $latest = $song->versions->sortByDesc('version_number')->first();
                 if ($latest?->review?->decision === ReviewDecision::Aprobada) {
                     $songsApprovedNow++;
                 }
 
-                foreach ($song->versions as $version) {
+                foreach ($versions as $index => $version) {
                     if ($version->verified_at === null) {
                         continue;
                     }
@@ -102,6 +108,15 @@ final class StudioFactsReader
                             verifiedAt: $verifiedAt,
                             decidedAt: $version->review->created_at->toImmutable(),
                         );
+
+                        // Sin versión siguiente, la espera al productor sigue abierta y no se puede medir.
+                        $answeredAt = $versions->get($index + 1)?->verified_at;
+                        if ($version->review->decision === ReviewDecision::CambiosPedidos && $answeredAt !== null) {
+                            $producerWaits[] = new ProducerWaitFact(
+                                requestedAt: $version->review->created_at->toImmutable(),
+                                answeredAt: $answeredAt->toImmutable(),
+                            );
+                        }
                     }
                 }
             }
@@ -124,6 +139,38 @@ final class StudioFactsReader
             );
         }
 
-        return new StudioFacts($songs, $productionFacts, $responses, $verifiedVersions);
+        return new StudioFacts($songs, $productionFacts, $responses, $verifiedVersions, $producerWaits);
+    }
+
+    /** @return list<ExpiredInvitationFact> */
+    public function expiredInvitations(CarbonImmutable $now): array
+    {
+        $artists = Artist::query()
+            ->where('status', ArtistStatus::Invitado)
+            ->where('invitation_expires_at', '<=', $now->utc())
+            ->get(['id', 'name', 'invitation_expires_at']);
+
+        $facts = [];
+        foreach ($artists as $artist) {
+            if ($artist->invitation_expires_at !== null) {
+                $facts[] = new ExpiredInvitationFact($artist->id, $artist->name, $artist->invitation_expires_at);
+            }
+        }
+
+        return $facts;
+    }
+
+    private function latestVersion(?Version $version): ?LatestVersionFact
+    {
+        if ($version?->verified_at === null) {
+            return null;
+        }
+
+        return new LatestVersionFact(
+            versionNumber: $version->version_number,
+            verifiedAt: $version->verified_at->toImmutable(),
+            decision: $version->review?->decision,
+            decidedAt: $version->review?->created_at->toImmutable(),
+        );
     }
 }
