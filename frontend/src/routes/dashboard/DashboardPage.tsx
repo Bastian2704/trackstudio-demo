@@ -10,6 +10,7 @@ import { FORMAT_LABELS } from '../productions/productionSchema'
 import { STATUS_LABELS as SONG_STATUS_LABELS } from '../songs/songSchema'
 import { versionTitle } from '../versions/versionSchema'
 import { fetchDashboard, kpisQuery, type DashboardSummary, type PeriodType } from './dashboardApi'
+import DeliveriesSection from './DeliveriesSection'
 import KpiSection from './KpiSection'
 import { footerText, periodTexts } from './kpiTexts'
 import PeriodSelector from './PeriodSelector'
@@ -155,6 +156,7 @@ export default function DashboardPage() {
       </header>
 
       <KpiSection period={period} />
+      <DeliveriesSection />
 
       {body}
 
