@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\DeliveryState;
 use App\Enums\PeriodType;
+use App\Metrics\Deliveries;
+use App\Metrics\DeliveryForecast;
 use App\Metrics\Indicator;
 use App\Metrics\IndicatorResult;
 use App\Metrics\Indicators;
 use App\Metrics\Period;
-use App\Metrics\ProductionFact;
 use App\Metrics\ResponseFact;
 use App\Metrics\StudioFacts;
 use App\Metrics\StudioFactsReader;
@@ -18,7 +20,7 @@ use App\Metrics\WrittenSummary;
 use Carbon\CarbonImmutable;
 
 /**
- * KPIs del dashboard y el detalle de cada uno. «Ahora» se toma una sola vez
+ * KPIs del dashboard, el detalle de cada uno y las entregas. «Ahora» se toma una sola vez
  * por petición para que todos los cálculos vean el mismo día.
  */
 final class DashboardMetricsService
@@ -51,7 +53,7 @@ final class DashboardMetricsService
             'period' => $period->toArray(),
             'previous_period' => $period->previous()->toArray(),
             'indicators' => $indicators,
-            'summary' => [...WrittenSummary::pick($indicators), 'urgent' => $this->urgent($facts)],
+            'summary' => [...WrittenSummary::pick($indicators), 'urgent' => $this->urgent($facts, $now)],
             'footer' => [
                 'versions_verified' => count(array_filter(
                     $facts->verifiedVersions,
@@ -80,29 +82,49 @@ final class DashboardMetricsService
         ];
     }
 
-    /**
-     * La producción vencida más antigua, con lo que le falta hoy. No depende
-     * del periodo: es el estado actual.
-     *
-     * @return array{id: string, name: string, due_date: string, songs_total: int, songs_pending: int}|null
-     */
-    private function urgent(StudioFacts $facts): ?array
+    /** @return array<string, mixed> */
+    public function deliveries(): array
     {
-        $overdue = array_filter($facts->productions, fn (ProductionFact $production): bool => $production->isOverdueNow);
-        if ($overdue === []) {
+        $now = CarbonImmutable::now();
+
+        return [
+            ...Deliveries::build($this->reader->read($now)->productions, $this->today($now)),
+            'rules' => [
+                'min_approvals' => DeliveryForecast::MIN_APPROVALS,
+                'min_days' => DeliveryForecast::MIN_DAYS,
+                'tight_days' => DeliveryForecast::TIGHT_DAYS,
+            ],
+            'generated_at' => $now->toIso8601String(),
+        ];
+    }
+
+    /**
+     * La primera entrega vencida o, si no hay, la primera que no llega. No
+     * depende del periodo: es el estado actual.
+     *
+     * @return array{id: string, name: string, due_date: string, songs_total: int, songs_pending: int, state: string, estimated_finish: ?string}|null
+     */
+    private function urgent(StudioFacts $facts, CarbonImmutable $now): ?array
+    {
+        // La lista ya viene ordenada: primero las vencidas y después las que no llegan.
+        $first = Deliveries::build($facts->productions, $this->today($now))['productions'][0] ?? null;
+        if ($first === null || ! in_array($first['state'], [DeliveryState::Overdue->value, DeliveryState::Late->value], true)) {
             return null;
         }
 
-        usort($overdue, fn (ProductionFact $a, ProductionFact $b): int => [$a->dueDate, $a->productionName, $a->productionId]
-            <=> [$b->dueDate, $b->productionName, $b->productionId]);
-        $first = $overdue[0];
-
         return [
-            'id' => $first->productionId,
-            'name' => $first->productionName,
-            'due_date' => (string) $first->dueDate,
-            'songs_total' => $first->songsTotal,
-            'songs_pending' => $first->songsTotal - $first->songsApprovedNow,
+            'id' => $first['id'],
+            'name' => $first['name'],
+            'due_date' => $first['due_date'],
+            'songs_total' => $first['songs_total'],
+            'songs_pending' => $first['songs_pending'],
+            'state' => $first['state'],
+            'estimated_finish' => $first['forecast']['estimated_finish'],
         ];
+    }
+
+    private function today(CarbonImmutable $now): string
+    {
+        return $now->setTimezone(Period::TIMEZONE)->toDateString();
     }
 }

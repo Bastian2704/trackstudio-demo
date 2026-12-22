@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\ArtistController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardDeliveriesController;
 use App\Http\Controllers\DashboardIndicatorController;
 use App\Http\Controllers\DashboardKpiController;
 use App\Http\Controllers\HealthController;
@@ -39,6 +40,12 @@ Route::get('/dashboard', DashboardController::class)
     ]);
 
 Route::get('/dashboard/kpis', DashboardKpiController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::get('/dashboard/deliveries', DashboardDeliveriesController::class)
     ->middleware([
         'auth:auth0-api',
         'can:perform-producer-action',
