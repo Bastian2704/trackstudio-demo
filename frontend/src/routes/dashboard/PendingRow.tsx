@@ -22,7 +22,7 @@ export default function PendingRow({ task, today }: { task: PendingTask; today: 
       {/* Los {' '} separan los textos para el lector de pantalla. */}
       <Link
         to={to}
-        className="flex min-h-11 items-center gap-3 py-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="flex min-h-11 items-center gap-3 py-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <Icon aria-hidden="true" className={cn('size-[18px] shrink-0', className)} />
         <span className="min-w-0 flex-1 space-y-1 break-words">

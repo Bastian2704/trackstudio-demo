@@ -101,7 +101,7 @@ function Agenda({ sessions, today }: { sessions: TodaySession[]; today: string }
               {/* Los {' '} separan los textos para el lector de pantalla. */}
               <Link
                 to={calendarDayPath(session.starts_at)}
-                className="flex min-h-11 items-center gap-3 py-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="flex min-h-11 items-center gap-3 py-3 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 <span className="shrink-0 text-[13px] font-semibold text-accent-foreground tabular-nums">
                   {timeRange(session)}
