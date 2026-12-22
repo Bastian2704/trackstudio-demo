@@ -391,6 +391,37 @@ describe('TS-105 · KpiSection', () => {
       texto: `${PRIMERA} Ojo con «Raíces»: venció el 12 de diciembre de 2025 y le faltan 2 canciones.`,
     },
     {
+      caso: 'no llega',
+      datos: kpis({
+        summary: {
+          ...kpis().summary,
+          urgent: {
+            ...URGENTE,
+            due_date: '2026-12-16',
+            state: 'late',
+            estimated_finish: '2026-12-28',
+          },
+        },
+      }),
+      texto: `${PRIMERA} Ojo con «Raíces»: vence el 16 de diciembre y, a este ritmo, terminarás el 28 de diciembre.`,
+    },
+    {
+      // Otro año, pero a menos de 183 días: sin año.
+      caso: 'no llega, en enero',
+      datos: kpis({
+        summary: {
+          ...kpis().summary,
+          urgent: {
+            ...URGENTE,
+            due_date: '2027-01-15',
+            state: 'late',
+            estimated_finish: '2027-01-28',
+          },
+        },
+      }),
+      texto: `${PRIMERA} Ojo con «Raíces»: vence el 15 de enero y, a este ritmo, terminarás el 28 de enero.`,
+    },
+    {
       caso: 'sin movimiento',
       datos: sinMovimiento('month', {
         summary: { improved: null, worsened: null, urgent: URGENTE },

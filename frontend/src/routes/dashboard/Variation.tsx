@@ -34,7 +34,12 @@ export default function Variation({
       <>
         <span className="sr-only">{up ? 'Sube' : 'Baja'} </span>
         <span aria-hidden="true">{up ? '▲' : '▼'}</span> {formatVariation(id, variation)}
-        {withVersus && ` ${texts.versus}`}
+        {withVersus && (
+          <>
+            {' '}
+            <span className="font-normal text-placeholder">{texts.versus}</span>
+          </>
+        )}
         <span className="sr-only"> ({effect === 'better' ? 'mejora' : 'empeora'})</span>
       </>
     )
@@ -45,6 +50,7 @@ export default function Variation({
       data-effect={effect}
       className={cn(
         'text-sm font-medium tabular-nums data-[effect=better]:text-success data-[effect=same]:text-muted-foreground data-[effect=worse]:text-destructive',
+        withVersus && 'text-xs font-semibold',
         className,
       )}
     >

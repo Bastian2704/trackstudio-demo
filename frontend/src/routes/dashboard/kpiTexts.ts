@@ -1,5 +1,11 @@
 import { ecuadorDay, ecuadorTime } from '@/lib/dates'
-import type { DashboardKpis, IndicatorDetail, IndicatorId, KpiIndicator } from './dashboardApi'
+import type {
+  DashboardKpis,
+  IndicatorDetail,
+  IndicatorId,
+  KpiIndicator,
+  UrgentProduction,
+} from './dashboardApi'
 
 export const NUMBER = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 1 })
 export const ONE_DECIMAL = new Intl.NumberFormat('es-EC', {
@@ -13,6 +19,12 @@ const MONTH = new Intl.DateTimeFormat('es-EC', { month: 'long', timeZone: 'UTC' 
 const DAY_SHORT_MONTH = new Intl.DateTimeFormat('es-EC', {
   day: 'numeric',
   month: 'short',
+  timeZone: 'UTC',
+})
+const DAY_SHORT_MONTH_YEAR = new Intl.DateTimeFormat('es-EC', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
   timeZone: 'UTC',
 })
 const WEEKDAY = new Intl.DateTimeFormat('es-EC', { weekday: 'long', timeZone: 'UTC' })
@@ -32,7 +44,20 @@ const day = (ymd: string) => Number(ymd.slice(8, 10))
 const monthName = (ymd: string) => MONTH.format(utc(ymd))
 const shortDate = (ymd: string) => DAY_SHORT_MONTH.format(utc(ymd))
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export const daysBetween = (from: string, to: string) =>
+  (utc(to).getTime() - utc(from).getTime()) / 86_400_000
+
+// A más de medio año, «12 dic» ya no dice de qué diciembre se habla.
+const YEAR_AFTER_DAYS = 183
+
+export function dateText(ymd: string, today: string, month: 'short' | 'long'): string {
+  const far = Math.abs(daysBetween(today, ymd)) > YEAR_AFTER_DAYS
+  const [near, withYear] =
+    month === 'short' ? [DAY_SHORT_MONTH, DAY_SHORT_MONTH_YEAR] : [DAY_MONTH, DAY_MONTH_YEAR]
+  return (far ? withYear : near).format(utc(ymd))
+}
 
 export const KPI_TITLES: Record<IndicatorId, string> = {
   on_time_deliveries: 'Entregadas a tiempo',
@@ -191,13 +216,14 @@ export function firstSentence(data: DashboardKpis, t: PeriodTexts): string {
     : `${still} Cuando subas versiones y tus artistas respondan, aquí verás cómo vas.`
 }
 
-// Lo que sigue al enlace «Ojo con …». El año solo aparece si no es el de hoy.
-export function urgentTail(
-  urgent: NonNullable<DashboardKpis['summary']['urgent']>,
-  generatedAt: string,
-): string {
-  const sameYear = urgent.due_date.slice(0, 4) === ecuadorDay(generatedAt).slice(0, 4)
-  const date = (sameYear ? DAY_MONTH : DAY_MONTH_YEAR).format(utc(urgent.due_date))
+// Lo que sigue al enlace «Ojo con …».
+export function urgentTail(urgent: UrgentProduction, generatedAt: string): string {
+  const today = ecuadorDay(generatedAt)
+  const date = dateText(urgent.due_date, today, 'long')
+  if (urgent.state === 'late') {
+    const finish = dateText(urgent.estimated_finish, today, 'long')
+    return `: vence el ${date} y, a este ritmo, terminarás el ${finish}.`
+  }
   let rest
   if (urgent.songs_total === 0) rest = 'aún no tiene canciones'
   else if (urgent.songs_pending === 1) rest = 'le falta 1 canción'

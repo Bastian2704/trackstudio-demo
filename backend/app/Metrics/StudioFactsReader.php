@@ -45,6 +45,7 @@ final class StudioFactsReader
         foreach ($productions as $production) {
             $artist = $production->artist;
             $firstApprovals = [];
+            $verifiedDates = [];
             $songsApprovedNow = 0;
 
             foreach ($production->songs as $song) {
@@ -86,6 +87,7 @@ final class StudioFactsReader
 
                     $verifiedAt = $version->verified_at->toImmutable();
                     $verifiedVersions[] = new VerifiedVersionFact($verifiedAt);
+                    $verifiedDates[] = $verifiedAt->setTimezone(Period::TIMEZONE)->toDateString();
 
                     if ($version->review !== null) {
                         $responses[] = new ResponseFact(
@@ -118,6 +120,7 @@ final class StudioFactsReader
                 songsTotal: count($production->songs),
                 songsApprovedNow: $songsApprovedNow,
                 isOverdueNow: ProductionFact::isOverdue($dueDate, $today, count($production->songs), $songsApprovedNow),
+                firstVerifiedOn: $verifiedDates === [] ? null : min($verifiedDates),
             );
         }
 

@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/dates'
 import type { DashboardKpis } from '@/routes/dashboard/dashboardApi'
 import DashboardPage from '@/routes/dashboard/DashboardPage'
 import { problema, restaurarApi, type RespuestaSimulada } from '@/test/api'
+import { URL_ENTREGAS } from '@/test/entregas'
 import {
   conTexto,
   kpis,
@@ -35,6 +36,9 @@ import {
  * selector de periodo, estados de cada bloque por su cuenta y pie. La API
  * simulada responde por URL (`simularDashboard`); el #1 de TS-85 pasa a
  * `toContainEqual` porque la página ahora hace dos peticiones (decisión 9).
+ *
+ * TS-106 — ts-dash2.07, spec frontend TS-106 §4 tests 14 y 15: dónde va
+ * «Entregas» y que cada sección falla por su cuenta.
  */
 const URL_DASHBOARD = '/api/v1/dashboard'
 
@@ -786,5 +790,48 @@ describe('TS-105 · página', () => {
     renderDashboard(RESUMEN_OK, { ruta, kpis: conKpis(datos) })
 
     expect(await screen.findByText(conTexto(texto))).toBeTruthy()
+  })
+})
+
+describe('TS-106 · página', () => {
+  async function seccionEntregas() {
+    return screen.findByRole('region', { name: 'Entregas' })
+  }
+
+  it('«Entregas» va entre los indicadores y el resto', async () => {
+    const peticiones = renderDashboard(RESUMEN_OK)
+    const user = userEvent.setup()
+    const entregas = await seccionEntregas()
+    const artistas = await tarjeta('Artistas')
+
+    const sigue = Node.DOCUMENT_POSITION_FOLLOWING
+    expect(indicadores().compareDocumentPosition(entregas) & sigue).toBeTruthy()
+    expect(entregas.compareDocumentPosition(artistas) & sigue).toBeTruthy()
+
+    // Las entregas no dependen del periodo: cambiarlo no las vuelve a pedir.
+    await user.click(opcion('Esta semana'))
+    await waitFor(() => expect(peticionesA(peticiones, URL_KPIS)).toHaveLength(2))
+    expect(peticionesA(peticiones, URL_ENTREGAS)).toHaveLength(1)
+  })
+
+  it('si fallan las entregas, el resto sigue', async () => {
+    renderDashboard(RESUMEN_OK, { entregas: problema(500, 'INTERNAL_ERROR') })
+
+    expect(
+      await within(await seccionEntregas()).findByText('No pudimos cargar tus entregas.'),
+    ).toBeTruthy()
+    expect(await tarjetasKpi()).toHaveLength(4)
+    expect(await tarjeta('Artistas')).toBeTruthy()
+  })
+
+  it('si fallan los KPIs, las entregas siguen', async () => {
+    renderDashboard(RESUMEN_OK, { kpis: problema(500, 'INTERNAL_ERROR') })
+
+    expect(
+      await within(indicadores()).findByText('No pudimos cargar tus indicadores.'),
+    ).toBeTruthy()
+    expect(
+      await within(await seccionEntregas()).findByRole('group', { name: 'Filtrar por plazo' }),
+    ).toBeTruthy()
   })
 })

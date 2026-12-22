@@ -122,7 +122,7 @@ Notación: **periodo** = el mes o la semana elegidos, en `America/Guayaquil`; **
 - **Proyección por producción** (riesgo de entrega, la pieza central del mini-core):
   - **Ritmo** = canciones aprobadas ÷ semanas desde la primera versión verificada de la producción. (decisión del equipo)
   - **Fin estimado** = hoy + pendientes ÷ ritmo.
-  - Estados: **No llega** (fin estimado > `due_date`) · **Justo** (fin estimado a 2 días o menos de `due_date`) · **A tiempo** · **Sin datos suficientes** (menos de 2 aprobaciones o menos de 7 días de historia). (decisión del equipo)
+  - Estados: **No llega** (fin estimado > `due_date`) · **Justo** (fin estimado a 2 días o menos de `due_date`) · **A tiempo** · **Sin datos suficientes** (menos de 2 aprobaciones o menos de 7 días de historia; con 2 canciones en total basta 1 aprobación, enmienda del 2026-12-22). (decisión del equipo)
   - Orden: vencidas, No llega, Justo, A tiempo, Sin datos; después por `due_date`.
   - Se implementa como una función pura sin base de datos (`DeliveryForecast`), con tests unitarios.
 

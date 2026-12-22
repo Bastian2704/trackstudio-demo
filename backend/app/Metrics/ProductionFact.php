@@ -6,7 +6,8 @@ namespace App\Metrics;
 
 /**
  * Una producción vigente. `finishedOn` es el día en que su última canción se
- * aprobó por primera vez; `songsApprovedNow` e `isOverdueNow` son su estado de hoy.
+ * aprobó por primera vez; `songsApprovedNow` e `isOverdueNow` son su estado de hoy;
+ * `firstVerifiedOn` es el día de su primera versión verificada.
  */
 final readonly class ProductionFact
 {
@@ -20,6 +21,7 @@ final readonly class ProductionFact
         public int $songsTotal,
         public int $songsApprovedNow,
         public bool $isOverdueNow,
+        public ?string $firstVerifiedOn = null,
     ) {}
 
     /**

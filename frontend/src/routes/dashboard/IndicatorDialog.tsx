@@ -1,15 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { X } from 'lucide-react'
 import { useState, type RefObject } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import {
   fetchIndicatorDetail,
   type IndicatorDetail,
   type IndicatorId,
   type PeriodType,
 } from './dashboardApi'
+import DetailDialog from './DetailDialog'
 import {
   comparison,
   contributorRows,
@@ -32,7 +31,6 @@ interface Props {
   texts: PeriodTexts
   open: boolean
   onOpenChange: (open: boolean) => void
-  // Se abre sin Dialog.Trigger: al cerrar, el foco vuelve aquí a mano.
   returnFocus: RefObject<HTMLButtonElement | null>
 }
 
@@ -71,28 +69,15 @@ export default function IndicatorDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        finalFocus={returnFocus}
-        className="max-h-[calc(100dvh-2rem)] max-w-[560px] overflow-y-auto"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <DialogTitle>{KPI_TITLES[id]}</DialogTitle>
-            <p className="text-sm text-muted-foreground">{texts.subtitle}</p>
-          </div>
-          <button
-            type="button"
-            aria-label="Cerrar"
-            onClick={() => onOpenChange(false)}
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <X aria-hidden="true" className="size-4" />
-          </button>
-        </div>
-        {body}
-      </DialogContent>
-    </Dialog>
+    <DetailDialog
+      title={KPI_TITLES[id]}
+      subtitle={texts.subtitle}
+      open={open}
+      onOpenChange={onOpenChange}
+      returnFocus={returnFocus}
+    >
+      {body}
+    </DetailDialog>
   )
 }
 
