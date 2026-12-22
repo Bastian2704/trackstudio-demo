@@ -38,7 +38,10 @@ final readonly class DeliveryForecast
         $overdue = ProductionFact::isOverdue($dueDate, $today, $songsTotal, $songsApproved);
         $daysElapsed = $firstVerifiedOn === null ? null : self::daysBetween($firstVerifiedOn, $today);
 
-        if ($daysElapsed === null || $daysElapsed < self::MIN_DAYS || $songsApproved < self::MIN_APPROVALS) {
+        // Con 2 canciones, la segunda aprobación ya termina la producción: solo se puede medir con la primera.
+        $minApprovals = $songsTotal === 2 ? 1 : self::MIN_APPROVALS;
+
+        if ($daysElapsed === null || $daysElapsed < self::MIN_DAYS || $songsApproved < $minApprovals) {
             return new self($overdue ? DeliveryState::Overdue : DeliveryState::InsufficientData, $daysElapsed, null, null, null);
         }
 
