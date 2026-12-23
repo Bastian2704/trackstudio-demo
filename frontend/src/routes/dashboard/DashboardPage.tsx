@@ -15,6 +15,7 @@ import KpiSection from './KpiSection'
 import { footerText, periodTexts } from './kpiTexts'
 import PeriodSelector from './PeriodSelector'
 import ProcessSection from './ProcessSection'
+import QualitySection from './QualitySection'
 import SessionsSection from './SessionsSection'
 import TodaySection from './TodaySection'
 
@@ -161,6 +162,7 @@ export default function DashboardPage() {
       <DeliveriesSection />
       <TodaySection period={period} />
       <SessionsSection period={period} />
+      <QualitySection period={period} />
 
       {body}
 

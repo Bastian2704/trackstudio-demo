@@ -38,19 +38,6 @@ final class DashboardService
     private const STUDIO_TIMEZONE = Period::TIMEZONE;
 
     /**
-     * Solo las claves de `analysis` que lee `TechnicalCheck`: las series pesan
-     * unos 30 KB por versión y el dashboard no las usa
-     */
-    private const ANALYSIS_SUMMARY_SQL = <<<'SQL'
-        CASE WHEN analysis IS NULL THEN NULL ELSE jsonb_build_object(
-            'integrated_lufs', analysis->'integrated_lufs',
-            'true_peak_dbtp', analysis->'true_peak_dbtp',
-            'clip_events', analysis->'clip_events',
-            'silences', analysis->'silences'
-        ) END AS analysis
-        SQL;
-
-    /**
      * @return array{
      *     artists: array{total: int, by_status: array<string, int>},
      *     productions: array{total: int, by_format: array<string, int>},
@@ -116,7 +103,7 @@ final class DashboardService
                 'songs.versions' => fn (Relation $query) => $query
                     ->where('upload_status', UploadStatus::Verificada)
                     ->select(['id', 'song_id', 'version_number', 'change_category', 'duration_ms', 'verified_at'])
-                    ->addSelect(DB::raw(self::ANALYSIS_SUMMARY_SQL)),
+                    ->addSelect(DB::raw(TechnicalCheck::ANALYSIS_SUMMARY_SQL)),
                 'songs.versions.review',
             ])
             ->get();

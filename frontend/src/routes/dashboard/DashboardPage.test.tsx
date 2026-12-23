@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/dates'
 import type { DashboardKpis } from '@/routes/dashboard/dashboardApi'
 import DashboardPage from '@/routes/dashboard/DashboardPage'
 import { problema, restaurarApi, type RespuestaSimulada } from '@/test/api'
+import { URL_CALIDAD } from '@/test/calidad'
 import { URL_ENTREGAS } from '@/test/entregas'
 import { hoy, muchos, sesionesHoy, SOLICITUD_HOY, URL_HOY, URL_SESIONES } from '@/test/hoy'
 import {
@@ -45,6 +46,9 @@ import {
  *
  * TS-107 — ts-dash3.07, spec frontend TS-107 §4 tests 13 a 17: orden, periodo,
  * caché y fallos de «Para hoy» y «Sesiones». El pie cuenta también las sesiones.
+ *
+ * TS-108 — ts-dash4.07, spec frontend TS-108 §4 tests 12 a 15: orden, periodo y
+ * fallos de «Revisiones y calidad del audio», y los comentarios en el pie.
  */
 const URL_DASHBOARD = '/api/v1/dashboard'
 
@@ -757,7 +761,7 @@ describe('TS-105 · página', () => {
     expect(
       await screen.findByText(
         conTexto(
-          'Datos de este mes: 48 versiones verificadas, 30 respuestas de artistas y 20 sesiones. Actualizado a las 10:42.',
+          'Datos de este mes: 48 versiones verificadas, 30 respuestas de artistas, 64 comentarios y 20 sesiones. Actualizado a las 10:42.',
         ),
       ),
     ).toBeTruthy()
@@ -769,28 +773,32 @@ describe('TS-105 · página', () => {
       ruta: '/dashboard',
       datos: kpis(),
       texto:
-        'Datos de este mes: 48 versiones verificadas, 30 respuestas de artistas y 20 sesiones. Actualizado a las 10:42.',
+        'Datos de este mes: 48 versiones verificadas, 30 respuestas de artistas, 64 comentarios y 20 sesiones. Actualizado a las 10:42.',
     },
     {
       caso: 'singular',
       ruta: '/dashboard',
-      datos: kpis({ footer: { ...PIE_MES, versions_verified: 1, responses: 1, sessions: 1 } }),
+      datos: kpis({
+        footer: { ...PIE_MES, versions_verified: 1, responses: 1, comments: 1, sessions: 1 },
+      }),
       texto:
-        'Datos de este mes: 1 versión verificada, 1 respuesta de artista y 1 sesión. Actualizado a las 10:42.',
+        'Datos de este mes: 1 versión verificada, 1 respuesta de artista, 1 comentario y 1 sesión. Actualizado a las 10:42.',
     },
     {
       caso: 'cero',
       ruta: '/dashboard',
-      datos: kpis({ footer: { ...PIE_MES, versions_verified: 0, responses: 0, sessions: 0 } }),
+      datos: kpis({
+        footer: { ...PIE_MES, versions_verified: 0, responses: 0, comments: 0, sessions: 0 },
+      }),
       texto:
-        'Datos de este mes: 0 versiones verificadas, 0 respuestas de artistas y 0 sesiones. Actualizado a las 10:42.',
+        'Datos de este mes: 0 versiones verificadas, 0 respuestas de artistas, 0 comentarios y 0 sesiones. Actualizado a las 10:42.',
     },
     {
       caso: 'semana',
       ruta: '/dashboard?period=week',
       datos: semana(),
       texto:
-        'Datos de esta semana: 48 versiones verificadas, 30 respuestas de artistas y 20 sesiones. Actualizado a las 10:00.',
+        'Datos de esta semana: 48 versiones verificadas, 30 respuestas de artistas, 64 comentarios y 20 sesiones. Actualizado a las 10:00.',
     },
   ])('el pie cuenta los datos del periodo y la hora ($caso)', async ({ ruta, datos, texto }) => {
     renderDashboard(RESUMEN_OK, { ruta, kpis: conKpis(datos) })
@@ -845,7 +853,9 @@ describe('TS-106 · página', () => {
 describe('TS-107 · página', () => {
   const FALLO = problema(500, 'INTERNAL_ERROR')
 
-  async function region(nombre: 'Entregas' | 'Para hoy' | 'Sesiones') {
+  async function region(
+    nombre: 'Entregas' | 'Para hoy' | 'Sesiones' | 'Revisiones y calidad del audio',
+  ) {
     return screen.findByRole('region', { name: nombre })
   }
 
@@ -853,12 +863,19 @@ describe('TS-107 · página', () => {
     renderDashboard(RESUMEN_OK)
     await tarjeta('Artistas')
 
-    const orden = ['Indicadores', 'Entregas', 'Para hoy', 'Sesiones', 'Artistas']
+    const orden = [
+      'Indicadores',
+      'Entregas',
+      'Para hoy',
+      'Sesiones',
+      'Revisiones y calidad del audio',
+      'Artistas',
+    ]
     const regiones = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label') ?? '')
     expect(regiones.filter((nombre) => orden.includes(nombre))).toEqual(orden)
   })
 
-  it('el periodo de la URL llega a las dos secciones', async () => {
+  it('el periodo de la URL llega a las secciones', async () => {
     const peticiones = renderDashboard(RESUMEN_OK, { ruta: '/dashboard?period=week' })
 
     expect(
@@ -867,7 +884,14 @@ describe('TS-107 · página', () => {
     expect(
       await screen.findByRole('heading', { name: '¿Confirman que vienen? · esta semana' }),
     ).toBeTruthy()
-    for (const url of [URL_HOY, URL_SESIONES]) {
+    for (const nombre of [
+      'Versiones que enviaste',
+      'Revisión técnica del audio',
+      'Problemas más comunes',
+    ]) {
+      expect(await screen.findByRole('heading', { name: `${nombre} · esta semana` })).toBeTruthy()
+    }
+    for (const url of [URL_HOY, URL_SESIONES, URL_CALIDAD]) {
       expect(peticionesA(peticiones, url).map((p) => p.params)).toEqual([{ period: 'week' }])
     }
   })
@@ -1018,9 +1042,22 @@ describe('TS-107 · página', () => {
     expect(
       await within(await region('Sesiones')).findByText('No pudimos cargar tus sesiones.'),
     ).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { name: 'Versiones que enviaste · este mes' }),
+    ).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'Por hacer · 7' })).toBeTruthy()
     expect(
       await within(await region('Entregas')).findByRole('group', { name: 'Filtrar por plazo' }),
     ).toBeTruthy()
+  })
+  it('si falla «Revisiones y calidad del audio», las demás siguen', async () => {
+    renderDashboard(RESUMEN_OK, { calidad: FALLO })
+
+    expect(
+      await within(await region('Revisiones y calidad del audio')).findByText(
+        'No pudimos cargar tus revisiones.',
+      ),
+    ).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Hoy · lunes 14' })).toBeTruthy()
   })
 })

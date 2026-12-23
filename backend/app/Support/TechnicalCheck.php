@@ -22,6 +22,19 @@ final class TechnicalCheck
     ];
 
     /**
+     * Solo las claves de `analysis` que lee `evaluate()`: las series pesan unos
+     * 30 KB por versión y el dashboard no las usa.
+     */
+    public const ANALYSIS_SUMMARY_SQL = <<<'SQL'
+        CASE WHEN analysis IS NULL THEN NULL ELSE jsonb_build_object(
+            'integrated_lufs', analysis->'integrated_lufs',
+            'true_peak_dbtp', analysis->'true_peak_dbtp',
+            'clip_events', analysis->'clip_events',
+            'silences', analysis->'silences'
+        ) END AS analysis
+        SQL;
+
+    /**
      * Solo para versiones con análisis. El volumen y el pico se revisan solo en
      * un master.
      *

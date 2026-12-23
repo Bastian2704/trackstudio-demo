@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Enums\ArtistStatus;
 use App\Enums\AudioContentType;
+use App\Enums\ChangeCategory;
 use App\Enums\ProductionFormat;
 use App\Enums\ReviewDecision;
 use App\Enums\SessionAttendance;
@@ -14,6 +15,7 @@ use App\Enums\SongStatus;
 use App\Enums\UploadStatus;
 use App\Metrics\Period;
 use App\Models\Artist;
+use App\Models\Comment;
 use App\Models\Production;
 use App\Models\ProductionAccess;
 use App\Models\Song;
@@ -42,11 +44,27 @@ class DemoSeeder extends Seeder
     /** Horas que tarda el artista en decidir cada versión. */
     private const RESPONSE_HOURS = [14, 30, 52, 20, 40];
 
+    /**
+     * Medidas que se reparten por turno entre las versiones; nulo es una versión
+     * sin analizar. Las que traen volumen o pico fuera de rango son masters.
+     */
+    private const AUDIO = [
+        ['integrated_lufs' => -14.2, 'true_peak_dbtp' => -1.4],
+        ['integrated_lufs' => -17.5, 'true_peak_dbtp' => -3.1, 'master' => true],
+        ['integrated_lufs' => -16.8, 'true_peak_dbtp' => -2.6, 'clip_events' => 3],
+        null,
+        ['integrated_lufs' => -9.6, 'true_peak_dbtp' => 0.3, 'master' => true],
+        ['integrated_lufs' => -15.9, 'true_peak_dbtp' => -2.2, 'silences' => [['start_ms' => 61_000, 'end_ms' => 64_500]]],
+        ['integrated_lufs' => -13.8, 'true_peak_dbtp' => -1.2, 'master' => true],
+    ];
+
     private CarbonImmutable $now;
 
     private User $producer;
 
     private int $responses = 0;
+
+    private int $versions = 0;
 
     public function run(): void
     {
@@ -258,6 +276,8 @@ class DemoSeeder extends Seeder
     private function version(Song $song, int $number, CarbonImmutable $verifiedAt): Version
     {
         $key = "demo/{$song->id}/v{$number}.wav";
+        $audio = self::AUDIO[$this->versions++ % count(self::AUDIO)];
+        $isMaster = $audio['master'] ?? false;
 
         return Version::forceCreate([
             'song_id' => $song->id,
@@ -269,6 +289,17 @@ class DemoSeeder extends Seeder
             'upload_status' => UploadStatus::Verificada,
             'verified_at' => $verifiedAt,
             'duration_ms' => 180_000 + $song->position * 7_000,
+            // La base no admite una categoría sin descripción.
+            'change_category' => $isMaster ? ChangeCategory::Master : null,
+            'description' => $isMaster ? 'Master para revisar.' : null,
+            'analysis' => $audio === null ? null : [
+                'schema_version' => 1,
+                'integrated_lufs' => $audio['integrated_lufs'],
+                'true_peak_dbtp' => $audio['true_peak_dbtp'],
+                'clipped_samples' => ($audio['clip_events'] ?? 0) * 6,
+                'clip_events' => $audio['clip_events'] ?? 0,
+                'silences' => $audio['silences'] ?? [],
+            ],
             'uploaded_by' => $this->producer->id,
             'created_at' => $verifiedAt,
             'updated_at' => $verifiedAt,
@@ -287,6 +318,16 @@ class DemoSeeder extends Seeder
             'body' => $decision === ReviewDecision::CambiosPedidos ? 'Subir un poco la voz en el coro.' : null,
             'created_at' => $decidedAt,
         ]);
+
+        if ($decision === ReviewDecision::CambiosPedidos) {
+            Comment::forceCreate([
+                'version_id' => $version->id,
+                'author_id' => $artist->user_id,
+                'body' => 'Aquí la voz se pierde.',
+                'timestamp_ms' => 45_000,
+                'created_at' => $decidedAt,
+            ]);
+        }
 
         return $decidedAt;
     }

@@ -13,6 +13,8 @@ use App\Metrics\IndicatorResult;
 use App\Metrics\Indicators;
 use App\Metrics\PendingTasks;
 use App\Metrics\Period;
+use App\Metrics\QualityFactsReader;
+use App\Metrics\QualityStats;
 use App\Metrics\ResponseFact;
 use App\Metrics\SessionFactsReader;
 use App\Metrics\SessionStats;
@@ -21,17 +23,19 @@ use App\Metrics\StudioFactsReader;
 use App\Metrics\VerifiedVersionFact;
 use App\Metrics\WaitingTimes;
 use App\Metrics\WrittenSummary;
+use App\Support\TechnicalCheck;
 use Carbon\CarbonImmutable;
 
 /**
- * KPIs del dashboard, el detalle de cada uno, las entregas, los pendientes de hoy y las
- * sesiones. «Ahora» se toma una sola vez por petición para que todos los cálculos vean el mismo día.
+ * KPIs del dashboard, el detalle de cada uno, las entregas, los pendientes de hoy, las sesiones
+ * y la calidad. «Ahora» se toma una sola vez por petición para que todos los cálculos vean el mismo día.
  */
 final class DashboardMetricsService
 {
     public function __construct(
         private StudioFactsReader $reader,
         private SessionFactsReader $sessions,
+        private QualityFactsReader $quality,
     ) {}
 
     /** @return array<string, mixed> */
@@ -71,6 +75,7 @@ final class DashboardMetricsService
                     fn (ResponseFact $response): bool => $period->contains($response->decidedAt),
                 )),
                 'sessions' => $this->sessions->countConfirmed($period),
+                'comments' => $this->quality->countComments($period),
                 'generated_at' => $now->toIso8601String(),
             ],
         ];
@@ -139,6 +144,21 @@ final class DashboardMetricsService
         return [
             'period' => $period->toArray(),
             ...SessionStats::build($this->sessions->forStats($period, $now), $period, $now),
+            'generated_at' => $now->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function quality(PeriodType $type): array
+    {
+        $now = CarbonImmutable::now();
+        $period = Period::containing($type, $now);
+
+        return [
+            'period' => $period->toArray(),
+            ...QualityStats::build($this->quality->verifiedIn($period)),
+            // Viajan con la respuesta para que el cliente no guarde una copia.
+            'thresholds' => TechnicalCheck::THRESHOLDS,
             'generated_at' => $now->toIso8601String(),
         ];
     }
