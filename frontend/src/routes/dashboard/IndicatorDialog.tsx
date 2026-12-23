@@ -133,8 +133,11 @@ function Detail({ detail, trend, texts }: DetailProps) {
       <section className="space-y-2">
         <h3 className={HEADING_CLASS}>{texts.lastPeriods}</h3>
         <dl className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-6">
-          {trend.map(({ start, value }, i) => {
+          {trend.map((point, i) => {
+            const { start } = point
             const isCurrent = i === trend.length - 1
+            // El detalle es más reciente que la tendencia: así la lista no contradice la cifra grande.
+            const value = start === detail.period.start ? detail.value : point.value
             return (
               <div key={start} className="flex min-w-0 flex-col justify-between gap-0.5">
                 <dt className={cn('text-xs', !isCurrent && 'text-placeholder')}>
