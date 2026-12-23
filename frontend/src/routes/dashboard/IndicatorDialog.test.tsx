@@ -31,7 +31,8 @@ import {
  *
  * Contrato de GET /api/v1/dashboard/indicators/{id}: spec backend TS-105 §3.5.
  *
- * TS-108 — ts-dash4.07: test 26, los 6 valores de la tendencia.
+ * TS-108 — ts-dash4.07: test 26, los 6 valores de la tendencia. Tras la review
+ * del PR, test 27: el periodo actual de la lista coincide con la cifra grande.
  */
 beforeEach(() => {
   simularResizeObserver()
@@ -84,6 +85,17 @@ async function abrirCargado(user: UserEvent, id: IndicatorId) {
 }
 
 const normalizar = (texto: string | null) => (texto ?? '').replace(/\s+/g, ' ').trim()
+
+/** Los pares periodo y valor de «Últimos 6 meses» o «Últimas 6 semanas». */
+function valoresDeLista(dialogo: HTMLElement, titulo: string) {
+  const lista = within(dialogo)
+    .getByRole('heading', { level: 3, name: titulo })
+    .parentElement?.querySelector('dl')
+  return Array.from(lista?.querySelectorAll('dt') ?? [], (dt) => [
+    normalizar(dt.textContent),
+    normalizar(dt.nextElementSibling?.textContent ?? ''),
+  ])
+}
 
 const SIN_VALOR = { value: null, hits: null, variation: null, inputs: 0, contributors: [] }
 
@@ -603,15 +615,36 @@ describe('TS-105 · IndicatorDialog', () => {
 
     const { dialogo } = await abrirCargado(user, id)
 
-    const lista = within(dialogo)
-      .getByRole('heading', { level: 3, name: titulo })
-      .parentElement?.querySelector('dl')
-    expect(
-      Array.from(lista?.querySelectorAll('dt') ?? [], (dt) => [
-        normalizar(dt.textContent),
-        normalizar(dt.nextElementSibling?.textContent ?? ''),
-      ]),
-    ).toEqual(esperados)
+    expect(valoresDeLista(dialogo, titulo)).toEqual(esperados)
     expect(peticiones.slice(antes).map((p) => p.url)).toEqual([`${URL_DETALLE}${id}`])
+  })
+
+  // /kpis se cargó antes, con 31,4 h en diciembre; el detalle se pide al abrir.
+  it.each([
+    { caso: 'otro valor', cambios: { value: 14 }, diciembre: '14 h' },
+    { caso: 'sin valor', cambios: SIN_VALOR, diciembre: 'sin datos' },
+    {
+      caso: 'el detalle ya es de enero',
+      cambios: {
+        value: 14,
+        period: { type: 'month', start: '2027-01-01', end: '2027-01-31' },
+      },
+      diciembre: '31,4 h',
+    },
+  ])('el valor actual de la lista es el del detalle ($caso)', async ({ cambios, diciembre }) => {
+    const id = 'artist_response_time'
+    renderKpis('month', { detalle: conDetalle(id, cambios) })
+    const user = userEvent.setup()
+
+    const { dialogo } = await abrirCargado(user, id)
+
+    expect(valoresDeLista(dialogo, 'Últimos 6 meses')).toEqual([
+      ['julio', 'sin datos'],
+      ['agosto', '40 h'],
+      ['septiembre', '35,5 h'],
+      ['octubre', '30 h'],
+      ['noviembre', '26 h'],
+      ['diciembre', diciembre],
+    ])
   })
 })
