@@ -48,6 +48,9 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 export const longWeekday = (ymd: string) => WEEKDAY.format(utc(ymd))
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
+export const percentText = (part: number, total: number) =>
+  `${total === 0 ? 0 : Math.round((part / total) * 100)} %`
+
 export const daysBetween = (from: string, to: string) =>
   (utc(to).getTime() - utc(from).getTime()) / 86_400_000
 
@@ -79,6 +82,7 @@ export interface PeriodTexts {
   subtitle: string
   generatedAt: string
   trendTitle: string
+  lastPeriods: string
   trendEntry: (start: string) => string
 }
 
@@ -120,6 +124,7 @@ export function periodTexts(
       subtitle: `Esta semana · ${range}`,
       generatedAt,
       trendTitle: 'Tendencia de las últimas 6 semanas',
+      lastPeriods: 'Últimas 6 semanas',
       trendEntry: (start) => `semana del ${shortDate(start)}`,
     }
   }
@@ -136,6 +141,7 @@ export function periodTexts(
     subtitle: `Este mes · ${range}`,
     generatedAt,
     trendTitle: 'Tendencia de los últimos 6 meses',
+    lastPeriods: 'Últimos 6 meses',
     trendEntry: monthName,
   }
 }
@@ -180,10 +186,12 @@ const EMPTY_VALUE: Record<IndicatorId, string> = {
 export const emptyValue = (id: IndicatorId, t: PeriodTexts) => `${EMPTY_VALUE[id]} ${t.thisPeriod}`
 
 // Un hueco se lee «sin datos», nunca 0.
+export const trendValue = (id: IndicatorId, value: number | null) =>
+  value === null ? 'sin datos' : withUnit(id, value)
+
 export function trendLabel(kpi: KpiIndicator, t: PeriodTexts): string {
   const entries = kpi.trend.map(
-    (point) =>
-      `${t.trendEntry(point.start)}, ${point.value === null ? 'sin datos' : withUnit(kpi.id, point.value)}`,
+    (point) => `${t.trendEntry(point.start)}, ${trendValue(kpi.id, point.value)}`,
   )
   return `${t.trendTitle}: ${entries.join('; ')}`
 }
@@ -242,11 +250,12 @@ export function urgentTail(urgent: UrgentProduction, generatedAt: string): strin
 }
 
 export function footerText(data: DashboardKpis, t: PeriodTexts): string {
-  const { versions_verified, responses, sessions, generated_at } = data.footer
+  const { versions_verified, responses, comments, sessions, generated_at } = data.footer
   const versions = plural(versions_verified, 'versión verificada', 'versiones verificadas')
   const answers = plural(responses, 'respuesta de artista', 'respuestas de artistas')
+  const written = plural(comments, 'comentario', 'comentarios')
   const booked = plural(sessions, 'sesión', 'sesiones')
-  return `Datos de ${t.thisPeriod}: ${versions}, ${answers} y ${booked}. Actualizado a las ${ecuadorTime(generated_at)}.`
+  return `Datos de ${t.thisPeriod}: ${versions}, ${answers}, ${written} y ${booked}. Actualizado a las ${ecuadorTime(generated_at)}.`
 }
 
 // Los KPIs no cambian si una canción se reabre, aunque «Ojo con…» y «Proceso»

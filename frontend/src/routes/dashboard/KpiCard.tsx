@@ -76,6 +76,7 @@ export default function KpiCard({ kpi, period, texts }: Props) {
 
       <IndicatorDialog
         id={kpi.id}
+        trend={kpi.trend}
         period={period}
         texts={texts}
         open={open}

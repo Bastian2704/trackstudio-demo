@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useState, type RefObject } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import {
   fetchIndicatorDetail,
   type IndicatorDetail,
   type IndicatorId,
+  type KpiIndicator,
   type PeriodType,
 } from './dashboardApi'
 import DetailDialog from './DetailDialog'
@@ -17,6 +19,7 @@ import {
   howParts,
   KPI_TITLES,
   LIST_SUBTITLE,
+  trendValue,
   whatItMeasures,
   type PeriodTexts,
 } from './kpiTexts'
@@ -27,6 +30,7 @@ const HEADING_CLASS = 'text-sm font-semibold'
 
 interface Props {
   id: IndicatorId
+  trend: KpiIndicator['trend']
   period: PeriodType
   texts: PeriodTexts
   open: boolean
@@ -36,6 +40,7 @@ interface Props {
 
 export default function IndicatorDialog({
   id,
+  trend,
   period,
   texts,
   open,
@@ -65,7 +70,7 @@ export default function IndicatorDialog({
       </div>
     )
   } else {
-    body = <Detail detail={query.data} texts={texts} />
+    body = <Detail detail={query.data} trend={trend} texts={texts} />
   }
 
   return (
@@ -81,7 +86,13 @@ export default function IndicatorDialog({
   )
 }
 
-function Detail({ detail, texts }: { detail: IndicatorDetail; texts: PeriodTexts }) {
+interface DetailProps {
+  detail: IndicatorDetail
+  trend: KpiIndicator['trend']
+  texts: PeriodTexts
+}
+
+function Detail({ detail, trend, texts }: DetailProps) {
   const [expanded, setExpanded] = useState(false)
   const rows = contributorRows(detail)
   const visible = expanded ? rows : rows.slice(0, VISIBLE_ROWS)
@@ -117,6 +128,31 @@ function Detail({ detail, texts }: { detail: IndicatorDetail; texts: PeriodTexts
           )}
           <span className="text-sm text-muted-foreground">{comparison(detail, texts)}</span>
         </p>
+      </section>
+
+      <section className="space-y-2">
+        <h3 className={HEADING_CLASS}>{texts.lastPeriods}</h3>
+        <dl className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-6">
+          {trend.map(({ start, value }, i) => {
+            const isCurrent = i === trend.length - 1
+            return (
+              <div key={start} className="flex min-w-0 flex-col justify-between gap-0.5">
+                <dt className={cn('text-xs', !isCurrent && 'text-placeholder')}>
+                  {texts.trendEntry(start)}
+                </dt>
+                <dd
+                  className={cn(
+                    'text-sm tabular-nums',
+                    value === null ? 'text-placeholder' : 'font-semibold',
+                    value !== null && isCurrent && 'text-accent-foreground',
+                  )}
+                >
+                  {trendValue(detail.id, value)}
+                </dd>
+              </div>
+            )
+          })}
+        </dl>
       </section>
 
       <section className="space-y-2">

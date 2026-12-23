@@ -4,6 +4,7 @@ import type { Artist } from '../artists/artistSchema'
 import type { PRODUCTION_FORMATS } from '../productions/productionSchema'
 import type { SessionAttendance } from '../sessions/sessionApi'
 import type { SongStatus } from '../songs/songSchema'
+import type { TechnicalCheckResult } from '../versions/versionSchema'
 
 import { api } from '@/lib/api'
 
@@ -100,6 +101,7 @@ export interface DashboardKpis {
   footer: {
     versions_verified: number
     responses: number
+    comments: number
     sessions: number
     generated_at: string
   }
@@ -266,6 +268,24 @@ export interface DashboardSessions {
   generated_at: string
 }
 
+export type AudioProblem = 'volume_low' | 'volume_high' | 'true_peak' | 'clipping' | 'silence'
+
+export interface DashboardQuality {
+  period: PeriodRange
+  versions: {
+    total: number
+    approved: number
+    changes_requested: number
+    unanswered: number
+    without_comments: number
+  }
+  technical_check: { clean: number; with_problems: number; not_reviewed: number }
+  // De más a menos versiones. Una versión puede contar en varios problemas.
+  problems: { type: AudioProblem; versions: number }[]
+  thresholds: TechnicalCheckResult['thresholds']
+  generated_at: string
+}
+
 // El periodo va siempre explícito: la petición dice lo que pinta la pantalla.
 export async function fetchDashboardKpis(period: PeriodType): Promise<DashboardKpis> {
   const res = await api.get<{ data: DashboardKpis }>('/api/v1/dashboard/kpis', {
@@ -306,6 +326,13 @@ export async function fetchDashboardSessions(period: PeriodType): Promise<Dashbo
   return res.data.data
 }
 
+export async function fetchDashboardQuality(period: PeriodType): Promise<DashboardQuality> {
+  const res = await api.get<{ data: DashboardQuality }>('/api/v1/dashboard/quality', {
+    params: { period },
+  })
+  return res.data.data
+}
+
 // Lo pendiente se resuelve en otras pantallas: al volver se pide de nuevo, sin esperar a la caché.
 // Al cambiar de periodo se conserva lo anterior a la vista hasta que llega la respuesta.
 const ALWAYS_FRESH = { staleTime: 0, placeholderData: keepPreviousData }
@@ -323,5 +350,13 @@ export function sessionsQuery(period: PeriodType) {
     queryKey: ['dashboard', 'sessions', period],
     queryFn: () => fetchDashboardSessions(period),
     ...ALWAYS_FRESH,
+  })
+}
+
+export function qualityQuery(period: PeriodType) {
+  return queryOptions({
+    queryKey: ['dashboard', 'quality', period],
+    queryFn: () => fetchDashboardQuality(period),
+    placeholderData: keepPreviousData,
   })
 }
