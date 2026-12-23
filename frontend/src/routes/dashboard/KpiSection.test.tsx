@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -25,6 +25,8 @@ import {
  * (valor, variación, vacío y tendencia), resumen escrito y carga de la sección.
  *
  * Contrato de GET /api/v1/dashboard/kpis: spec backend TS-105 §3.4.
+ *
+ * TS-108 — ts-dash4.07: test 25, la tendencia enseña sus valores.
  */
 beforeEach(() => {
   simularResizeObserver()
@@ -453,5 +455,31 @@ describe('TS-105 · KpiSection', () => {
     ).toHaveLength(4)
     expect(indicadores().getAttribute('aria-busy')).not.toBe('true')
     expect(within(indicadores()).getAllByRole('heading', { level: 3 })).toHaveLength(4)
+  })
+  it.each<{ caso: string; period: PeriodType; punto: number; texto: string }>([
+    { caso: 'cuarto mes', period: 'month', punto: 3, texto: 'octubre · 75 %' },
+    { caso: 'mes sin datos', period: 'month', punto: 0, texto: 'julio · sin datos' },
+    { caso: 'cuarta semana', period: 'week', punto: 3, texto: 'semana del 30 nov · 75 %' },
+  ])('la tendencia enseña el periodo bajo el ratón ($caso)', async ({ period, punto, texto }) => {
+    renderKpis(period)
+    const seccion = await tarjeta('on_time_deliveries')
+    const grafico = await waitFor(() => {
+      const encontrado = seccion.querySelector('.recharts-wrapper')
+      if (!encontrado?.querySelector('.recharts-line')) throw new Error('Gráfico sin dibujar')
+      return encontrado
+    })
+    expect(within(seccion).queryByText(conTexto(texto))).toBeNull()
+
+    // Los 6 puntos se reparten por el ancho que Recharts da al dibujo.
+    const ancho = Number(grafico.querySelector('svg')?.getAttribute('width'))
+    // El 4 deja el primero dentro del dibujo, que tiene margen.
+    fireEvent.mouseMove(grafico, { clientX: Math.max(4, (ancho / 5) * punto), clientY: 16 })
+
+    const tooltip = await within(seccion).findByText(conTexto(texto))
+    expect(tooltip.closest('[aria-hidden="true"]')).not.toBeNull()
+
+    fireEvent.mouseLeave(grafico)
+
+    await waitFor(() => expect(within(seccion).queryByText(conTexto(texto))).toBeNull())
   })
 })

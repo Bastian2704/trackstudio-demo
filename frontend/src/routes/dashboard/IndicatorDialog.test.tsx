@@ -15,8 +15,10 @@ import {
   peticionesA,
   periodoDe,
   retener,
+  semana,
   simularDashboard,
   simularResizeObserver,
+  sinDatos,
   TITULOS,
   URL_DETALLE,
   type OpcionesDashboard,
@@ -28,6 +30,8 @@ import {
  * el foco.
  *
  * Contrato de GET /api/v1/dashboard/indicators/{id}: spec backend TS-105 §3.5.
+ *
+ * TS-108 — ts-dash4.07: test 26, los 6 valores de la tendencia.
  */
 beforeEach(() => {
   simularResizeObserver()
@@ -542,5 +546,72 @@ describe('TS-105 · IndicatorDialog', () => {
     expect(
       await within(dialogo).findByText(conTexto('Promedio de las 12 respuestas de esta semana.')),
     ).toBeTruthy()
+  })
+  it.each<{
+    caso: string
+    period: PeriodType
+    titulo: string
+    sinValor?: boolean
+    esperados: string[][]
+  }>([
+    {
+      caso: 'mes',
+      period: 'month',
+      titulo: 'Últimos 6 meses',
+      esperados: [
+        ['julio', 'sin datos'],
+        ['agosto', '40 h'],
+        ['septiembre', '35,5 h'],
+        ['octubre', '30 h'],
+        ['noviembre', '26 h'],
+        ['diciembre', '31,4 h'],
+      ],
+    },
+    {
+      caso: 'semana',
+      period: 'week',
+      titulo: 'Últimas 6 semanas',
+      esperados: [
+        ['semana del 9 nov', 'sin datos'],
+        ['semana del 16 nov', '40 h'],
+        ['semana del 23 nov', '35,5 h'],
+        ['semana del 30 nov', '30 h'],
+        ['semana del 7 dic', '26 h'],
+        ['semana del 14 dic', '31,4 h'],
+      ],
+    },
+    {
+      caso: 'sin valor actual',
+      period: 'month',
+      titulo: 'Últimos 6 meses',
+      sinValor: true,
+      esperados: ['julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'].map(
+        (mes) => [mes, 'sin datos'],
+      ),
+    },
+  ])('el modal enseña los 6 valores ($caso)', async ({ period, titulo, sinValor, esperados }) => {
+    const id = 'artist_response_time'
+    const porKpi = sinValor ? { [id]: sinDatos(period) } : {}
+    const datos = period === 'week' ? semana({}, porKpi) : kpis({}, porKpi)
+    const peticiones = renderKpis(period, {
+      kpis: { status: 200, data: { data: datos } },
+      ...(sinValor && { detalle: conDetalle(id, SIN_VALOR) }),
+    })
+    const user = userEvent.setup()
+    await botonInfo(id)
+    const antes = peticiones.length
+
+    const { dialogo } = await abrirCargado(user, id)
+
+    const lista = within(dialogo)
+      .getByRole('heading', { level: 3, name: titulo })
+      .parentElement?.querySelector('dl')
+    expect(
+      Array.from(lista?.querySelectorAll('dt') ?? [], (dt) => [
+        normalizar(dt.textContent),
+        normalizar(dt.nextElementSibling?.textContent ?? ''),
+      ]),
+    ).toEqual(esperados)
+    expect(peticiones.slice(antes).map((p) => p.url)).toEqual([`${URL_DETALLE}${id}`])
   })
 })
