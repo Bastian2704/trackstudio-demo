@@ -22,6 +22,7 @@ export interface DonutPart {
 interface Props {
   title: string
   column: string
+  valueColumn: string
   parts: DonutPart[]
   center: { value: string; label: string }
   partValue: (part: DonutPart) => string
@@ -31,7 +32,14 @@ const ActiveKey = createContext<string | null>(null)
 
 const isDimmed = (active: string | null, key: string) => active !== null && active !== key
 
-export default function DonutChart({ title, column, parts, center, partValue }: Props) {
+export default function DonutChart({
+  title,
+  column,
+  valueColumn,
+  parts,
+  center,
+  partValue,
+}: Props) {
   const [hovered, setHovered] = useState<string | null>(null)
   // Una parte en 0 no está en el anillo: no hay nada que resaltar.
   const active = parts.find((part) => part.key === hovered && part.value > 0)
@@ -88,7 +96,7 @@ export default function DonutChart({ title, column, parts, center, partValue }: 
         <thead className="sr-only">
           <tr>
             <th scope="col">{column}</th>
-            <th scope="col">Versiones</th>
+            <th scope="col">{valueColumn}</th>
           </tr>
         </thead>
         <tbody>
