@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -941,6 +941,7 @@ describe('TS-109 · página', () => {
     await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })
 
     expect(botonTodas().getAttribute('aria-expanded')).toBe('false')
+    expect(seccion.getAttribute('aria-busy')).toBeNull()
     expect(within(seccion).getByRole('heading', { level: 2 }).contains(botonTodas())).toBe(true)
     expect(
       document.getElementById(botonTodas().getAttribute('aria-describedby') ?? '')?.textContent,
@@ -995,6 +996,27 @@ describe('TS-109 · página', () => {
     await user.click(within(seccion).getByRole('button', { name: 'Reintentar' }))
 
     expect(await within(seccion).findByRole('table', { name: 'Producciones' })).toBeTruthy()
+  })
+
+  it('si falla al actualizarse, la tabla abierta sigue a la vista', async () => {
+    let falla = false
+    const peticiones = simularDashboard({ resumen: () => (falla ? FALLO : RESUMEN_OK) })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(pagina(queryClient))
+    const seccion = await abrirTodas()
+    await within(seccion).findByRole('table', { name: 'Producciones' })
+
+    falla = true
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['dashboard', 'process'] })
+      // TanStack Query avisa a los componentes en el siguiente turno.
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    expect(peticionesA(peticiones, URL_DASHBOARD)).toHaveLength(2)
+    expect(queryClient.getQueryState(['dashboard', 'process'])?.status).toBe('error')
+    expect(within(seccion).queryByText('No pudimos cargar tus producciones.')).toBeNull()
+    expect(within(seccion).getByRole('table', { name: 'Producciones' })).toBeTruthy()
   })
 
   it.each([
