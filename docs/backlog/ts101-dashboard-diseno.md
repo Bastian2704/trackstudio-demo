@@ -72,7 +72,7 @@ Orden de arriba abajo, de lo urgente a lo analítico. El selector **Este mes / E
 | Revisiones y calidad del audio | Dona «Versiones que enviaste» + «Nadie comentó» · dona «Revisión técnica del audio» · «Problemas más comunes» (barras sobre N versiones revisadas). |
 | Qué produces · 6 meses | Dona «Terminadas por formato» · tabla «Cuánto trabajo lleva cada formato». |
 | Estudio | «Espacio usado» de 100 GB (en uso / borrado / subidas que fallaron) · «Qué ocupa más» (producción o artista) · «Artistas» por estado e invitaciones. |
-| Todas las producciones | La tabla actual de `TS-95`, plegada. Entra en `TS-109` (decisión del equipo, 2026-12-28). |
+| Todas las producciones | La tabla actual de `TS-95`, plegada. Entra en `TS-109` y pide sus datos al abrirse (decisión del equipo, 2026-12-28). |
 | Pie | «Datos de este mes: N versiones, N respuestas, N comentarios y N sesiones. Actualizado a las HH:MM.» |
 
 **Modal ⓘ** (sustituye al panel lateral; decisión del equipo): «Qué mide», «Cómo sale el número» (cuántos datos entraron, el resultado y el del periodo anterior) y «Las que más pesaron» (hasta 3 + «Ver todas»). Usa el `Dialog` de shadcn que ya está en `frontend/src/components/ui/dialog.tsx`.
@@ -162,10 +162,10 @@ Dentro de cada tipo, del más antiguo al más nuevo. Como mucho 8 visibles y «V
 - **Espacio usado** sobre una cuota de **100 GB** (decisión del equipo; una constante, como los umbrales). Desglose:
   - **En uso:** versiones vigentes `verificada`.
   - **Borrado, aún ocupa espacio:** versiones con `deleted_at` que llegaron a `verificada`. El audio sigue en S3 hasta la purga (D4.5, HU-12).
-  - **Subidas que fallaron:** `fallida`, más las `pendiente` vencidas según `Version::ABANDON_AFTER_MINUTES`, por su `size_bytes` declarado.
+  - **Subidas que fallaron:** `fallida`, más las `pendiente` vencidas según `Version::ABANDON_AFTER_MINUTES`, por su `size_bytes` declarado. No suman en el total ni en la barra: se muestran aparte como «hasta N», porque pocas llegan a S3 (decisión del equipo, 2026-12-28).
   - Es una **aproximación desde la base de datos**, no un inventario de S3: el texto del ⓘ lo dice.
 - **Qué ocupa más:** espacio en uso por producción o por artista, las 5 primeras y «Otras N».
-- **Artistas:** por `status` (`ArtistStatus`), separando las invitaciones vencidas (`invitado` con `invitation_expires_at` pasado). Debajo, los nombres de los que no aceptaron (hasta 5).
+- **Artistas:** por `status` (`ArtistStatus`), separando las invitaciones vencidas (`invitado` con `invitation_expires_at` pasado) y los que aún no se han invitado (`invitado` sin esa fecha; decisión del equipo, 2026-12-28). Debajo, los nombres de los que no aceptaron (hasta 5).
 
 ### 6.10 Pie
 
