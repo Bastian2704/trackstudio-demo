@@ -8,12 +8,9 @@ import DonutChart, { type DonutPart } from './DonutChart'
 import { percentText, periodName, plural } from './kpiTexts'
 import { PROBLEM_LABELS, problemsNote } from './qualityTexts'
 import SectionError from './SectionError'
+import { BLOCK_CLASS, BLOCK_TITLE_CLASS, COLUMNS_CLASS } from './sectionStyles'
 
 const TITLE = 'Revisiones y calidad del audio'
-const COLUMNS_CLASS =
-  'grid gap-8 md:grid-cols-2 xl:grid-cols-3 [&>:last-child]:md:col-span-2 [&>:last-child]:xl:col-span-1'
-const BLOCK_CLASS = 'min-w-0 space-y-3'
-const BLOCK_TITLE_CLASS = 'text-[13px] font-semibold text-muted-foreground'
 
 const GOOD = { color: 'var(--success)', icon: CircleCheck, iconClass: 'text-success' }
 const BAD = { color: 'var(--warning)', iconClass: 'text-warning' }
@@ -128,6 +125,7 @@ function Reviews({ versions, thisPeriod }: ReviewsProps) {
       <DonutChart
         title={title}
         column="Respuesta"
+        valueColumn="Versiones"
         parts={parts}
         center={{ value: String(total), label: total === 1 ? 'versión' : 'versiones' }}
         partValue={(part) => String(part.value)}
@@ -194,6 +192,7 @@ function TechnicalReview({ check, thisPeriod }: TechnicalReviewProps) {
       <DonutChart
         title={title}
         column="Resultado"
+        valueColumn="Versiones"
         parts={parts}
         center={{ value: percentText(clean, total), label: 'sin problemas' }}
         partValue={(part) => percentText(part.value, total)}

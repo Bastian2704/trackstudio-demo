@@ -150,6 +150,24 @@ it('da datos a la sección de calidad a mitad de mes', function () {
         ->and(consultarKpis()['footer']['comments'])->toBeGreaterThan(0);
 });
 
+/*
+| TS-109 — S8 (docs/specs/backend/TS-109.md §3.9 y §4)
+*/
+
+it('da datos a los formatos y al estudio a mitad de mes', function () {
+    $this->travelTo(CarbonImmutable::parse(AHORA_DE_METRICAS));
+    $this->seed(DemoSeeder::class);
+
+    $estudio = consultarEstudio();
+    $porEstado = $estudio['artists'];
+    unset($porEstado['not_accepted']);
+
+    expect(min(array_column(consultarFormatos()['formats'], 'finished')))->toBeGreaterThan(0)
+        ->and(min($estudio['storage']))->toBeGreaterThan(0)
+        ->and($estudio['top']['by_production']['others']['count'])->toBeGreaterThan(0)
+        ->and(min($porEstado))->toBeGreaterThan(0);
+});
+
 it('no duplica los datos ni toca los que ya había', function () {
     $previa = Production::factory()->create(['name' => 'Producción propia']);
 

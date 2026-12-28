@@ -1393,3 +1393,36 @@ function consultarCalidad(string $periodo = 'month'): array
 
     return test()->getJson("/api/v1/dashboard/quality?period={$periodo}")->assertOk()->json('data');
 }
+
+/*
+|--------------------------------------------------------------------------
+| Helpers de TS-109 (docs/specs/backend/TS-109.md §4)
+|--------------------------------------------------------------------------
+|
+| Los usan DashboardProductionMixTest, DashboardStudioTest y DemoSeederTest.
+|
+*/
+
+/**
+ * Pide «Qué produces» como productor y devuelve `data`.
+ *
+ * @return array<string, mixed>
+ */
+function consultarFormatos(): array
+{
+    impersonarToken(claimsDeToken('productor'));
+
+    return test()->getJson('/api/v1/dashboard/production-mix')->assertOk()->json('data');
+}
+
+/**
+ * Pide «Estudio» como productor y devuelve `data`.
+ *
+ * @return array<string, mixed>
+ */
+function consultarEstudio(): array
+{
+    impersonarToken(claimsDeToken('productor'));
+
+    return test()->getJson('/api/v1/dashboard/studio')->assertOk()->json('data');
+}

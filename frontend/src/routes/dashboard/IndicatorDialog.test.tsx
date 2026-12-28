@@ -127,7 +127,7 @@ describe('TS-105 · IndicatorDialog', () => {
     expect(modal.getByText('Este mes · diciembre, del 1 al 14')).toBeTruthy()
     expect(
       modal.getByText(
-        'Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión. Solo cuenta las respuestas de este mes; la de «Proceso» cuenta desde el inicio.',
+        'Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión. Solo cuenta las respuestas de este mes; la de «Todas las producciones» cuenta desde el inicio.',
       ),
     ).toBeTruthy()
     expect(modal.getByRole('heading', { level: 3, name: 'Cómo sale el número' })).toBeTruthy()
@@ -500,7 +500,7 @@ describe('TS-105 · IndicatorDialog', () => {
     {
       id: 'artist_response_time' as const,
       texto:
-        'Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión. Solo cuenta las respuestas de este mes; la de «Proceso» cuenta desde el inicio.',
+        'Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión. Solo cuenta las respuestas de este mes; la de «Todas las producciones» cuenta desde el inicio.',
     },
     {
       id: 'changes_per_song' as const,

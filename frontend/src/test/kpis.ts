@@ -11,6 +11,7 @@ import type {
 import { problema, simularApi, type PeticionRegistrada, type RespuestaSimulada } from '@/test/api'
 import { calidad, URL_CALIDAD } from '@/test/calidad'
 import { entregas, URL_ENTREGAS } from '@/test/entregas'
+import { estudio, formatos, URL_ESTUDIO, URL_FORMATOS } from '@/test/estudio'
 import { hoy, sesionesHoy, URL_HOY, URL_SESIONES } from '@/test/hoy'
 
 /*
@@ -297,7 +298,7 @@ export type Responder =
   | ((peticion: PeticionRegistrada) => RespuestaSimulada | Promise<RespuestaSimulada>)
 
 export interface OpcionesDashboard {
-  /** GET /api/v1/dashboard (TS-85/TS-95). Sin él, 404. */
+  /** GET /api/v1/dashboard (TS-95; desde TS-109, solo `process`). Sin él, 404. */
   resumen?: Responder
   /** GET /api/v1/dashboard/kpis. Por defecto, `kpis()` o `semana()` según `period`. */
   kpis?: Responder
@@ -311,6 +312,10 @@ export interface OpcionesDashboard {
   sesiones?: Responder
   /** GET /api/v1/dashboard/quality (TS-108). Por defecto, `calidad()` del periodo pedido. */
   calidad?: Responder
+  /** GET /api/v1/dashboard/production-mix (TS-109). Por defecto, `formatos()`. */
+  formatos?: Responder
+  /** GET /api/v1/dashboard/studio (TS-109). Por defecto, `estudio()`. */
+  estudio?: Responder
 }
 
 export function periodoDe(peticion: PeticionRegistrada): PeriodType {
@@ -348,6 +353,12 @@ export function simularDashboard(opciones: OpcionesDashboard = {}): PeticionRegi
     if (peticion.url === URL_CALIDAD) {
       const datos = calidad({}, periodoDe(peticion))
       return responder(opciones.calidad ?? { status: 200, data: { data: datos } }, peticion)
+    }
+    if (peticion.url === URL_FORMATOS) {
+      return responder(opciones.formatos ?? { status: 200, data: { data: formatos() } }, peticion)
+    }
+    if (peticion.url === URL_ESTUDIO) {
+      return responder(opciones.estudio ?? { status: 200, data: { data: estudio() } }, peticion)
     }
     if (peticion.url === '/api/v1/dashboard' && opciones.resumen) {
       return responder(opciones.resumen, peticion)

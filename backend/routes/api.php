@@ -8,8 +8,10 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardDeliveriesController;
 use App\Http\Controllers\DashboardIndicatorController;
 use App\Http\Controllers\DashboardKpiController;
+use App\Http\Controllers\DashboardProductionMixController;
 use App\Http\Controllers\DashboardQualityController;
 use App\Http\Controllers\DashboardSessionsController;
+use App\Http\Controllers\DashboardStudioController;
 use App\Http\Controllers\DashboardTodayController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvitationController;
@@ -67,6 +69,18 @@ Route::get('/dashboard/sessions', DashboardSessionsController::class)
     ]);
 
 Route::get('/dashboard/quality', DashboardQualityController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::get('/dashboard/production-mix', DashboardProductionMixController::class)
+    ->middleware([
+        'auth:auth0-api',
+        'can:perform-producer-action',
+    ]);
+
+Route::get('/dashboard/studio', DashboardStudioController::class)
     ->middleware([
         'auth:auth0-api',
         'can:perform-producer-action',

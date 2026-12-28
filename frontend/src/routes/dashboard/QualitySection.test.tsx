@@ -85,6 +85,10 @@ describe('TS-108 · QualitySection', () => {
       ['Con cambios', '22 · 46 %'],
       ['Sin respuesta', '8 · 17 %'],
     ])
+    for (const nombre of ['Versiones que enviaste', 'Revisión técnica del audio']) {
+      const encabezados = within(tabla(`${nombre} · este mes`)).getAllByRole('columnheader')
+      expect(encabezados.at(-1)?.textContent).toBe('Versiones')
+    }
     expect(datos()).toEqual([['Nadie comentó', '15 de 48 · 31 %']])
     expect(within(seccion()).getByRole('heading', { level: 2, name: SECCION })).toBeTruthy()
     expect(within(seccion()).getByText(SUBTITULO)).toBeTruthy()

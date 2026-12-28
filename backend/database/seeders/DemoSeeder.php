@@ -124,6 +124,7 @@ class DemoSeeder extends Seeder
 
         $this->pendingTasks($raices, $neon, $pumas);
         $this->sessions($raices, $neon, $luz);
+        $this->studioState($ana, $luna, $mateo);
     }
 
     /** Una revisión vencida, unos cambios por hacer y una invitación que nadie aceptó. */
@@ -139,14 +140,7 @@ class DemoSeeder extends Seeder
         $this->review($this->version($reworked, 2, $requestedAt->addHours(20)), $pumas, ReviewDecision::CambiosPedidos);
         $reworked->update(['status' => SongStatus::EnProgreso]);
 
-        $marco = Artist::forceCreate([
-            'name' => 'Marco Ríos',
-            'email' => 'demo.marco-rios@example.com',
-            'status' => ArtistStatus::Invitado,
-            'invited_at' => $this->now->subDays(10),
-            'invitation_expires_at' => $this->now->subDays(3),
-            'created_by' => $this->producer->id,
-        ]);
+        $marco = $this->artistWithoutAccount('Marco Ríos', invitedDaysAgo: 10);
         // Sin un acceso vigente, su invitación vencida no saldría entre los pendientes.
         $production = $this->production($marco, 'Primera toma', ProductionFormat::Sencillo, dueIn: null, songs: 0, approved: 0, start: 10);
         ProductionAccess::forceCreate([
@@ -155,6 +149,39 @@ class DemoSeeder extends Seeder
             'granted_by' => $this->producer->id,
             'granted_at' => $this->now->subDays(10),
         ]);
+    }
+
+    /**
+     * Terminadas de los otros formatos, audio borrado, una subida fallida y un artista en cada estado.
+     * Va al final: las medidas de audio se reparten por turno y, antes, cambiaría las demás cifras.
+     */
+    private function studioState(Artist $ana, Artist $luna, Artist $mateo): void
+    {
+        $this->production($luna, 'Mapa nocturno', ProductionFormat::Album, dueIn: -38, songs: 8, approved: 8, start: 110, end: 40);
+        $single = $this->production($ana, 'Faro', ProductionFormat::Sencillo, dueIn: -10, songs: 1, approved: 1, start: 30, end: 12);
+
+        $failedAt = $this->now->subDays(28);
+        $song = $single->songs()->firstOrFail();
+        Version::forceCreate([
+            'song_id' => $song->id,
+            'version_number' => 2,
+            's3_key' => "demo/{$song->id}/v2.wav",
+            'content_type' => AudioContentType::Wav,
+            'size_bytes' => 38_000_000,
+            'upload_status' => UploadStatus::Fallida,
+            'uploaded_by' => $this->producer->id,
+            'created_at' => $failedAt,
+            'updated_at' => $failedAt,
+        ]);
+
+        $discarded = $this->production($mateo, 'Toma descartada', ProductionFormat::Sencillo, dueIn: null, songs: 1, approved: 1, start: 60, end: 45);
+        $discarded->songs()->firstOrFail()->versions()->delete();
+        $discarded->songs()->delete();
+        $discarded->delete();
+
+        $this->artistWithoutAccount('Vera Solís', invitedDaysAgo: 2);
+        $this->artistWithoutAccount('Nora Paz', invitedDaysAgo: null);
+        $this->artist('Bruno Cano')->update(['status' => ArtistStatus::Inactivo]);
     }
 
     private function sessions(Production $raices, Production $neon, Production $luz): void
@@ -341,6 +368,21 @@ class DemoSeeder extends Seeder
             'email' => $user->email,
             'status' => ArtistStatus::Activo,
             'user_id' => $user->id,
+            'created_by' => $this->producer->id,
+        ]);
+    }
+
+    /** Sin `$invitedDaysAgo`, está dado de alta pero nadie lo ha invitado. */
+    private function artistWithoutAccount(string $name, ?int $invitedDaysAgo): Artist
+    {
+        $invitedAt = $invitedDaysAgo === null ? null : $this->now->subDays($invitedDaysAgo);
+
+        return Artist::forceCreate([
+            'name' => $name,
+            'email' => 'demo.'.Str::slug($name).'@example.com',
+            'status' => ArtistStatus::Invitado,
+            'invited_at' => $invitedAt,
+            'invitation_expires_at' => $invitedAt?->addDays(7),
             'created_by' => $this->producer->id,
         ]);
     }

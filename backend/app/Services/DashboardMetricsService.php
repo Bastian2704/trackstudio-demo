@@ -13,13 +13,16 @@ use App\Metrics\IndicatorResult;
 use App\Metrics\Indicators;
 use App\Metrics\PendingTasks;
 use App\Metrics\Period;
+use App\Metrics\ProductionMix;
 use App\Metrics\QualityFactsReader;
 use App\Metrics\QualityStats;
 use App\Metrics\ResponseFact;
 use App\Metrics\SessionFactsReader;
 use App\Metrics\SessionStats;
+use App\Metrics\StorageStats;
 use App\Metrics\StudioFacts;
 use App\Metrics\StudioFactsReader;
+use App\Metrics\StudioStateReader;
 use App\Metrics\VerifiedVersionFact;
 use App\Metrics\WaitingTimes;
 use App\Metrics\WrittenSummary;
@@ -27,15 +30,19 @@ use App\Support\TechnicalCheck;
 use Carbon\CarbonImmutable;
 
 /**
- * KPIs del dashboard, el detalle de cada uno, las entregas, los pendientes de hoy, las sesiones
- * y la calidad. «Ahora» se toma una sola vez por petición para que todos los cálculos vean el mismo día.
+ * KPIs del dashboard, el detalle de cada uno, las entregas, los pendientes de hoy, las sesiones,
+ * la calidad, los formatos y el estado del estudio. «Ahora» se toma una sola vez por petición para que todos los cálculos vean el mismo día.
  */
 final class DashboardMetricsService
 {
+    /** Meses que resume «Qué produces», con el actual incluido. */
+    private const MIX_MONTHS = 6;
+
     public function __construct(
         private StudioFactsReader $reader,
         private SessionFactsReader $sessions,
         private QualityFactsReader $quality,
+        private StudioStateReader $studio,
     ) {}
 
     /** @return array<string, mixed> */
@@ -159,6 +166,34 @@ final class DashboardMetricsService
             ...QualityStats::build($this->quality->verifiedIn($period)),
             // Viajan con la respuesta para que el cliente no guarde una copia.
             'thresholds' => TechnicalCheck::THRESHOLDS,
+            'generated_at' => $now->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function productionMix(): array
+    {
+        $now = CarbonImmutable::now();
+        $months = Period::containing(PeriodType::Month, $now)->lastN(self::MIX_MONTHS);
+        $first = $months[0];
+        $last = $months[self::MIX_MONTHS - 1];
+
+        return [
+            'period' => ['start' => $first->start->toDateString(), 'end' => $last->end->toDateString()],
+            'formats' => ProductionMix::build($this->reader->read($now), $first, $last),
+            'generated_at' => $now->toIso8601String(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function studio(): array
+    {
+        $now = CarbonImmutable::now();
+
+        return [
+            'storage' => ['quota_bytes' => StorageStats::QUOTA_BYTES, ...$this->studio->storage($now)],
+            'top' => StorageStats::top($this->studio->usageByProduction()),
+            'artists' => $this->studio->artists($now),
             'generated_at' => $now->toIso8601String(),
         ];
     }
