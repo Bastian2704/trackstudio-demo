@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Metrics;
 
+use App\Enums\ProductionFormat;
+
 /**
  * Una producción vigente. `finishedOn` es el día en que su última canción se
  * aprobó por primera vez; `songsApprovedNow` e `isOverdueNow` son su estado de hoy;
- * `firstVerifiedOn` es el día de su primera versión verificada.
+ * `firstVerifiedOn` es el día de su primera versión verificada y `createdOn`, el de su alta.
  */
 final readonly class ProductionFact
 {
@@ -22,6 +24,8 @@ final readonly class ProductionFact
         public int $songsApprovedNow,
         public bool $isOverdueNow,
         public ?string $firstVerifiedOn = null,
+        public ?ProductionFormat $format = null,
+        public ?string $createdOn = null,
     ) {}
 
     /**

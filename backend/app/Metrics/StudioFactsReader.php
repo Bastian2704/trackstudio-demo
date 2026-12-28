@@ -26,7 +26,7 @@ final class StudioFactsReader
         $today = $now->setTimezone(Period::TIMEZONE)->toDateString();
 
         $productions = Production::query()
-            ->select(['id', 'artist_id', 'name', 'due_date'])
+            ->select(['id', 'artist_id', 'name', 'format', 'due_date', 'created_at'])
             ->with([
                 // Con borrados: una producción vigente sigue mostrando a su artista.
                 'artist' => fn ($query) => $query->withTrashed()->select(['id', 'name']),
@@ -136,6 +136,8 @@ final class StudioFactsReader
                 songsApprovedNow: $songsApprovedNow,
                 isOverdueNow: ProductionFact::isOverdue($dueDate, $today, count($production->songs), $songsApprovedNow),
                 firstVerifiedOn: $verifiedDates === [] ? null : min($verifiedDates),
+                format: $production->format,
+                createdOn: $production->created_at?->toImmutable()->setTimezone(Period::TIMEZONE)->toDateString(),
             );
         }
 
