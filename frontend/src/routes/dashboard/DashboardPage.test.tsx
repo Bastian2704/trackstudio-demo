@@ -10,6 +10,7 @@ import DashboardPage from '@/routes/dashboard/DashboardPage'
 import { problema, restaurarApi, type RespuestaSimulada } from '@/test/api'
 import { URL_CALIDAD } from '@/test/calidad'
 import { URL_ENTREGAS } from '@/test/entregas'
+import { estudio, formatos, URL_ESTUDIO, URL_FORMATOS } from '@/test/estudio'
 import { hoy, muchos, sesionesHoy, SOLICITUD_HOY, URL_HOY, URL_SESIONES } from '@/test/hoy'
 import {
   conTexto,
@@ -28,18 +29,12 @@ import {
 } from '@/test/kpis'
 
 /*
- * TS-85 — ts-85.06, spec frontend TS-85 §4 tests 1 a 5.
- *
- * Contrato de GET /api/v1/dashboard: spec backend TS-85 §3.3.
- *
  * TS-95 — ts-amp-dash.06, spec frontend TS-95 §4 tests 1 a 9: bloque `process`
- * (spec backend TS-95 §3.3). RESUMEN y VACIO lo llevan; los tests de TS-85 no
- * lo miran.
+ * de GET /api/v1/dashboard (spec backend TS-95 §3.3).
  *
  * TS-105 — ts-dash1.07, spec frontend TS-105 §4 tests 1 a 8: cabecera con el
  * selector de periodo, estados de cada bloque por su cuenta y pie. La API
- * simulada responde por URL (`simularDashboard`); el #1 de TS-85 pasa a
- * `toContainEqual` porque la página ahora hace dos peticiones (decisión 9).
+ * simulada responde por URL (`simularDashboard`).
  *
  * TS-106 — ts-dash2.07, spec frontend TS-106 §4 tests 14 y 15: dónde va
  * «Entregas» y que cada sección falla por su cuenta.
@@ -49,6 +44,10 @@ import {
  *
  * TS-108 — ts-dash4.07, spec frontend TS-108 §4 tests 12 a 15: orden, periodo y
  * fallos de «Revisiones y calidad del audio», y los comentarios en el pie.
+ *
+ * TS-109 — ts-dash5.07, spec frontend TS-109 §4 tests 13 a 18: sin tarjetas de
+ * TS-85 ni actividad reciente; la tabla de TS-95 pasa a «Todas las
+ * producciones», plegada, y pide sus datos al abrirse.
  */
 const URL_DASHBOARD = '/api/v1/dashboard'
 
@@ -173,57 +172,9 @@ const PROCESO = {
   ],
 }
 
-const RESUMEN = {
-  artists: { total: 4, by_status: { invitado: 1, activo: 2, inactivo: 1 } },
-  productions: { total: 6, by_format: { sencillo: 3, ep: 2, album: 1 } },
-  songs: {
-    total: 9,
-    by_status: { por_hacer: 4, en_progreso: 3, finalizada: 2 },
-    without_verified_version: 5,
-  },
-  versions: { verified: 7, total_size_bytes: 734003200, total_duration_ms: 912000 },
-  recent_versions: [
-    {
-      id: 'v-2',
-      version_number: 2,
-      label: 'Mezcla final',
-      verified_at: '2026-11-12T15:04:05+00:00',
-      song: { id: 'song-b', name: 'Madrugada' },
-      production: { id: 'prod-1', name: 'Disco de prueba' },
-      artist: { id: 'art-1', name: 'Luna Rivera' },
-    },
-    {
-      id: 'v-1',
-      version_number: 3,
-      label: null,
-      verified_at: '2026-11-13T01:30:00+00:00',
-      song: { id: 'song-a', name: 'Intro' },
-      production: { id: 'prod-2', name: 'Sencillo de prueba' },
-      artist: { id: 'art-2', name: 'Bruno Sol' },
-    },
-    {
-      id: 'v-0',
-      version_number: 1,
-      label: null,
-      verified_at: '2026-11-10T12:00:00+00:00',
-      song: { id: 'song-c', name: 'Outro' },
-      production: { id: 'prod-1', name: 'Disco de prueba' },
-      artist: { id: 'art-1', name: 'Luna Rivera' },
-    },
-  ],
-  process: PROCESO,
-}
+const RESUMEN = { process: PROCESO }
 
 const VACIO = {
-  artists: { total: 0, by_status: { invitado: 0, activo: 0, inactivo: 0 } },
-  productions: { total: 0, by_format: { sencillo: 0, ep: 0, album: 0 } },
-  songs: {
-    total: 0,
-    by_status: { por_hacer: 0, en_progreso: 0, finalizada: 0 },
-    without_verified_version: 0,
-  },
-  versions: { verified: 0, total_size_bytes: 0, total_duration_ms: 0 },
-  recent_versions: [],
   process: { review_overdue_after_hours: 72, avg_response_ms: null, productions: [] },
 }
 
@@ -265,122 +216,20 @@ function renderDashboard(
   return peticiones
 }
 
-/** Número del `<dd>` que acompaña a la etiqueta `<dt>` dentro de una tarjeta. */
-function valor(tarjeta: HTMLElement, etiqueta: string): string | null {
-  const dt = within(tarjeta).getByText(etiqueta, { selector: 'dt' })
-  return dt.nextElementSibling?.textContent ?? null
-}
+const TODAS = 'Todas las producciones'
 
-async function tarjeta(nombre: string): Promise<HTMLElement> {
+async function region(nombre: string): Promise<HTMLElement> {
   return screen.findByRole('region', { name: nombre })
 }
 
-describe('DashboardPage', () => {
-  it('pide el resumen y muestra los conteos de cada tarjeta', async () => {
-    const peticiones = renderDashboard({ status: 200, data: { data: RESUMEN } })
+/** El botón de plegar. Su nombre es solo el título (spec TS-109 §3.5). */
+const botonTodas = () => screen.getByRole('button', { name: TODAS })
 
-    const artistas = await tarjeta('Artistas')
-    expect(peticiones).toContainEqual({ method: 'GET', url: URL_DASHBOARD, body: undefined })
-    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
-
-    expect(within(artistas).getByText('4')).toBeTruthy()
-    expect(valor(artistas, 'Invitado')).toBe('1')
-    expect(valor(artistas, 'Activo')).toBe('2')
-    expect(valor(artistas, 'Inactivo')).toBe('1')
-
-    const producciones = await tarjeta('Producciones')
-    expect(within(producciones).getByText('6')).toBeTruthy()
-    expect(valor(producciones, 'Sencillo')).toBe('3')
-    expect(valor(producciones, 'EP')).toBe('2')
-    expect(valor(producciones, 'Álbum')).toBe('1')
-
-    const canciones = await tarjeta('Canciones')
-    expect(within(canciones).getByText('9')).toBeTruthy()
-    expect(valor(canciones, 'Por hacer')).toBe('4')
-    expect(valor(canciones, 'En progreso')).toBe('3')
-    expect(valor(canciones, 'Finalizada')).toBe('2')
-    expect(valor(canciones, 'Sin versión verificada')).toBe('5')
-
-    const audio = await tarjeta('Audio verificado')
-    expect(valor(audio, 'Versiones')).toBe('7')
-  })
-
-  it('formatea almacenamiento y duración', async () => {
-    renderDashboard({ status: 200, data: { data: RESUMEN } })
-
-    const audio = await tarjeta('Audio verificado')
-    expect(valor(audio, 'Almacenamiento')).toBe('700 MB')
-    expect(valor(audio, 'Duración total')).toBe('15 min 12 s')
-
-    cleanup()
-    restaurarApi()
-    renderDashboard({
-      status: 200,
-      data: {
-        data: {
-          ...RESUMEN,
-          versions: { verified: 9, total_size_bytes: 1610612736, total_duration_ms: 3723000 },
-        },
-      },
-    })
-
-    const audioGrande = await tarjeta('Audio verificado')
-    expect(valor(audioGrande, 'Almacenamiento')).toBe('1,5 GB')
-    expect(valor(audioGrande, 'Duración total')).toBe('1 h 2 min')
-  })
-
-  it('lista la actividad reciente con enlace a la canción', async () => {
-    renderDashboard({ status: 200, data: { data: RESUMEN } })
-
-    const actividad = await tarjeta('Actividad reciente')
-    const elementos = within(actividad).getAllByRole('listitem')
-
-    // Las fechas llegan desordenadas (media, posterior, anterior): cualquier
-    // ordenación en el cliente, ascendente o descendente, cambia el orden.
-    expect(elementos.map((li) => within(li).getByRole('link').textContent)).toEqual([
-      'Mezcla final · Madrugada',
-      'v3 · Intro',
-      'v1 · Outro',
-    ])
-
-    const primero = within(elementos[0]).getByRole('link', { name: 'Mezcla final · Madrugada' })
-    expect(primero.getAttribute('href')).toBe('/canciones/song-b/editar')
-    expect(within(elementos[0]).getByText(/^Luna Rivera · Disco de prueba · /)).toBeTruthy()
-    // 15:04 UTC son las 10:04 en UTC-5 (D3.2).
-    expect(elementos[0].textContent).toMatch(/12 nov 2026, 10:04/)
-
-    const segundo = within(elementos[1]).getByRole('link', { name: 'v3 · Intro' })
-    expect(segundo.getAttribute('href')).toBe('/canciones/song-a/editar')
-    expect(within(elementos[1]).getByText(/^Bruno Sol · Sencillo de prueba · /)).toBeTruthy()
-    expect(elementos[1].textContent).toMatch(/12 nov 2026, 8:30/)
-  })
-
-  it('muestra ceros y el estado vacío sin datos', async () => {
-    renderDashboard({ status: 200, data: { data: VACIO } })
-
-    const artistas = await tarjeta('Artistas')
-    expect(valor(artistas, 'Activo')).toBe('0')
-
-    const canciones = await tarjeta('Canciones')
-    expect(valor(canciones, 'Sin versión verificada')).toBe('0')
-
-    const audio = await tarjeta('Audio verificado')
-    expect(valor(audio, 'Versiones')).toBe('0')
-    expect(valor(audio, 'Almacenamiento')).toBe('0 MB')
-    expect(valor(audio, 'Duración total')).toBe('0 min 0 s')
-
-    const actividad = await tarjeta('Actividad reciente')
-    expect(within(actividad).getByText('Aún no hay versiones verificadas.')).toBeTruthy()
-    expect(within(actividad).queryAllByRole('listitem')).toHaveLength(0)
-  })
-
-  it('muestra el error si falla la carga', async () => {
-    renderDashboard(problema(500, 'INTERNAL_ERROR'))
-
-    expect(await screen.findByText('No se pudo cargar el resumen del estudio.')).toBeTruthy()
-    expect(screen.queryByRole('region', { name: 'Artistas' })).toBeNull()
-  })
-})
+async function abrirTodas(): Promise<HTMLElement> {
+  const seccion = await region(TODAS)
+  await userEvent.setup().click(botonTodas())
+  return seccion
+}
 
 /** Celdas propias de una fila, sin las de una tabla anidada. */
 function celdas(fila: HTMLElement): HTMLElement[] {
@@ -397,9 +246,9 @@ function filas(tabla: HTMLElement, columnas: number): HTMLElement[] {
 }
 
 async function tablaProducciones(proceso: unknown = PROCESO) {
-  renderDashboard({ status: 200, data: { data: { ...RESUMEN, process: proceso } } })
-  const seccion = await screen.findByRole('region', { name: 'Proceso' })
-  return { seccion, tabla: within(seccion).getByRole('table', { name: 'Producciones' }) }
+  renderDashboard({ status: 200, data: { data: { process: proceso } } })
+  const seccion = await abrirTodas()
+  return { seccion, tabla: await within(seccion).findByRole('table', { name: 'Producciones' }) }
 }
 
 function filaDe(tabla: HTMLElement, nombre: string): HTMLElement {
@@ -422,7 +271,7 @@ function respuestaMediaDelEstudio(seccion: HTMLElement): string | null {
   return dt.nextElementSibling?.textContent ?? null
 }
 
-describe('TS-95 · Proceso', () => {
+describe('TS-95 · Todas las producciones', () => {
   it('muestra una fila por producción en el orden del servidor', async () => {
     const { tabla } = await tablaProducciones()
 
@@ -486,16 +335,17 @@ describe('TS-95 · Proceso', () => {
   it('marca el atraso y las revisiones vencidas con texto', async () => {
     const { tabla } = await tablaProducciones()
 
-    expect(within(celda(tabla, 'Horizonte Azul', 0)).getByText('Atrasada')).toBeTruthy()
+    expect(within(celda(tabla, 'Horizonte Azul', 0)).getByText('Vencida')).toBeTruthy()
     expect(within(celda(tabla, 'Ecos del Puerto', 0)).getByText('1 revisión vencida')).toBeTruthy()
     expect(within(celda(tabla, 'Raíces', 0)).getByText('2 revisiones vencidas')).toBeTruthy()
 
     for (const nombre of ['Ecos del Puerto', 'Stellar Drift', 'Raíces', 'Demo acústica']) {
-      expect(celda(tabla, nombre, 0).textContent).not.toContain('Atrasada')
+      expect(celda(tabla, nombre, 0).textContent).not.toContain('Vencida')
     }
     for (const nombre of ['Horizonte Azul', 'Stellar Drift', 'Demo acústica']) {
       expect(celda(tabla, nombre, 0).textContent).not.toMatch(/vencida/)
     }
+    expect(tabla.textContent).not.toContain('Atrasada')
   })
 
   it('muestra la respuesta media del estudio y el umbral del servidor', async () => {
@@ -525,7 +375,18 @@ describe('TS-95 · Proceso', () => {
     const canciones = within(detalle as HTMLElement).getByRole('table', {
       name: 'Canciones de Ecos del Puerto',
     })
+    expect(
+      within(canciones)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent),
+    ).toEqual(['Canción', 'Cambios', 'Estado'])
     const filasCanciones = filas(canciones, 3)
+    // En el teléfono la etiqueta de la celda sale de `data-label`.
+    expect(celdas(filasCanciones[0]).map((td) => td.dataset.label)).toEqual([
+      'Canción',
+      'Cambios',
+      'Estado',
+    ])
     expect(filasCanciones.map((f) => within(celdas(f)[0]).getByRole('link').textContent)).toEqual([
       'Marea alta',
       'Faro',
@@ -584,9 +445,9 @@ describe('TS-95 · Proceso', () => {
 
   it('sin producciones muestra el estado vacío', async () => {
     renderDashboard({ status: 200, data: { data: VACIO } })
-    const seccion = await screen.findByRole('region', { name: 'Proceso' })
+    const seccion = await abrirTodas()
 
-    expect(within(seccion).getByText('Aún no hay producciones.')).toBeTruthy()
+    expect(await within(seccion).findByText('Aún no hay producciones.')).toBeTruthy()
     expect(within(seccion).queryByRole('table')).toBeNull()
     expect(respuestaMediaDelEstudio(seccion)).toContain('Sin decisiones')
   })
@@ -627,7 +488,6 @@ describe('TS-105 · página', () => {
     expect(peticionesA(peticiones, URL_KPIS)).toEqual([
       { method: 'GET', url: URL_KPIS, body: undefined, params: { period: 'month' } },
     ])
-    expect(peticiones).toContainEqual({ method: 'GET', url: URL_DASHBOARD, body: undefined })
 
     expect(opcion('Este mes').getAttribute('aria-pressed')).toBe('true')
     expect(opcion('Esta semana').getAttribute('aria-pressed')).toBe('false')
@@ -742,7 +602,7 @@ describe('TS-105 · página', () => {
         'El resto del dashboard sigue funcionando. Vuelve a intentarlo en un momento.',
       ),
     ).toBeTruthy()
-    expect(await screen.findByRole('region', { name: 'Artistas' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })).toBeTruthy()
     expect(screen.queryByText(/comparad[oa] con/)).toBeNull()
     expect(screen.queryByText(/^Datos de /)).toBeNull()
 
@@ -750,21 +610,7 @@ describe('TS-105 · página', () => {
 
     expect(await tarjetasKpi()).toHaveLength(4)
     expect(peticionesA(peticiones, URL_KPIS)).toHaveLength(2)
-    expect(peticionesA(peticiones, URL_DASHBOARD)).toHaveLength(1)
-  })
-
-  it('si falla el resumen viejo, los KPIs siguen', async () => {
-    renderDashboard(problema(500, 'INTERNAL_ERROR'))
-
-    expect(await screen.findByText('No se pudo cargar el resumen del estudio.')).toBeTruthy()
-    expect(await tarjetasKpi()).toHaveLength(4)
-    expect(
-      await screen.findByText(
-        conTexto(
-          'Datos de este mes: 48 versiones verificadas, 30 respuestas de artistas, 64 comentarios y 20 sesiones. Actualizado a las 10:42.',
-        ),
-      ),
-    ).toBeTruthy()
+    expect(peticionesA(peticiones, URL_ESTUDIO)).toHaveLength(1)
   })
 
   it.each([
@@ -816,11 +662,11 @@ describe('TS-106 · página', () => {
     const peticiones = renderDashboard(RESUMEN_OK)
     const user = userEvent.setup()
     const entregas = await seccionEntregas()
-    const artistas = await tarjeta('Artistas')
+    const calidad = await region('Revisiones y calidad del audio')
 
     const sigue = Node.DOCUMENT_POSITION_FOLLOWING
     expect(indicadores().compareDocumentPosition(entregas) & sigue).toBeTruthy()
-    expect(entregas.compareDocumentPosition(artistas) & sigue).toBeTruthy()
+    expect(entregas.compareDocumentPosition(calidad) & sigue).toBeTruthy()
 
     // Las entregas no dependen del periodo: cambiarlo no las vuelve a pedir.
     await user.click(opcion('Esta semana'))
@@ -835,7 +681,7 @@ describe('TS-106 · página', () => {
       await within(await seccionEntregas()).findByText('No pudimos cargar tus entregas.'),
     ).toBeTruthy()
     expect(await tarjetasKpi()).toHaveLength(4)
-    expect(await tarjeta('Artistas')).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })).toBeTruthy()
   })
 
   it('si fallan los KPIs, las entregas siguen', async () => {
@@ -853,26 +699,24 @@ describe('TS-106 · página', () => {
 describe('TS-107 · página', () => {
   const FALLO = problema(500, 'INTERNAL_ERROR')
 
-  async function region(
-    nombre: 'Entregas' | 'Para hoy' | 'Sesiones' | 'Revisiones y calidad del audio',
-  ) {
-    return screen.findByRole('region', { name: nombre })
-  }
-
   it('las secciones van en su orden', async () => {
     renderDashboard(RESUMEN_OK)
-    await tarjeta('Artistas')
+    await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })
 
-    const orden = [
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeTruthy()
+    // Las tarjetas de los KPIs también son regiones, pero toman el nombre de su título.
+    const secciones = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
+    expect(secciones.filter((nombre) => nombre !== null)).toEqual([
       'Indicadores',
+      'Resumen',
       'Entregas',
       'Para hoy',
       'Sesiones',
       'Revisiones y calidad del audio',
-      'Artistas',
-    ]
-    const regiones = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label') ?? '')
-    expect(regiones.filter((nombre) => orden.includes(nombre))).toEqual(orden)
+      'Qué produces',
+      'Estudio',
+      TODAS,
+    ])
   })
 
   it('el periodo de la URL llega a las secciones', async () => {
@@ -1059,5 +903,140 @@ describe('TS-107 · página', () => {
       ),
     ).toBeTruthy()
     expect(await screen.findByRole('heading', { name: 'Hoy · lunes 14' })).toBeTruthy()
+  })
+})
+
+describe('TS-109 · página', () => {
+  const FALLO = problema(500, 'INTERNAL_ERROR')
+  // La caché del proyecto: 30 s (lib/queryClient.ts).
+  const clienteConCache = () =>
+    new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
+
+  const pagina = (queryClient: QueryClient) => (
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <DashboardPage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+
+  it('cambiar el periodo no vuelve a pedir lo que no depende de él', async () => {
+    const peticiones = renderDashboard(RESUMEN_OK)
+    const user = userEvent.setup()
+    await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })
+
+    await user.click(opcion('Esta semana'))
+    await screen.findByRole('heading', { name: 'Versiones que enviaste · esta semana' })
+
+    for (const url of [URL_FORMATOS, URL_ESTUDIO]) {
+      expect(peticionesA(peticiones, url)).toEqual([{ method: 'GET', url, body: undefined }])
+    }
+  })
+
+  it('«Todas las producciones» pide sus datos al abrirse', async () => {
+    const peticiones = simularDashboard({ resumen: RESUMEN_OK })
+    render(pagina(clienteConCache()))
+    const user = userEvent.setup()
+    const seccion = await region(TODAS)
+    await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })
+
+    expect(botonTodas().getAttribute('aria-expanded')).toBe('false')
+    expect(within(seccion).getByRole('heading', { level: 2 }).contains(botonTodas())).toBe(true)
+    expect(
+      document.getElementById(botonTodas().getAttribute('aria-describedby') ?? '')?.textContent,
+    ).toBe('Entregas, avance y revisiones de cada una.')
+    expect(within(seccion).queryByRole('table')).toBeNull()
+    expect(peticionesA(peticiones, URL_DASHBOARD)).toHaveLength(0)
+
+    await user.click(botonTodas())
+
+    const tabla = await within(seccion).findByRole('table', { name: 'Producciones' })
+    expect(botonTodas().getAttribute('aria-expanded')).toBe('true')
+    const contenido = document.getElementById(botonTodas().getAttribute('aria-controls') ?? '')
+    expect(contenido?.contains(tabla)).toBe(true)
+    expect(peticionesA(peticiones, URL_DASHBOARD)).toEqual([
+      { method: 'GET', url: URL_DASHBOARD, body: undefined },
+    ])
+
+    await user.click(botonTodas())
+
+    expect(botonTodas().getAttribute('aria-expanded')).toBe('false')
+    expect(within(seccion).queryByRole('table', { hidden: true })).toBeNull()
+
+    await user.click(botonTodas())
+
+    expect(await within(seccion).findByRole('table', { name: 'Producciones' })).toBeTruthy()
+    expect(peticionesA(peticiones, URL_DASHBOARD)).toHaveLength(1)
+  })
+
+  it('al abrirla, carga y falla por su cuenta', async () => {
+    const retenida = retener()
+    let primera = true
+    simularDashboard({
+      resumen: () => {
+        if (!primera) return RESUMEN_OK
+        primera = false
+        return retenida.responder()
+      },
+    })
+    render(pagina(new QueryClient({ defaultOptions: { queries: { retry: false } } })))
+    const user = userEvent.setup()
+    const seccion = await abrirTodas()
+
+    await waitFor(() => expect(seccion.getAttribute('aria-busy')).toBe('true'))
+
+    retenida.soltar(FALLO)
+
+    expect(await within(seccion).findByText('No pudimos cargar tus producciones.')).toBeTruthy()
+    expect(seccion.getAttribute('aria-busy')).toBeNull()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })).toBeTruthy()
+    expect(await tarjetasKpi()).toHaveLength(4)
+
+    await user.click(within(seccion).getByRole('button', { name: 'Reintentar' }))
+
+    expect(await within(seccion).findByRole('table', { name: 'Producciones' })).toBeTruthy()
+  })
+
+  it.each([
+    {
+      falla: 'formatos',
+      seccion: 'Qué produces',
+      error: 'No pudimos cargar lo que produces.',
+      sigue: 'Espacio usado',
+    },
+    {
+      falla: 'estudio',
+      seccion: 'Estudio',
+      error: 'No pudimos cargar el estado de tu estudio.',
+      sigue: 'Terminadas por formato',
+    },
+  ])('si falla «$seccion», las demás siguen', async ({ falla, seccion, error, sigue }) => {
+    renderDashboard(RESUMEN_OK, { [falla]: FALLO })
+
+    expect(await within(await region(seccion)).findByText(error)).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 3, name: sigue })).toBeTruthy()
+  })
+
+  it('si falla la actualización, los datos siguen en las dos', async () => {
+    let falla = false
+    const peticiones = simularDashboard({
+      formatos: () => (falla ? FALLO : { status: 200, data: { data: formatos() } }),
+      estudio: () => (falla ? FALLO : { status: 200, data: { data: estudio() } }),
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const visita = render(pagina(queryClient))
+    await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })
+    await screen.findByRole('heading', { level: 3, name: 'Terminadas por formato' })
+
+    visita.unmount()
+    falla = true
+    render(pagina(queryClient))
+    await waitFor(() => expect(peticionesA(peticiones, URL_ESTUDIO)).toHaveLength(2))
+    await waitFor(() => expect(peticionesA(peticiones, URL_FORMATOS)).toHaveLength(2))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+
+    expect(screen.queryByText(/No pudimos cargar/)).toBeNull()
+    expect(screen.getByRole('heading', { level: 3, name: 'Espacio usado' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 3, name: 'Terminadas por formato' })).toBeTruthy()
   })
 })
