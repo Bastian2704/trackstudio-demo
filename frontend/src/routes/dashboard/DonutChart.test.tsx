@@ -9,6 +9,9 @@ import { centroDe, filasDe } from '@/test/calidad'
 /*
  * TS-108 — ts-dash4.07, spec frontend TS-108 §4 tests 1 a 4: la dona, su texto
  * alternativo, su leyenda en tabla y el resaltado con el ratón.
+ *
+ * TS-109 — ts-dash5.07, spec frontend TS-109 §4 test 19: el encabezado de la
+ * cifra lo pone quien usa la dona.
  */
 afterEach(cleanup)
 
@@ -52,6 +55,7 @@ function renderDona(parts = partes()) {
       <DonutChart
         title={TITULO}
         column="Respuesta"
+        valueColumn="Entregas"
         parts={parts}
         center={{ value: '48', label: 'versiones' }}
         partValue={(part) => String(part.value)}
@@ -98,7 +102,7 @@ describe('TS-108 · DonutChart', () => {
       within(tabla())
         .getAllByRole('columnheader')
         .map((th) => th.textContent),
-    ).toEqual(['Respuesta', 'Versiones'])
+    ).toEqual(['Respuesta', 'Entregas'])
     expect(filasDe(tabla())).toEqual([
       ['Aprobadas', '18 · 38 %'],
       ['Con cambios', '22 · 46 %'],
