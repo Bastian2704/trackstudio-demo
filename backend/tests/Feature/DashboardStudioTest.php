@@ -43,7 +43,7 @@ function produccionQueOcupa(array $atributos, int ...$tamanos): Production
 }
 
 /** Un artista cuya invitación vence en el instante dado; nulo si no se le ha invitado. */
-function artistaInvitado(string $nombre, ?CarbonImmutable $vence): Artist
+function artistaConInvitacion(string $nombre, ?CarbonImmutable $vence): Artist
 {
     return Artist::factory()->create(['name' => $nombre, 'status' => ArtistStatus::Invitado, 'invitation_expires_at' => $vence]);
 }
@@ -57,7 +57,7 @@ it('da la forma exacta', function () {
     $cancion = $raices->songs()->firstOrFail();
     Version::factory()->verificada()->create(['song_id' => $cancion->id, 'version_number' => 3, 'size_bytes' => 200])->delete();
     Version::factory()->fallida()->create(['song_id' => $cancion->id, 'version_number' => 4, 'size_bytes' => 70]);
-    $marco = artistaInvitado('Marco Ríos', now()->toImmutable()->subDay());
+    $marco = artistaConInvitacion('Marco Ríos', now()->toImmutable()->subDay());
     $artista = ['id' => $raices->artist->id, 'name' => $raices->artist->name];
 
     // `toBe`: una suma sin convertir llegaría como cadena.
@@ -194,10 +194,10 @@ it('separa a los artistas', function (string $estado, ?int $segundos, string $gr
 it('nombra a quien no aceptó', function () {
     // Creados en desorden, y ninguno tiene acceso a una producción.
     foreach ([3, 6, 1, 5, 2, 4] as $dias) {
-        artistaInvitado("Hace {$dias}", now()->toImmutable()->subDays($dias));
+        artistaConInvitacion("Hace {$dias}", now()->toImmutable()->subDays($dias));
     }
-    artistaInvitado('Vigente', now()->toImmutable()->addDay());
-    artistaInvitado('Sin invitar', null);
+    artistaConInvitacion('Vigente', now()->toImmutable()->addDay());
+    artistaConInvitacion('Sin invitar', null);
 
     $artistas = consultarEstudio()['artists'];
 
@@ -230,7 +230,7 @@ it('no crece en consultas', function () {
     };
     $llenar = function (): void {
         produccionQueOcupa([], 100);
-        artistaInvitado(fake()->unique()->name(), now()->toImmutable()->subDay());
+        artistaConInvitacion(fake()->unique()->name(), now()->toImmutable()->subDay());
     };
 
     $llenar();
