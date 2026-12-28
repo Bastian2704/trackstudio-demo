@@ -258,8 +258,8 @@ export function footerText(data: DashboardKpis, t: PeriodTexts): string {
   return `Datos de ${t.thisPeriod}: ${versions}, ${answers}, ${written} y ${booked}. Actualizado a las ${ecuadorTime(generated_at)}.`
 }
 
-// Los KPIs no cambian si una canción se reabre, aunque «Ojo con…» y «Proceso»
-// sí la vean pendiente: la segunda frase lo dice para que las cifras no choquen.
+// Los KPIs no cambian si una canción se reabre, aunque «Ojo con…» y «Todas
+// las producciones» sí la vean pendiente: la segunda frase lo dice para que las cifras no choquen.
 const FIRST_APPROVAL = 'Cuenta la primera aprobación de cada canción, aunque después se reabra.'
 
 export function whatItMeasures(id: IndicatorId, t: PeriodTexts): string {
@@ -269,7 +269,7 @@ export function whatItMeasures(id: IndicatorId, t: PeriodTexts): string {
     case 'approved_without_changes':
       return `De las canciones aprobadas ${t.thisPeriod}, cuántas aprobó el artista sin pedirte cambios. ${FIRST_APPROVAL}`
     case 'artist_response_time':
-      return `Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión. Solo cuenta las respuestas de ${t.thisPeriod}; la de «Proceso» cuenta desde el inicio.`
+      return `Cuánto tarda el artista en aprobar o pedir cambios desde que subes una versión. Solo cuenta las respuestas de ${t.thisPeriod}; la de «Todas las producciones» cuenta desde el inicio.`
     case 'changes_per_song':
       return 'Cuántas veces, en promedio, el artista pidió cambios antes de aprobar cada canción. Solo cuentan los cambios anteriores a la primera aprobación, aunque la canción se reabra después.'
   }

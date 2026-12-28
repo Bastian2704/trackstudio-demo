@@ -1,11 +1,18 @@
+import { useQuery } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { formatDate, formatDateTime } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { PANEL_CLASS } from '../artists/artistStyles'
-import type { ProcessProduction, ProcessSong, ProcessSummary } from './dashboardApi'
+import {
+  fetchDashboardProcess,
+  type ProcessProduction,
+  type ProcessSong,
+  type ProcessSummary,
+} from './dashboardApi'
+import SectionError from './SectionError'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -91,7 +98,7 @@ function SongsTable({ production }: { production: ProcessProduction }) {
             Canción
           </th>
           <th role="columnheader" scope="col" className={cn(HEAD_CLASS, 'w-20 pt-3')}>
-            Rondas
+            Cambios
           </th>
           <th role="columnheader" scope="col" className={cn(HEAD_CLASS, 'pt-3')}>
             Estado
@@ -109,7 +116,7 @@ function SongsTable({ production }: { production: ProcessProduction }) {
                 {song.name}
               </Link>
             </td>
-            <td role="cell" data-label="Rondas" className={cn(CELL_CLASS, 'max-md:px-4')}>
+            <td role="cell" data-label="Cambios" className={cn(CELL_CLASS, 'max-md:px-4')}>
               {song.rounds}
             </td>
             <td role="cell" data-label="Estado" className={cn(CELL_CLASS, 'max-md:px-4')}>
@@ -151,7 +158,7 @@ function ProductionRow({
           <p className="text-xs text-muted-foreground">{production.artist.name}</p>
           {(production.is_overdue || overdueReviews > 0) && (
             <span className="mt-1 flex flex-wrap gap-1.5">
-              {production.is_overdue && <Chip tone="danger">Atrasada</Chip>}
+              {production.is_overdue && <Chip tone="danger">Vencida</Chip>}
               {overdueReviews > 0 && (
                 <Chip tone="warning">
                   {overdueReviews === 1
@@ -246,7 +253,81 @@ function ProductionRow({
   )
 }
 
-export default function ProcessSection({ process }: { process: ProcessSummary }) {
+export default function ProcessSection() {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  // Es la petición más pesada de la página: no se hace hasta abrir la sección.
+  const query = useQuery({
+    queryKey: ['dashboard', 'process'],
+    queryFn: fetchDashboardProcess,
+    enabled: open,
+  })
+
+  let body
+  if (query.isPending) {
+    body = <Skeleton />
+  } else if (query.isLoadingError) {
+    body = (
+      <SectionError
+        message="No pudimos cargar tus producciones."
+        onRetry={() => void query.refetch()}
+      />
+    )
+  } else {
+    body = <Process process={query.data} />
+  }
+
+  return (
+    <section
+      aria-label="Todas las producciones"
+      // Cerrada también está «pending», pero no hay nada cargando.
+      aria-busy={(open && query.isPending) || undefined}
+      className={cn(PANEL_CLASS, 'p-4 md:p-6')}
+    >
+      <h2>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={`${id}-contenido`}
+          aria-labelledby={`${id}-titulo`}
+          aria-describedby={`${id}-subtitulo`}
+          onClick={() => setOpen(!open)}
+          className="flex min-h-11 w-full items-center gap-4 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <span className="min-w-0 flex-1">
+            <span id={`${id}-titulo`} className="block text-lg font-semibold">
+              Todas las producciones
+            </span>
+            <span id={`${id}-subtitulo`} className="block text-xs text-placeholder">
+              Entregas, avance y revisiones de cada una.
+            </span>
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn('size-5 shrink-0 text-accent-foreground', open && 'rotate-180')}
+          />
+        </button>
+      </h2>
+      {open && (
+        <div id={`${id}-contenido`} className="mt-4 space-y-4">
+          {body}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Skeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-3">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="h-12 animate-pulse rounded bg-placeholder/15" />
+      ))}
+    </div>
+  )
+}
+
+function Process({ process }: { process: ProcessSummary }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set())
 
   function toggle(id: string) {
@@ -258,14 +339,11 @@ export default function ProcessSection({ process }: { process: ProcessSummary })
   }
 
   return (
-    <section aria-label="Proceso" className={cn(PANEL_CLASS, 'space-y-4 p-6')}>
+    <>
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Proceso</h2>
-          <p className="text-xs text-muted-foreground">
-            {`Entregas, avance de aprobación y revisiones por producción. Revisión vencida: más de ${process.review_overdue_after_hours} h sin decisión del artista.`}
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          {`Revisión vencida: más de ${process.review_overdue_after_hours} h sin decisión del artista.`}
+        </p>
         <dl className="text-right">
           <dt className="text-[11px] font-semibold tracking-[0.6px] text-muted-foreground uppercase">
             Respuesta media del artista, desde el inicio
@@ -305,6 +383,6 @@ export default function ProcessSection({ process }: { process: ProcessSummary })
           </tbody>
         </table>
       )}
-    </section>
+    </>
   )
 }
