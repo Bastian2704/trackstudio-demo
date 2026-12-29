@@ -265,7 +265,7 @@ const FIRST_APPROVAL = 'Cuenta la primera aprobación de cada canción, aunque d
 export function whatItMeasures(id: IndicatorId, t: PeriodTexts): string {
   switch (id) {
     case 'on_time_deliveries':
-      return `De las producciones que vencían ${t.thisPeriod}, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. ${FIRST_APPROVAL}`
+      return `De las producciones que vencían ${t.thisPeriod} y cuya fecha ya llegó, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. ${FIRST_APPROVAL}`
     case 'approved_without_changes':
       return `De las canciones aprobadas ${t.thisPeriod}, cuántas aprobó el artista sin pedirte cambios. ${FIRST_APPROVAL}`
     case 'artist_response_time':

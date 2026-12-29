@@ -90,7 +90,7 @@ describe('TS-106 · DeliveriesSection', () => {
     expect((await contadores()).map((boton) => normalizar(boton.textContent))).toEqual([
       '1 Vencidas',
       '2 Vencen en 2 días',
-      '1 Vencen esta semana',
+      '1 Vencen en 3 a 7 días',
       '2 Más adelante',
     ])
     // El nombre accesible también separa la cifra del texto.
