@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -469,6 +469,53 @@ describe('TS-105 · IndicatorDialog', () => {
     expect(peticionesA(peticiones, URL_DETALLE)).toHaveLength(2)
   })
 
+  it('al reabrir, el detalle se pide otra vez y no se pierde si falla', async () => {
+    const id = 'artist_response_time'
+    const respuestas = [
+      { status: 200, data: { data: detalle(id) } },
+      { status: 200, data: { data: detalle(id, { value: 14 }) } },
+      problema(500, 'INTERNAL_ERROR'),
+    ]
+    let pedidas = 0
+    simularDashboard({ detalle: () => respuestas[pedidas++] })
+    // La caché del proyecto: 30 s (lib/queryClient.ts).
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <KpiSection period="month" />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const user = userEvent.setup()
+    const cerrar = async () => {
+      await user.click(screen.getByRole('button', { name: 'Cerrar' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    }
+
+    const primera = await abrirCargado(user, id)
+    expect(within(primera.dialogo).getAllByText('31,4 h')).not.toHaveLength(0)
+    await cerrar()
+
+    const segunda = await abrirCargado(user, id)
+    expect(await within(segunda.dialogo).findAllByText('14 h')).not.toHaveLength(0)
+    await cerrar()
+
+    const tercera = await abrir(user, id)
+    await waitFor(() =>
+      expect(queryClient.getQueryState(['dashboard', 'indicators', id, 'month'])?.status).toBe(
+        'error',
+      ),
+    )
+    // TanStack Query avisa a los componentes en el siguiente turno.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(pedidas).toBe(3)
+    expect(within(tercera.dialogo).queryByText('No pudimos cargar el detalle.')).toBeNull()
+    expect(within(tercera.dialogo).getAllByText('14 h')).not.toHaveLength(0)
+  })
+
   it('con la semana pide y escribe la semana', async () => {
     const peticiones = renderKpis('week')
     const user = userEvent.setup()
@@ -490,7 +537,7 @@ describe('TS-105 · IndicatorDialog', () => {
     {
       id: 'on_time_deliveries' as const,
       texto:
-        'De las producciones que vencían este mes, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. Cuenta la primera aprobación de cada canción, aunque después se reabra.',
+        'De las producciones que vencían este mes y cuya fecha ya llegó, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. Cuenta la primera aprobación de cada canción, aunque después se reabra.',
     },
     {
       id: 'approved_without_changes' as const,

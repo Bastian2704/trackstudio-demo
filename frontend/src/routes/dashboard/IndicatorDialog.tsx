@@ -51,6 +51,8 @@ export default function IndicatorDialog({
     queryKey: ['dashboard', 'indicators', id, period],
     queryFn: () => fetchIndicatorDetail(id, period),
     enabled: open,
+    // Se pide en cada apertura para que no explique un número distinto del de la tarjeta.
+    staleTime: 0,
   })
 
   let body
@@ -60,7 +62,8 @@ export default function IndicatorDialog({
         <div aria-hidden="true" className="h-48 animate-pulse rounded-[8px] bg-placeholder/15" />
       </div>
     )
-  } else if (query.isError) {
+  } else if (query.isLoadingError) {
+    // Solo sin datos: si falla una actualización, el detalle anterior sigue a la vista.
     body = (
       <div className="space-y-3">
         <p className="text-sm">No pudimos cargar el detalle.</p>

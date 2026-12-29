@@ -339,6 +339,8 @@ export function kpisQuery(period: PeriodType) {
   return queryOptions({
     queryKey: ['dashboard', 'kpis', period],
     queryFn: () => fetchDashboardKpis(period),
+    // Cambian al trabajar en otras pantallas: al volver se piden de nuevo.
+    staleTime: 0,
   })
 }
 
