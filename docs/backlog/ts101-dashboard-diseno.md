@@ -101,7 +101,7 @@ Notación: **periodo** = el mes o la semana elegidos, en `America/Guayaquil`; **
 
 | Indicador | Regla | Sin datos |
 | --- | --- | --- |
-| Entregadas a tiempo | Producciones con `due_date` dentro del periodo y ya pasada, más las que vencen hoy si están terminadas. Una que vence más adelante no cuenta todavía, aunque esté terminada (`TS-120`). «A tiempo» = terminada con fecha de fin ≤ `due_date`. Se muestra «N de M». (decisión del equipo) | «—» y «Sin entregas este mes» |
+| Entregadas a tiempo | Producciones con `due_date` dentro del periodo y ya pasada, más las que vencen hoy si están terminadas. Una que vence más adelante no cuenta todavía, aunque esté terminada (`TS-120`). «A tiempo» = terminada con fecha de fin ≤ `due_date`. Se muestra «N de M». (decisión del equipo) | «—» y «Aún sin entregas que contar este mes» |
 | Aprobadas sin cambios | De las canciones cuya aprobación cae en el periodo, el % que se aprobó con 0 cambios. | «—» |
 | Respuesta del artista | Media de `version_reviews.created_at − versions.verified_at` de las decisiones del periodo, en horas. Es la regla 10 de `TS-95`, acotada al periodo. | «—» |
 | Cambios por canción | Media de los cambios de las canciones aprobadas en el periodo. | «—» |
