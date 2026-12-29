@@ -14,6 +14,7 @@ import {
   kpis,
   peticionesA,
   periodoDe,
+  PIE_MES,
   retener,
   semana,
   simularDashboard,
@@ -145,7 +146,7 @@ describe('TS-105 · IndicatorDialog', () => {
       id: 'on_time_deliveries' as const,
       period: 'month' as const,
       cambios: {},
-      frase: 'De las 5 producciones que vencían este mes, 4 llegaron a tiempo.',
+      frase: 'De las 5 producciones que ya cuentan este mes, 4 llegaron a tiempo.',
       comparacion: 'en noviembre fueron 3 de 5',
     },
     {
@@ -160,21 +161,21 @@ describe('TS-105 · IndicatorDialog', () => {
         previous_inputs: 0,
         variation: null,
       },
-      frase: 'De 1 producción que vencía este mes, 1 llegó a tiempo.',
+      frase: 'De 1 producción que ya cuenta este mes, 1 llegó a tiempo.',
       comparacion: 'en noviembre no hubo entregas',
     },
     {
       id: 'on_time_deliveries' as const,
       period: 'month' as const,
       cambios: { inputs: 1, hits: 0, value: 0, variation: -60 },
-      frase: 'De 1 producción que vencía este mes, 0 llegaron a tiempo.',
+      frase: 'De 1 producción que ya cuenta este mes, 0 llegaron a tiempo.',
       comparacion: 'en noviembre fueron 3 de 5',
     },
     {
       id: 'on_time_deliveries' as const,
       period: 'month' as const,
       cambios: SIN_VALOR,
-      frase: 'Este mes no hubo entregas.',
+      frase: 'Este mes aún no hay entregas que contar.',
       comparacion: 'en noviembre fueron 3 de 5',
     },
     {
@@ -259,7 +260,7 @@ describe('TS-105 · IndicatorDialog', () => {
       id: 'on_time_deliveries' as const,
       period: 'week' as const,
       cambios: { ...SIN_VALOR, previous: null, previous_hits: null, previous_inputs: 0 },
-      frase: 'Esta semana no hubo entregas.',
+      frase: 'Esta semana aún no hay entregas que contar.',
       comparacion: 'la semana anterior no hubo entregas',
     },
   ])(
@@ -389,8 +390,14 @@ describe('TS-105 · IndicatorDialog', () => {
       texto: 'Todas se aprobaron sin cambios.',
     },
     {
-      caso: 'sin datos',
+      caso: 'sin entregas que contar',
       id: 'on_time_deliveries' as const,
+      cambios: SIN_VALOR,
+      texto: 'Aún no hay datos este mes.',
+    },
+    {
+      caso: 'sin datos',
+      id: 'approved_without_changes' as const,
       cambios: SIN_VALOR,
       texto: 'No hubo datos este mes.',
     },
@@ -403,7 +410,9 @@ describe('TS-105 · IndicatorDialog', () => {
     expect(within(dialogo).getByText(texto)).toBeTruthy()
     expect(within(dialogo).queryAllByRole('listitem')).toHaveLength(0)
     expect(normalizar(dialogo.textContent)).not.toMatch(
-      texto === 'No hubo datos este mes.' ? /Todas (llegaron|se aprobaron)/ : /No hubo datos/,
+      texto.startsWith('Todas')
+        ? /No hubo datos|Aún no hay datos/
+        : /Todas (llegaron|se aprobaron)/,
     )
   })
 
@@ -505,15 +514,71 @@ describe('TS-105 · IndicatorDialog', () => {
 
     const tercera = await abrir(user, id)
     await waitFor(() =>
-      expect(queryClient.getQueryState(['dashboard', 'indicators', id, 'month'])?.status).toBe(
-        'error',
-      ),
+      expect(
+        queryClient.getQueryCache().find({
+          queryKey: ['dashboard', 'indicators', id, 'month'],
+          exact: false,
+        })?.state.status,
+      ).toBe('error'),
     )
     // TanStack Query avisa a los componentes en el siguiente turno.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(pedidas).toBe(3)
     expect(within(tercera.dialogo).queryByText('No pudimos cargar el detalle.')).toBeNull()
     expect(within(tercera.dialogo).getAllByText('14 h')).not.toHaveLength(0)
+  })
+
+  it('si la tarjeta cambió, no queda el detalle anterior', async () => {
+    const id = 'artist_response_time'
+    const tarjetas = [
+      kpis(),
+      kpis(
+        { footer: { ...PIE_MES, generated_at: '2026-12-14T15:45:00+00:00' } },
+        { [id]: { value: 14 } },
+      ),
+    ]
+    const retenida = retener()
+    const detalles = [
+      () => ({ status: 200, data: { data: detalle(id) } }),
+      () => retenida.responder(),
+      () => ({ status: 200, data: { data: detalle(id, { value: 14 }) } }),
+    ]
+    let cargas = 0
+    let pedidas = 0
+    simularDashboard({
+      kpis: () => ({ status: 200, data: { data: tarjetas[cargas++] } }),
+      detalle: () => detalles[pedidas++](),
+    })
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    })
+    const pagina = (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <KpiSection period="month" />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const user = userEvent.setup()
+
+    const { unmount } = render(pagina)
+    const primera = await abrirCargado(user, id)
+    expect(within(primera.dialogo).getAllByText('31,4 h')).not.toHaveLength(0)
+    unmount()
+
+    render(pagina)
+    await screen.findByText('14 h')
+    const { dialogo } = await abrir(user, id)
+
+    expect(dialogo.querySelector('[aria-busy="true"]')).not.toBeNull()
+    expect(within(dialogo).queryByText('31,4 h')).toBeNull()
+
+    retenida.soltar(problema(500, 'INTERNAL_ERROR'))
+    expect(await within(dialogo).findByText('No pudimos cargar el detalle.')).toBeTruthy()
+    expect(within(dialogo).queryByText('31,4 h')).toBeNull()
+
+    await user.click(within(dialogo).getByRole('button', { name: 'Reintentar' }))
+    expect(await within(dialogo).findAllByText('14 h')).not.toHaveLength(0)
   })
 
   it('con la semana pide y escribe la semana', async () => {
@@ -537,7 +602,7 @@ describe('TS-105 · IndicatorDialog', () => {
     {
       id: 'on_time_deliveries' as const,
       texto:
-        'De las producciones que vencían este mes y cuya fecha ya llegó, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. Cuenta la primera aprobación de cada canción, aunque después se reabra.',
+        'De las producciones que vencían este mes y cuya fecha ya llegó, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. La que vence hoy cuenta en cuanto está terminada. Cuenta la primera aprobación de cada canción, aunque después se reabra.',
     },
     {
       id: 'approved_without_changes' as const,
