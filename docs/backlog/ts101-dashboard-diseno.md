@@ -66,8 +66,8 @@ Orden de arriba abajo, de lo urgente a lo analítico. El selector **Este mes / E
 | --- | --- |
 | KPIs | Entregadas a tiempo · Aprobadas sin cambios · Respuesta del artista · Cambios por canción. Valor, variación frente al periodo anterior, tendencia de 6 periodos y ⓘ. |
 | Resumen | Una o dos frases armadas por reglas (sin IA): lo que más mejoró, lo que más empeoró y la producción más urgente. |
-| Entregas | Contadores: Vencidas · Vencen en 2 días · Vencen esta semana · Más adelante. Al tocar uno se filtra la lista de proyección. |
 | Para hoy | «Por hacer» (pendientes automáticos con su acción) y «¿A quién se espera?» (al artista / a ti). |
+| Entregas | Contadores: Vencidas · Vencen en 2 días · Vencen en 3 a 7 días · Más adelante. Al tocar uno se filtra la lista de proyección. |
 | Sesiones | Agenda de hoy con la asistencia · esta semana · por responder · promedio por semana · horas de estudio del periodo · «¿Confirman que vienen?». |
 | Revisiones y calidad del audio | Dona «Versiones que enviaste» + «Nadie comentó» · dona «Revisión técnica del audio» · «Problemas más comunes» (barras sobre N versiones revisadas). |
 | Qué produces · 6 meses | Dona «Terminadas por formato» · tabla «Cuánto trabajo lleva cada formato». |
@@ -101,7 +101,7 @@ Notación: **periodo** = el mes o la semana elegidos, en `America/Guayaquil`; **
 
 | Indicador | Regla | Sin datos |
 | --- | --- | --- |
-| Entregadas a tiempo | Producciones con `due_date` dentro del periodo, ya terminadas o con la fecha pasada. «A tiempo» = terminada con fecha de fin ≤ `due_date`. Se muestra «N de M». (decisión del equipo) | «—» y «Sin entregas este mes» |
+| Entregadas a tiempo | Producciones con `due_date` dentro del periodo y ya pasada, más las que vencen hoy si están terminadas. Una que vence más adelante no cuenta todavía, aunque esté terminada (`TS-120`). «A tiempo» = terminada con fecha de fin ≤ `due_date`. Se muestra «N de M». (decisión del equipo) | «—» y «Sin entregas este mes» |
 | Aprobadas sin cambios | De las canciones cuya aprobación cae en el periodo, el % que se aprobó con 0 cambios. | «—» |
 | Respuesta del artista | Media de `version_reviews.created_at − versions.verified_at` de las decisiones del periodo, en horas. Es la regla 10 de `TS-95`, acotada al periodo. | «—» |
 | Cambios por canción | Media de los cambios de las canciones aprobadas en el periodo. | «—» |
@@ -118,7 +118,7 @@ Notación: **periodo** = el mes o la semana elegidos, en `America/Guayaquil`; **
 
 ### 6.4 Entregas
 
-- **Contadores** (producciones vigentes sin terminar y con `due_date`): Vencidas (`due_date` < hoy) · Vencen en 2 días (hoy a hoy+2) · Vencen esta semana (hoy+3 a hoy+7) · Más adelante (> hoy+7). Las que no tienen fecha no cuentan y se nombran debajo («3 sin fecha»).
+- **Contadores** (producciones vigentes sin terminar y con `due_date`): Vencidas (`due_date` < hoy) · Vencen en 2 días (hoy a hoy+2) · Vencen en 3 a 7 días (hoy+3 a hoy+7) · Más adelante (> hoy+7). Las que no tienen fecha no cuentan y se nombran debajo («3 sin fecha»).
 - **Proyección por producción** (riesgo de entrega, la pieza central del mini-core):
   - **Ritmo** = canciones aprobadas ÷ semanas desde la primera versión verificada de la producción. (decisión del equipo)
   - **Fin estimado** = hoy + pendientes ÷ ritmo.
@@ -244,4 +244,5 @@ Cada paso es una historia bajo `TS-4`, con su marco en Figma, spec backend, spec
 
 ## Registro
 
+- 2026-12-29: ajustes de `TS-120`: «Entregadas a tiempo» solo cuenta fechas que ya llegaron (§6.2), «Vencen en 3 a 7 días» (§5 y §6.4) y «Para hoy» antes de «Entregas» (§5). Aprobada por el equipo e implementada el mismo día.
 - 2026-12-14: sustituye a `evaluacion-ts101.md` (análisis de las 8 ideas originales, sin commitear). Sus conclusiones quedan absorbidas: la idea 6 (zonas calientes) y la 7 (actividad semanal) quedan fuera, y la 8 (carga por artista) se queda en «Qué ocupa más» y «Artistas».
