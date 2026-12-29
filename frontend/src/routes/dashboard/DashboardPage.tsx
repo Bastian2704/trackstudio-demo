@@ -19,14 +19,15 @@ export default function DashboardPage() {
   // Cualquier valor que no sea «week» es el mes, y no se manda tal cual al servidor.
   const period: PeriodType = searchParams.get('period') === 'week' ? 'week' : 'month'
   const kpis = useQuery(kpisQuery(period))
-  const texts = kpis.isSuccess ? periodTexts(kpis.data) : null
+  // Se mira `data` y no `isSuccess`: si falla una actualización, los datos anteriores siguen ahí.
+  const texts = kpis.data ? periodTexts(kpis.data) : null
 
   return (
     <main className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <h1 className={TITLE_CLASS}>Dashboard</h1>
-          {/* La línea del periodo sale del servidor; con error no se pinta. */}
+          {/* La línea del periodo sale del servidor; sin datos no se pinta. */}
           {kpis.isPending && (
             <div
               aria-hidden="true"
@@ -39,8 +40,8 @@ export default function DashboardPage() {
       </header>
 
       <KpiSection period={period} />
-      <DeliveriesSection />
       <TodaySection period={period} />
+      <DeliveriesSection />
       <SessionsSection period={period} />
       <QualitySection period={period} />
       <ProductionMixSection />

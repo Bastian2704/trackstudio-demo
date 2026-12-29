@@ -220,7 +220,16 @@ describe('TS-105 · KpiSection', () => {
   })
 
   it.each([
-    { id: 'on_time_deliveries' as const, period: 'month' as const, vacio: 'Sin entregas este mes' },
+    {
+      id: 'on_time_deliveries' as const,
+      period: 'month' as const,
+      vacio: 'Aún sin entregas que contar este mes',
+    },
+    {
+      id: 'on_time_deliveries' as const,
+      period: 'week' as const,
+      vacio: 'Aún sin entregas que contar esta semana',
+    },
     {
       id: 'approved_without_changes' as const,
       period: 'month' as const,

@@ -7,8 +7,8 @@ namespace App\Metrics;
 use Carbon\CarbonImmutable;
 
 /**
- * Producciones que vencen en el periodo y ya se pueden juzgar (terminadas o
- * con la fecha pasada), y cuántas terminaron a más tardar ese día.
+ * Producciones del periodo cuya fecha de entrega ya llegó, y cuántas
+ * terminaron a más tardar ese día.
  */
 final class OnTimeDeliveries extends PeriodIndicator
 {
@@ -36,8 +36,13 @@ final class OnTimeDeliveries extends PeriodIndicator
 
         foreach ($facts->productions as $production) {
             $due = $production->dueDate;
-            // Una sin terminar cuyo plazo aún no pasa no ha fallado todavía.
-            if ($due === null || ! $period->containsDate($due) || ($production->finishedOn === null && $due >= $today)) {
+            // Las que vencen más adelante no cuentan aunque estén terminadas: subirían el porcentaje antes de tiempo.
+            if ($due === null || ! $period->containsDate($due) || $due > $today) {
+                continue;
+            }
+
+            // La de hoy sin terminar aún puede llegar a tiempo.
+            if ($due === $today && $production->finishedOn === null) {
                 continue;
             }
 

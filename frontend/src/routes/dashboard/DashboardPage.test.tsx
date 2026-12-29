@@ -9,7 +9,7 @@ import type { DashboardKpis } from '@/routes/dashboard/dashboardApi'
 import DashboardPage from '@/routes/dashboard/DashboardPage'
 import { problema, restaurarApi, type RespuestaSimulada } from '@/test/api'
 import { URL_CALIDAD } from '@/test/calidad'
-import { URL_ENTREGAS } from '@/test/entregas'
+import { entregas, URL_ENTREGAS } from '@/test/entregas'
 import { estudio, formatos, URL_ESTUDIO, URL_FORMATOS } from '@/test/estudio'
 import { hoy, muchos, sesionesHoy, SOLICITUD_HOY, URL_HOY, URL_SESIONES } from '@/test/hoy'
 import {
@@ -658,14 +658,16 @@ describe('TS-106 · página', () => {
     return screen.findByRole('region', { name: 'Entregas' })
   }
 
-  it('«Entregas» va entre los indicadores y el resto', async () => {
+  it('«Entregas» va entre «Para hoy» y el resto', async () => {
     const peticiones = renderDashboard(RESUMEN_OK)
     const user = userEvent.setup()
     const entregas = await seccionEntregas()
     const calidad = await region('Revisiones y calidad del audio')
 
     const sigue = Node.DOCUMENT_POSITION_FOLLOWING
-    expect(indicadores().compareDocumentPosition(entregas) & sigue).toBeTruthy()
+    const paraHoy = await region('Para hoy')
+    expect(indicadores().compareDocumentPosition(paraHoy) & sigue).toBeTruthy()
+    expect(paraHoy.compareDocumentPosition(entregas) & sigue).toBeTruthy()
     expect(entregas.compareDocumentPosition(calidad) & sigue).toBeTruthy()
 
     // Las entregas no dependen del periodo: cambiarlo no las vuelve a pedir.
@@ -709,8 +711,8 @@ describe('TS-107 · página', () => {
     expect(secciones.filter((nombre) => nombre !== null)).toEqual([
       'Indicadores',
       'Resumen',
-      'Entregas',
       'Para hoy',
+      'Entregas',
       'Sesiones',
       'Revisiones y calidad del audio',
       'Qué produces',
@@ -802,6 +804,11 @@ describe('TS-107 · página', () => {
     let resuelto = false
     const peticiones = simularDashboard({
       resumen: RESUMEN_OK,
+      kpis: () => conKpis(kpis({}, { artist_response_time: { value: resuelto ? 14 : 31.4 } })),
+      entregas: () => ({
+        status: 200,
+        data: { data: entregas(resuelto ? { undated: [] } : {}) },
+      }),
       hoy: () => ({
         status: 200,
         data: { data: hoy({ pending: resuelto ? [] : [SOLICITUD_HOY] }) },
@@ -821,7 +828,9 @@ describe('TS-107 · página', () => {
     const visita = render(pagina)
     await screen.findByRole('heading', { name: 'Por hacer · 1' })
     await screen.findByRole('heading', { name: 'Hoy · lunes 14' })
-    await screen.findByRole('group', { name: 'Filtrar por plazo' })
+    await screen.findByText(/sin fecha de entrega/)
+    await screen.findByText('31,4 h')
+    await screen.findByRole('heading', { level: 3, name: 'Espacio usado' })
 
     visita.unmount()
     resuelto = true
@@ -830,7 +839,12 @@ describe('TS-107 · página', () => {
     expect(await screen.findByRole('heading', { name: 'Por hacer · 0' })).toBeTruthy()
     await waitFor(() => expect(peticionesA(peticiones, URL_SESIONES)).toHaveLength(2))
     expect(peticionesA(peticiones, URL_HOY)).toHaveLength(2)
-    expect(peticionesA(peticiones, URL_ENTREGAS)).toHaveLength(1)
+    expect(await screen.findByText('14 h')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText(/sin fecha de entrega/)).toBeNull())
+    // Cabecera, sección y pie siguen compartiendo una sola petición por visita.
+    expect(peticionesA(peticiones, URL_KPIS)).toHaveLength(2)
+    expect(peticionesA(peticiones, URL_ENTREGAS)).toHaveLength(2)
+    expect(peticionesA(peticiones, URL_ESTUDIO)).toHaveLength(1)
   })
 
   it.each([
@@ -867,6 +881,45 @@ describe('TS-107 · página', () => {
       expect(within(seccion).getByRole('heading', { name: titulo })).toBeTruthy()
     },
   )
+
+  it('si falla la actualización de los KPIs y de Entregas, los datos siguen', async () => {
+    let falla = false
+    const peticiones = simularDashboard({
+      resumen: RESUMEN_OK,
+      kpis: () => (falla ? FALLO : conKpis(kpis())),
+      entregas: () => (falla ? FALLO : { status: 200, data: { data: entregas() } }),
+    })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const pagina = (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <DashboardPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const visita = render(pagina)
+    expect(await tarjetasKpi()).toHaveLength(4)
+    await screen.findByRole('group', { name: 'Filtrar por plazo' })
+
+    visita.unmount()
+    falla = true
+    render(pagina)
+    await waitFor(() => expect(peticionesA(peticiones, URL_KPIS)).toHaveLength(2))
+    await waitFor(() => expect(peticionesA(peticiones, URL_ENTREGAS)).toHaveLength(2))
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    // TanStack Query avisa a los componentes en el siguiente turno.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    expect(screen.queryByText(/No pudimos cargar/)).toBeNull()
+    expect(within(indicadores()).getAllByRole('heading', { level: 3 })).toHaveLength(4)
+    expect(screen.getByRole('region', { name: 'Resumen' })).toBeTruthy()
+    expect(
+      screen.getByText('Diciembre, del 1 al 14 · comparado con noviembre completo'),
+    ).toBeTruthy()
+    expect(screen.getByText(/^Datos de /)).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Filtrar por plazo' })).toBeTruthy()
+    expect(screen.getByText('Todas · 6')).toBeTruthy()
+  })
 
   it('si falla «Para hoy», las demás siguen', async () => {
     renderDashboard(RESUMEN_OK, { hoy: FALLO })

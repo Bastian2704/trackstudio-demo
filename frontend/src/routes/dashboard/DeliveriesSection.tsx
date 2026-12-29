@@ -34,12 +34,15 @@ export default function DeliveriesSection() {
   const query = useQuery({
     queryKey: ['dashboard', 'deliveries'],
     queryFn: fetchDashboardDeliveries,
+    // Las canciones se aprueban en otras pantallas: al volver se pide de nuevo.
+    staleTime: 0,
   })
 
   let body
   if (query.isPending) {
     body = <Skeleton />
-  } else if (query.isError) {
+  } else if (query.isLoadingError) {
+    // Solo sin datos: si falla una actualización, lo ya cargado sigue a la vista.
     body = (
       <SectionError
         message="No pudimos cargar tus entregas."
@@ -235,7 +238,7 @@ function DeliveryRow({ delivery, rules, today }: RowProps) {
       <Link
         to={`/producciones/${delivery.id}/editar`}
         aria-label={`Abrir «${delivery.name}»`}
-        className="justify-self-end text-sm font-semibold text-accent-foreground outline-none [grid-area:open] after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+        className="justify-self-end text-sm font-semibold text-accent-foreground outline-none [grid-area:open] after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
       >
         Abrir
       </Link>

@@ -142,6 +142,7 @@ it('cuenta las entregas a tiempo del periodo', function () {
         produccionHecha('sin-terminar-vencida', '2026-12-12', null),
         produccionHecha('sin-canciones', '2026-12-09', null, 0),
         produccionHecha('vence-hoy', '2026-12-14', null),
+        produccionHecha('vence-hoy-terminada', '2026-12-14', '2026-12-13'),
         produccionHecha('sin-terminar-futura', '2026-12-20', null),
         produccionHecha('adelantada', '2026-12-20', '2026-12-03'),
         produccionHecha('de-noviembre', '2026-11-15', '2026-11-20'),

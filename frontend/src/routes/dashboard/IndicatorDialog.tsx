@@ -48,9 +48,12 @@ export default function IndicatorDialog({
   returnFocus,
 }: Props) {
   const query = useQuery({
-    queryKey: ['dashboard', 'indicators', id, period],
+    // Con la hora de los KPIs, un detalle guardado solo sirve mientras la tarjeta no cambie.
+    queryKey: ['dashboard', 'indicators', id, period, texts.generatedAt],
     queryFn: () => fetchIndicatorDetail(id, period),
     enabled: open,
+    // Se pide en cada apertura para que no explique un número distinto del de la tarjeta.
+    staleTime: 0,
   })
 
   let body
@@ -60,11 +63,17 @@ export default function IndicatorDialog({
         <div aria-hidden="true" className="h-48 animate-pulse rounded-[8px] bg-placeholder/15" />
       </div>
     )
-  } else if (query.isError) {
+  } else if (query.isLoadingError) {
+    // Solo sin datos: si la tarjeta no ha cambiado, el detalle anterior sigue a la vista.
     body = (
       <div className="space-y-3">
         <p className="text-sm">No pudimos cargar el detalle.</p>
-        <Button type="button" variant="outline" onClick={() => void query.refetch()}>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11"
+          onClick={() => void query.refetch()}
+        >
           Reintentar
         </Button>
       </div>

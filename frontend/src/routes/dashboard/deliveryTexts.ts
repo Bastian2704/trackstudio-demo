@@ -4,7 +4,8 @@ import { dateText, daysBetween, NUMBER, plural } from './kpiTexts'
 export const BUCKET_LABELS: Record<DeliveryBucket, string> = {
   overdue: 'Vencidas',
   two_days: 'Vencen en 2 días',
-  this_week: 'Vencen esta semana',
+  // Cuenta desde hoy, no de lunes a domingo.
+  this_week: 'Vencen en 3 a 7 días',
   later: 'Más adelante',
 }
 
