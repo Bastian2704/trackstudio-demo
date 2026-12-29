@@ -67,7 +67,12 @@ export default function IndicatorDialog({
     body = (
       <div className="space-y-3">
         <p className="text-sm">No pudimos cargar el detalle.</p>
-        <Button type="button" variant="outline" onClick={() => void query.refetch()}>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11"
+          onClick={() => void query.refetch()}
+        >
           Reintentar
         </Button>
       </div>

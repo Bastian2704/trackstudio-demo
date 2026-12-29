@@ -14,7 +14,7 @@ export default function SectionError({ message, onRetry }: Props) {
         <p>{message}</p>
         <p>El resto del dashboard sigue funcionando. Vuelve a intentarlo en un momento.</p>
       </ErrorAlert>
-      <Button type="button" variant="outline" onClick={onRetry}>
+      <Button type="button" variant="outline" className="h-11" onClick={onRetry}>
         Reintentar
       </Button>
     </div>

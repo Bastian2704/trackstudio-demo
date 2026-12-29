@@ -218,7 +218,7 @@ function ProductionRow({
         <td
           role="cell"
           className={cn(
-            'py-3 align-middle max-md:block md:w-10',
+            'py-3 align-middle max-md:block md:w-11 md:py-1',
             production.songs_total === 0 && 'max-md:hidden',
           )}
         >
@@ -230,7 +230,7 @@ function ProductionRow({
               aria-label={`Ver canciones de ${production.name}`}
               onClick={onToggle}
               className={cn(
-                'flex h-7 items-center justify-center gap-1.5 rounded-md text-sm focus-visible:outline-2 focus-visible:outline-ring max-md:h-11 max-md:w-full max-md:border max-md:border-border md:w-7',
+                'flex h-11 items-center justify-center gap-1.5 rounded-md text-sm focus-visible:outline-2 focus-visible:outline-ring max-md:w-full max-md:border max-md:border-border md:w-11',
                 open && 'bg-accent-foreground/12 text-accent-foreground',
               )}
             >
