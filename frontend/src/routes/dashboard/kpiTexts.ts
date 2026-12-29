@@ -176,8 +176,9 @@ export function effectOf(variation: number | null, higherIsBetter: boolean): Eff
   return variation > 0 === higherIsBetter ? 'better' : 'worse'
 }
 
+// Las entregas que vencen más adelante, o hoy sin terminar, todavía no cuentan: por eso «aún».
 const EMPTY_VALUE: Record<IndicatorId, string> = {
-  on_time_deliveries: 'Sin entregas',
+  on_time_deliveries: 'Aún sin entregas que contar',
   approved_without_changes: 'Sin aprobaciones',
   artist_response_time: 'Sin respuestas',
   changes_per_song: 'Sin aprobaciones',
@@ -265,7 +266,7 @@ const FIRST_APPROVAL = 'Cuenta la primera aprobación de cada canción, aunque d
 export function whatItMeasures(id: IndicatorId, t: PeriodTexts): string {
   switch (id) {
     case 'on_time_deliveries':
-      return `De las producciones que vencían ${t.thisPeriod} y cuya fecha ya llegó, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. ${FIRST_APPROVAL}`
+      return `De las producciones que vencían ${t.thisPeriod} y cuya fecha ya llegó, cuántas tuvieron todas sus canciones aprobadas a más tardar en su fecha de entrega. La que vence hoy cuenta en cuanto está terminada. ${FIRST_APPROVAL}`
     case 'approved_without_changes':
       return `De las canciones aprobadas ${t.thisPeriod}, cuántas aprobó el artista sin pedirte cambios. ${FIRST_APPROVAL}`
     case 'artist_response_time':
@@ -284,7 +285,11 @@ const NONE: Record<IndicatorId, string> = {
 
 // Frase de «Cómo sale el número». Los números se pintan resaltados.
 export function howParts(detail: IndicatorDetail, t: PeriodTexts): (string | number)[] {
-  if (detail.value === null) return [`${t.ThisPeriod} no hubo ${NONE[detail.id]}.`]
+  if (detail.value === null) {
+    return detail.id === 'on_time_deliveries'
+      ? [`${t.ThisPeriod} aún no hay entregas que contar.`]
+      : [`${t.ThisPeriod} no hubo ${NONE[detail.id]}.`]
+  }
 
   const { inputs } = detail
   const hits = detail.hits ?? 0
@@ -293,11 +298,11 @@ export function howParts(detail: IndicatorDetail, t: PeriodTexts): (string | num
     case 'on_time_deliveries': {
       const verb = hits === 1 ? 'llegó' : 'llegaron'
       return one
-        ? ['De ', 1, ` producción que vencía ${t.thisPeriod}, `, hits, ` ${verb} a tiempo.`]
+        ? ['De ', 1, ` producción que ya cuenta ${t.thisPeriod}, `, hits, ` ${verb} a tiempo.`]
         : [
             'De las ',
             inputs,
-            ` producciones que vencían ${t.thisPeriod}, `,
+            ` producciones que ya cuentan ${t.thisPeriod}, `,
             hits,
             ` ${verb} a tiempo.`,
           ]
@@ -382,6 +387,6 @@ const ALL_GOOD: Partial<Record<IndicatorId, string>> = {
 }
 
 export function emptyList(detail: IndicatorDetail, t: PeriodTexts): string {
-  const noData = `No hubo datos ${t.thisPeriod}.`
+  const noData = `${detail.id === 'on_time_deliveries' ? 'Aún no hay' : 'No hubo'} datos ${t.thisPeriod}.`
   return detail.inputs === 0 ? noData : (ALL_GOOD[detail.id] ?? noData)
 }
