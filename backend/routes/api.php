@@ -228,6 +228,7 @@ Route::post('/songs/{song}/versions', [VersionController::class, 'store'])
     ->middleware([
         'auth:auth0-api',
         'can:create,'.Version::class,
+        'throttle:uploads',
     ]);
 
 Route::get('/songs/{song}/versions', [VersionController::class, 'index'])
