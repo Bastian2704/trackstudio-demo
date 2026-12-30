@@ -16,6 +16,7 @@ import { confirmVersion, createVersion, S3UploadError, uploadToS3, VerifyError }
 import {
   ANALYSIS_GRACE_MS,
   type AnalysisOutcome,
+  type AnalysisPayload,
   type NoAnalysisReason,
   CHANGE_CATEGORIES,
   detectContentType,
@@ -24,6 +25,7 @@ import {
   readDurationMs,
   type AudioContentType,
   type ChangeCategory,
+  type Version,
 } from './versionSchema'
 
 async function validateFile(
@@ -74,6 +76,16 @@ function reasonErrors(error: unknown): ReasonErrors | null {
   return Object.keys(found).length > 0 ? found : null
 }
 
+// La versión sigue pendiente en el servidor y confirmar dos veces es seguro.
+// Sin código, el fallo fue de red o de un intermediario.
+function isTemporary(cause: unknown): boolean {
+  if (cause === null) return false
+
+  const code = isAxiosError<ApiErrorBody>(cause) ? cause.response?.data?.code : undefined
+
+  return code === undefined || code === 'RATE_LIMITED' || code === 'INTERNAL_ERROR'
+}
+
 function errorMessage(error: unknown): string {
   if (error instanceof S3UploadError) {
     if (error.status === 403) {
@@ -89,6 +101,12 @@ function errorMessage(error: unknown): string {
 
   if (error instanceof VerifyError) {
     const body = isAxiosError<ApiErrorBody>(error.cause) ? error.cause.response?.data : undefined
+
+    if (isTemporary(error.cause)) {
+      return body?.code === 'RATE_LIMITED'
+        ? 'El archivo ya se subió, pero hiciste demasiadas solicitudes seguidas. Espera un minuto y reintenta la verificación.'
+        : 'El archivo ya se subió, pero no se pudo verificar. Reintenta la verificación.'
+    }
 
     if (
       (body?.code === 'AUDIO_HASH_MISMATCH' || body?.code === 'PRESIGNED_URL_EXPIRED') &&
@@ -162,6 +180,24 @@ async function waitForAnalysis(result: Promise<AnalysisOutcome>): Promise<Analys
   }
 }
 
+/** Archivo que ya está en S3, con lo necesario para confirmarlo. */
+interface UploadedFile {
+  versionId: string
+  etag: string
+  durationMs: number
+  analysis?: AnalysisPayload
+}
+
+async function confirmUpload({ versionId, etag, durationMs, analysis }: UploadedFile) {
+  try {
+    return await confirmVersion(versionId, etag, durationMs, analysis)
+  } catch (err) {
+    if (!analysis || !rejectsAnalysis(err)) throw err
+  }
+
+  return confirmVersion(versionId, etag, durationMs)
+}
+
 interface UploadInput {
   file: File
   contentType: AudioContentType
@@ -210,6 +246,58 @@ export default function VersionUpload({
   const [done, setDone] = useState<number | null>(null)
   const [validating, setValidating] = useState(false)
 
+  // Subida que falló al confirmarse y se puede reintentar sin enviar el archivo otra vez
+  const [unverified, setUnverified] = useState<UploadedFile | null>(null)
+
+  const verify = async (uploaded: UploadedFile) => {
+    setPhase('verificando')
+
+    try {
+      return await confirmUpload(uploaded)
+    } catch (err) {
+      setUnverified(isTemporary(err) ? uploaded : null)
+      throw new VerifyError(err)
+    }
+  }
+
+  const onSuccess = (version: Version) => {
+    setPhase(null)
+    setUnverified(null)
+    setAnalysisNote(null)
+    setDone(version.version_number)
+    setFile(null)
+    setLabel('')
+    setDescription('')
+    setCategory(null)
+    setFieldErrors({})
+    setInputKey((key) => key + 1)
+
+    void queryClient.invalidateQueries({
+      queryKey: ['versions', 'list', songId],
+    })
+  }
+
+  const onError = (err: unknown) => {
+    setPhase(null)
+
+    const fields = reasonErrors(err)
+
+    if (fields) {
+      setFieldErrors(fields)
+      return
+    }
+
+    setError(errorMessage(err))
+  }
+
+  const retry = useMutation({
+    mutationFn: verify,
+    // Sin conexión, por defecto quedaría en pausa sin avisar
+    networkMode: 'always',
+    onSuccess,
+    onError,
+  })
+
   const mutation = useMutation({
     mutationFn: async (input: UploadInput) => {
       setPhase('firmando')
@@ -253,51 +341,15 @@ export default function VersionUpload({
         setAnalysisNote(NO_ANALYSIS.error)
       }
 
-      const analysis = outcome?.analysis ?? undefined
-
-      setPhase('verificando')
-
-      try {
-        return await confirmVersion(data.id, etag, input.durationMs, analysis)
-      } catch (err) {
-        if (!analysis || !rejectsAnalysis(err)) throw new VerifyError(err)
-      }
-
-      try {
-        return await confirmVersion(data.id, etag, input.durationMs)
-      } catch (err) {
-        throw new VerifyError(err)
-      }
-    },
-
-    onSuccess: (version) => {
-      setPhase(null)
-      setAnalysisNote(null)
-      setDone(version.version_number)
-      setFile(null)
-      setLabel('')
-      setDescription('')
-      setCategory(null)
-      setFieldErrors({})
-      setInputKey((key) => key + 1)
-
-      void queryClient.invalidateQueries({
-        queryKey: ['versions', 'list', songId],
+      return verify({
+        versionId: data.id,
+        etag,
+        durationMs: input.durationMs,
+        analysis: outcome?.analysis ?? undefined,
       })
     },
-
-    onError: (err) => {
-      setPhase(null)
-
-      const fields = reasonErrors(err)
-
-      if (fields) {
-        setFieldErrors(fields)
-        return
-      }
-
-      setError(errorMessage(err))
-    },
+    onSuccess,
+    onError,
   })
 
   const reasonRequired = requiresReason || category !== null
@@ -350,11 +402,19 @@ export default function VersionUpload({
     })
   }
 
-  const busy = validating || mutation.isPending
+  const discard = () => {
+    setUnverified(null)
+    setError(null)
+    setAnalysisNote(null)
+  }
+
+  const busy = validating || mutation.isPending || retry.isPending
+  // Los datos ya se enviaron con la subida: editarlos antes de verificarla no tendría efecto
+  const locked = busy || unverified !== null
 
   useEffect(() => {
-    onBusyChange?.(busy)
-  }, [busy, onBusyChange])
+    onBusyChange?.(locked)
+  }, [locked, onBusyChange])
 
   return (
     <section className={cn(PANEL_CLASS, 'space-y-5 p-6 max-sm:p-4')}>
@@ -380,7 +440,7 @@ export default function VersionUpload({
           accept=".wav,.mp3,audio/wav,audio/mpeg"
           className={cn(INPUT_CLASS, FILE_BUTTON_CLASS)}
           aria-describedby="version-file-help"
-          disabled={busy}
+          disabled={locked}
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         />
 
@@ -470,7 +530,7 @@ export default function VersionUpload({
               <Button
                 type="button"
                 variant="link"
-                disabled={busy}
+                disabled={locked}
                 onClick={() => {
                   setCategory(null)
                   setFieldErrors({})
@@ -494,7 +554,7 @@ export default function VersionUpload({
                 value={c.value}
                 className="sr-only"
                 checked={category === c.value}
-                disabled={busy}
+                disabled={locked}
                 onChange={() => {
                   setCategory(c.value)
                   setFieldErrors(({ change_category: _, ...rest }) => rest)
@@ -528,7 +588,7 @@ export default function VersionUpload({
           className="min-h-24 bg-muted"
           value={description}
           maxLength={1000}
-          disabled={busy}
+          disabled={locked}
           aria-required={reasonRequired || undefined}
           aria-invalid={fieldErrors.description ? true : undefined}
           aria-describedby={fieldErrors.description ? 'version-description-error' : undefined}
@@ -557,20 +617,40 @@ export default function VersionUpload({
           className={INPUT_CLASS}
           value={label}
           maxLength={100}
-          disabled={busy}
+          disabled={locked}
           onChange={(event) => setLabel(event.target.value)}
         />
       </div>
 
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          className="h-10 px-6 max-sm:w-full"
-          disabled={busy}
-          onClick={() => void submit()}
-        >
-          Subir versión
-        </Button>
+      <div className="flex justify-end gap-3 max-sm:flex-col-reverse">
+        {unverified ? (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 px-6"
+              disabled={busy}
+              onClick={discard}
+            >
+              Descartar y subir de nuevo
+            </Button>
+            <Button
+              type="button"
+              className="h-10 px-6"
+              disabled={busy}
+              onClick={() => {
+                setError(null)
+                retry.mutate(unverified)
+              }}
+            >
+              Reintentar verificación
+            </Button>
+          </>
+        ) : (
+          <Button type="button" className="h-10 px-6" disabled={busy} onClick={() => void submit()}>
+            Subir versión
+          </Button>
+        )}
       </div>
     </section>
   )
