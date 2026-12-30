@@ -347,6 +347,28 @@ describe('VersionUpload — análisis técnico (TS-91)', () => {
     expect(confirmaciones(peticiones)).toHaveLength(1)
   })
 
+  it('reintenta la verificación con el mismo análisis', async () => {
+    analisisResuelto({ analysis: ANALISIS })
+    const s3 = simularS3()
+    const peticiones = simularApi(
+      firmando((n) =>
+        n === 1 ? problema(429, 'RATE_LIMITED') : confirmacionSimulada(1, {}, SONG_ID),
+      ),
+    )
+    const { user } = renderSubida()
+
+    await subir(user)
+    await responderS3(s3)
+    await user.click(await screen.findByRole('button', { name: 'Reintentar verificación' }))
+
+    await waitFor(() => expect(textoEnRol('status', 'Versión v1 verificada.')).toBe(true))
+    expect(confirmaciones(peticiones)).toEqual([
+      { ...SIN_ANALISIS, analysis: ANALISIS },
+      { ...SIN_ANALISIS, analysis: ANALISIS },
+    ])
+    expect(analizar).toHaveBeenCalledTimes(1)
+  })
+
   it('muestra las barras de la subida y del análisis por su nombre', async () => {
     const trabajo = analisisPendiente()
     simularS3()

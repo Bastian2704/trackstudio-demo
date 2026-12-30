@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // La API es stateless y no tiene ruta de login: un invitado recibe 401, nunca una redirección.
         $middleware->redirectGuestsTo(null);
+        $middleware->throttleApi();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
@@ -77,6 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Request $request,
             string $detail,
             array $additional = [],
+            array $headers = [],
         ) use ($traceId): JsonResponse {
             $body = [
                 'type' => $code->type(),
@@ -91,7 +93,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json(
                 array_merge($body, $additional),
                 $code->status(),
-                ['Content-Type' => 'application/problem+json'],
+                ['Content-Type' => 'application/problem+json', ...$headers],
             );
         };
         $exceptions->render(
@@ -168,6 +170,8 @@ return Application::configure(basePath: dirname(__DIR__))
                     ErrorCode::RateLimited,
                     $request,
                     'Has realizado demasiadas solicitudes. Inténtalo nuevamente más tarde.',
+                    // Incluye Retry-After: cuántos segundos hay que esperar.
+                    headers: $exception->getHeaders(),
                 );
             },
         );

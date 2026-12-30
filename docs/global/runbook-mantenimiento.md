@@ -2,7 +2,7 @@
 
 > **Dueño de la decisión:** D9.3 (UptimeRobot, plan gratuito, intervalo de 5 min). **Tarea:** TS-44 · **Spec:** `docs/specs/backend/HU-02.md`.
 > **Alcance:** cómo avisar de una ventana de mantenimiento, cómo pausar y reactivar los monitores, cómo registrar la disponibilidad para RNF-04 y cómo hacer rollback de un despliegue (§4, D9.4). Las migraciones son automáticas en cada despliegue de Railway (D9.2).
-> **Fuera del alcance de este runbook:** rate limiting (8.5, ABIERTO) y aviso automático por Resend (planificado para S5 mediante TS-43).
+> **Fuera del alcance de este runbook:** rate limiting (ADR 8.5; `docs/specs/backend/TS-116.md`) y aviso automático por Resend (planificado para S5 mediante TS-43).
 
 ---
 

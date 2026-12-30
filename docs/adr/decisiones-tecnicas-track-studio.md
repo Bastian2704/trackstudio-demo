@@ -808,6 +808,12 @@ Plan ligero: cada RNF se evidencia con lo que ya existe cuando es posible. Los r
 | RNF-06 Facilidad de aprendizaje | Sesión de aceptación cronometrada con el productor (`TS-115`) | Flujo completo en < 10 min sin ayuda |
 | RNF-07 Accesibilidad | Lighthouse en 5 pantallas (dashboard, producción, canción con reproductor, A/B y calendario) y recorrido del flujo principal solo con teclado | Accesibilidad ≥ 90 y flujo completo con teclado |
 
+**Nota sobre RNF-03 y el límite de peticiones (2026-12-30, `TS-116`):** la API admite 120 peticiones por minuto por usuario, y 10 en la firma de subida. Para que la medición con `curl` no reciba respuestas 429:
+
+- Las 30 firmas se espacian, por ejemplo una cada 7 s.
+- Las peticiones a los otros cuatro endpoints se reparten en más de un minuto.
+- En el p95 solo cuentan las respuestas 2xx. Las demás se repiten hasta completar las 30 de cada endpoint.
+
 La cobertura (11.4) se registra sin umbral.
 
 ### D11.2 — Pruebas del frontend: Vitest + React Testing Library (2026-09-29)

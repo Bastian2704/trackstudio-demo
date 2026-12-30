@@ -12,8 +12,11 @@ use App\Policies\RbacPolicy;
 use App\Storage\S3AudioStorage;
 use App\Storage\S3HashVerifier;
 use Aws\S3\S3Client;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -59,5 +62,19 @@ class AppServiceProvider extends ServiceProvider
             'perform-artist-action',
             [RbacPolicy::class, 'performArtistAction'],
         );
+
+        // Límite general por usuario. Sin usuario no se limita: solo pasa en el health check,
+        // porque las demás rutas responden 401 antes de llegar aquí.
+        RateLimiter::for('api', function (Request $request): Limit {
+            $user = $request->user('auth0-api');
+
+            return $user === null
+                ? Limit::none()
+                : Limit::perMinute(120)->by($user->getAuthIdentifier());
+        });
+
+        // Se suma al general en la ruta que firma subidas.
+        RateLimiter::for('uploads', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by($request->user('auth0-api')?->getAuthIdentifier()));
     }
 }
