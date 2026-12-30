@@ -13,6 +13,7 @@
 
 - **`TS-116`:** 120 peticiones por minuto por usuario en la API y 10 en la firma de subidas. El 429 incluye ahora `Retry-After`. `/api/v1/health` queda sin límite. Contrato y tests en `docs/specs/backend/TS-116.md`.
 - **C3:** 14 mutaciones, todas detectadas. Los tests nuevos pasan también con la caché en base de datos.
+- **Revisión del PR #106 (2026-12-30):** D11.5 explica cómo medir RNF-03 con los límites. Si `confirm` falla por algo temporal, se puede reintentar sin volver a subir el archivo (`docs/specs/frontend/TS-116.md`). Falta comprobarlo en staging.
 - **Docs:** corregidas tres notas que daban ADR 8.5 por abierto (`CLAUDE.md` §1, runbook de mantenimiento y HU-02).
 - **Jira:** solo se ha leído. El equipo mueve `TS-116`.
 
