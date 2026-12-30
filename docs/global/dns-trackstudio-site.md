@@ -11,12 +11,12 @@
 
 Estado: `definido` (acordado, sin crear) → `configurado` (creado en Namecheap) → `verificado` (resuelve desde una red externa y, si aplica, con TLS válido o "Verified" en el panel del proveedor).
 
-Los registros de frontend y API se crearon y verificaron el 2026-11-25 (**TS-63**, dentro de TS-44): los destinos de la tabla son los que dieron Vercel y Railway ese día. Los de Resend ya estaban verificados (TS-41).
+Los registros de frontend y API se crearon el 2026-11-25 y se verificaron de nuevo, con el health, el 2026-12-30 (**TS-63**, dentro de TS-44): los destinos de la tabla son los que dieron Vercel y Railway al crearlos. Los de Resend ya estaban verificados (TS-41).
 
 | Host (campo Host en Namecheap) | FQDN                                 | Tipo  | Destino                                                                   | Servicio                  | Estado   |
 | ------------------------------ | ------------------------------------ | ----- | ------------------------------------------------------------------------- | ------------------------- | -------- |
-| `@`                            | `trackstudio.site`                   | A     | `216.198.79.1` (Vercel)                                                   | Frontend producción       | verificado (2026-11-25) |
-| `www`                          | `www.trackstudio.site`               | CNAME | `010d1cdec63fd88c.vercel-dns-017.com.` (Vercel, propio del proyecto)       | Redirección a la raíz     | verificado (2026-11-25) |
+| `@`                            | `trackstudio.site`                   | A     | `216.198.79.1` (Vercel)                                                   | Frontend producción       | verificado (2026-12-30) |
+| `www`                          | `www.trackstudio.site`               | CNAME | `010d1cdec63fd88c.vercel-dns-017.com.` (Vercel, propio del proyecto)       | Redirección a la raíz     | verificado (2026-12-30) |
 | `api`                          | `api.trackstudio.site`               | CNAME | `u9avl1at.up.railway.app.` (Railway, entorno `production`)                 | API producción            | verificado (2026-12-30) |
 | `_railway-verify.api`          | `_railway-verify.api.trackstudio.site` | TXT | `railway-verify=…` (token público de verificación de Railway)             | Railway (verificación)    | verificado (2026-11-25) |
 | `resend._domainkey`            | `resend._domainkey.trackstudio.site` | TXT   | Clave pública DKIM (`p=MIGfMA0…`), copiada del panel de Resend            | Resend (DKIM)             | verificado (2026-10-08) |
@@ -88,4 +88,4 @@ Para que un registro pase a `verificado`:
 - El certificado vale para ese host.
 - En los paneles, Vercel y Railway muestran el dominio como válido y Resend lo muestra como *Verified*.
 
-La evidencia (salidas y capturas sin claves) va como comentario en TS-41.
+La evidencia (salidas y capturas sin claves) va como comentario en TS-41 (Resend) y TS-63 (producción).
