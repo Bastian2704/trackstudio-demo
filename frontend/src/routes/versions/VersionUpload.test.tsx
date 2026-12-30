@@ -1,7 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 
 import VersionUpload from '@/routes/versions/VersionUpload'
 import {
@@ -619,6 +619,7 @@ describe('VersionUpload — confirmación (HU-14)', () => {
     expect(peticiones.filter((p) => p.url.endsWith('/confirm'))).toHaveLength(0)
     expect(textoEnRol('status', 'verificada')).toBe(false)
     expect(boton().disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Reintentar verificación' })).toBeNull()
   })
 
   const GENERICO = 'No se pudo verificar la subida. Inténtalo de nuevo.'
@@ -655,8 +656,6 @@ describe('VersionUpload — confirmación (HU-14)', () => {
       problema(404, 'RESOURCE_NOT_FOUND', { detail: 'Detalle que no se muestra.' }),
       'La canción ya no está disponible.',
     ],
-    ['500', problema(500, 'INTERNAL_ERROR', { detail: 'Detalle que no se muestra.' }), GENERICO],
-    ['error de red', 'error de red' as const, GENERICO],
     [
       '422 AUDIO_HASH_MISMATCH sin detail',
       problema(422, 'AUDIO_HASH_MISMATCH', { detail: undefined }),
@@ -679,6 +678,7 @@ describe('VersionUpload — confirmación (HU-14)', () => {
     expect(etiqueta().value).toBe('Master')
     expect(descripcion().value).toBe('Notas')
     expect(boton().disabled).toBe(false)
+    expect(screen.queryByRole('button', { name: 'Reintentar verificación' })).toBeNull()
   })
 
   it('reintenta tras un error de verificación con una firma nueva', async () => {
@@ -954,5 +954,179 @@ describe('VersionUpload — motivo (TS-90)', () => {
     await waitFor(() => expect(textoEnRol('status', 'Versión v1 verificada.')).toBe(true))
     expect(radios().some((r) => r.checked)).toBe(false)
     expect(motivo().value).toBe('')
+  })
+})
+
+describe('VersionUpload — reintento de la verificación', () => {
+  const DEMASIADAS =
+    'El archivo ya se subió, pero hiciste demasiadas solicitudes seguidas. Espera un minuto y reintenta la verificación.'
+  const SIN_VERIFICAR =
+    'El archivo ya se subió, pero no se pudo verificar. Reintenta la verificación.'
+
+  const reintentar = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Reintentar verificación' })
+  const descartar = () =>
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Descartar y subir de nuevo' })
+  const confirmaciones = (peticiones: PeticionRegistrada[]) =>
+    peticiones.filter((p) => p.url.endsWith('/confirm'))
+
+  /** Responde a cada confirmación con la siguiente respuesta de la lista. */
+  function enOrden(...respuestas: (RespuestaSimulada | Promise<RespuestaSimulada>)[]) {
+    let n = 0
+    return firmando(() => respuestas[n++])
+  }
+
+  const limite = () => problema(429, 'RATE_LIMITED')
+  const verificada = () => confirmacionSimulada(1, { version_number: 3 }, SONG_ID)
+
+  async function subirYFallar(
+    user: ReturnType<typeof userEvent.setup>,
+    s3: PeticionS3[],
+    peticiones: PeticionRegistrada[],
+  ) {
+    await user.type(etiqueta(), 'Master')
+    await user.type(descripcion(), 'Notas')
+    await subir(user, wav())
+    await subirHastaConfirmar(s3, peticiones)
+    await screen.findByRole('button', { name: 'Reintentar verificación' })
+  }
+
+  it.each([
+    ['429', limite(), DEMASIADAS],
+    ['500', problema(500, 'INTERNAL_ERROR'), SIN_VERIFICAR],
+    ['error de red', 'error de red' as const, SIN_VERIFICAR],
+    ['502 del proxy', { status: 502, data: '<html>Bad Gateway</html>' }, SIN_VERIFICAR],
+  ])(
+    'ofrece reintentar la verificación si el fallo es temporal (%s)',
+    async (_caso, respuesta, texto) => {
+      const s3 = simularS3()
+      const peticiones = simularApi(enOrden(respuesta))
+      const user = renderSubida()
+
+      await user.click(screen.getByRole('radio', { name: 'Mezcla' }))
+      await user.type(etiqueta(), 'Master')
+      await user.type(motivo(), 'Notas')
+      await subir(user, wav())
+      await subirHastaConfirmar(s3, peticiones)
+
+      await waitFor(() => expect(textoEnRol('alert', texto)).toBe(true))
+      expect(reintentar().disabled).toBe(false)
+      expect(descartar().disabled).toBe(false)
+      expect(screen.queryByRole('button', { name: 'Subir versión' })).toBeNull()
+
+      expect(campo().files).toHaveLength(1)
+      expect(etiqueta().value).toBe('Master')
+      expect(motivo().value).toBe('Notas')
+      expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Mezcla' }).checked).toBe(true)
+      expect(campo().disabled).toBe(true)
+      expect(etiqueta().disabled).toBe(true)
+      expect(motivo().disabled).toBe(true)
+      expect(radios().every((radio) => radio.disabled)).toBe(true)
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Quitar categoría' }).disabled,
+      ).toBe(true)
+    },
+  )
+
+  it('reintenta solo la confirmación', async () => {
+    const s3 = simularS3()
+    const peticiones = simularApi(enOrden(limite(), verificada()))
+    const user = renderSubida()
+
+    await subirYFallar(user, s3, peticiones)
+    await user.click(reintentar())
+
+    await waitFor(() => expect(textoEnRol('status', 'Versión v3 verificada.')).toBe(true))
+    expect(peticiones.map((p) => p.url)).toEqual([URL_FIRMA, urlConfirmar(1), urlConfirmar(1)])
+    expect(peticiones[2].body).toEqual({ etag: ETAG_DE_S3, duration_ms: 12500 })
+    expect(s3).toHaveLength(1)
+
+    expect(campo().files).toHaveLength(0)
+    expect(etiqueta().value).toBe('')
+    expect(descripcion().value).toBe('')
+    expect(campo().disabled).toBe(false)
+    expect(boton().disabled).toBe(false)
+  })
+
+  it('bloquea los botones mientras reintenta', async () => {
+    const s3 = simularS3()
+    const peticiones = simularApi(enOrden(limite(), new Promise<RespuestaSimulada>(() => {})))
+    const user = renderSubida()
+
+    await subirYFallar(user, s3, peticiones)
+    await user.click(reintentar())
+
+    await waitFor(() => expect(textoEnRol('status', 'Verificando el archivo…')).toBe(true))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(reintentar().disabled).toBe(true)
+    expect(descartar().disabled).toBe(true)
+  })
+
+  it('permite reintentar más de una vez', async () => {
+    const s3 = simularS3()
+    const peticiones = simularApi(enOrden(limite(), problema(500, 'INTERNAL_ERROR'), verificada()))
+    const user = renderSubida()
+
+    await subirYFallar(user, s3, peticiones)
+    await user.click(reintentar())
+    await waitFor(() => expect(textoEnRol('alert', SIN_VERIFICAR)).toBe(true))
+    await user.click(reintentar())
+
+    await waitFor(() => expect(textoEnRol('status', 'Versión v3 verificada.')).toBe(true))
+    expect(confirmaciones(peticiones)).toHaveLength(3)
+    expect(s3).toHaveLength(1)
+  })
+
+  it('avisa si se reintenta sin conexión', async () => {
+    const s3 = simularS3()
+    const peticiones = simularApi(enOrden(limite(), 'error de red'))
+    const user = renderSubida()
+
+    await subirYFallar(user, s3, peticiones)
+    onlineManager.setOnline(false)
+    onTestFinished(() => onlineManager.setOnline(true))
+    await user.click(reintentar())
+
+    await waitFor(() => expect(textoEnRol('alert', SIN_VERIFICAR)).toBe(true))
+    expect(reintentar().disabled).toBe(false)
+  })
+
+  it('vuelve al formulario si el reintento falla de forma definitiva', async () => {
+    const s3 = simularS3()
+    const peticiones = simularApi(
+      enOrden(limite(), problema(410, 'PRESIGNED_URL_EXPIRED', { detail: 'La subida caducó.' })),
+    )
+    const user = renderSubida()
+
+    await subirYFallar(user, s3, peticiones)
+    await user.click(reintentar())
+
+    await waitFor(() => expect(textoEnRol('alert', 'La subida caducó.')).toBe(true))
+    expect(screen.queryByRole('button', { name: 'Reintentar verificación' })).toBeNull()
+    expect(boton().disabled).toBe(false)
+    expect(campo().files).toHaveLength(1)
+    expect(etiqueta().value).toBe('Master')
+    expect(descripcion().value).toBe('Notas')
+    expect(etiqueta().disabled).toBe(false)
+  })
+
+  it('descarta la subida y permite empezar otra', async () => {
+    const s3 = simularS3()
+    const peticiones = simularApi(enOrden(limite(), confirmacionSimulada(2, {}, SONG_ID)))
+    const user = renderSubida()
+
+    await subirYFallar(user, s3, peticiones)
+    await user.click(descartar())
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(peticiones).toHaveLength(2)
+    expect(etiqueta().value).toBe('Master')
+    expect(etiqueta().disabled).toBe(false)
+
+    await user.click(boton())
+    await subirHastaConfirmar(s3, peticiones, 2)
+
+    await waitFor(() => expect(textoEnRol('status', 'Versión v2 verificada.')).toBe(true))
+    expect(confirmaciones(peticiones).map((p) => p.url)).toEqual([urlConfirmar(1), urlConfirmar(2)])
   })
 })

@@ -630,4 +630,39 @@ describe('SongEditPage — la canción en una pantalla (TS-73)', () => {
     expect(screen.getByRole('dialog', { name: 'Subir versión' })).toBeTruthy()
     expect(screen.getByRole('progressbar', { name: 'Progreso de la subida' })).toBeTruthy()
   })
+  it('no deja cerrar el diálogo con una subida sin verificar', async () => {
+    simularDuracion(12.5)
+    const s3 = simularS3()
+    simularApi(
+      conPrecarga((peticion) =>
+        peticion.url.endsWith('/confirm') ? problema(429, 'RATE_LIMITED') : firmaSimulada(1, ID),
+      ),
+    )
+    renderEdicion()
+    const user = userEvent.setup({ applyAccept: false })
+
+    await esperarPrecarga()
+    await abrirSubida(user)
+    await user.upload(
+      screen.getByLabelText('Archivo de audio'),
+      archivoDeAudio({ name: 'toma.wav', type: 'audio/wav', cabecera: 'wav' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Subir versión' }))
+    await waitFor(() => expect(s3).toHaveLength(1))
+    s3[0].responder(204, '', { ETag: ETAG_DE_S3 })
+
+    // El botón aparece deshabilitado mientras termina la petición: se espera a que acabe.
+    await waitFor(() =>
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Reintentar verificación' }).disabled,
+      ).toBe(false),
+    )
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Cerrar' }).disabled).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('dialog', { name: 'Subir versión' })).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Descartar y subir de nuevo' }))
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
 })
